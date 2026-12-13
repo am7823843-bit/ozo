@@ -165,6 +165,7 @@ import LoginPromptModal from './components/LoginPromptModal'
 // Hooks
 import { useAuthStore } from './stores/authStore'
 import { useCartStore, applyDynamicTheme } from './stores/cartStore'
+import { CONTACT_DEFAULTS } from './config/contactDefaults'
 import { useCareStore } from './stores/careStore'
 import { useThemeStore } from './stores/themeStore'
 import { useNotificationStore } from './stores/notificationStore'
@@ -485,6 +486,9 @@ function App() {
             if (key === 'care_theme_config') {
               useCareStore.setState({ themeConfig: val })
               useCareStore.getState().applyThemeVariables(val)
+            }
+            if (key === 'contact_config') {
+              useCartStore.setState({ contactConfig: { ...CONTACT_DEFAULTS, ...val } })
             }
           }
           // Fetch settings to update stores in sync, bypassing cache

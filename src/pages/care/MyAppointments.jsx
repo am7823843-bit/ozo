@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
+import { useCartStore } from '../../stores/cartStore'
+import { resolveContactInfo } from '../../config/contactDefaults'
 import toast from 'react-hot-toast'
 import { isAppointmentOver } from '../../utils/careAppointmentUtils'
 import AppointmentDetailModal from '../../components/care/AppointmentDetailModal'
@@ -15,6 +17,8 @@ import AppointmentDetailModal from '../../components/care/AppointmentDetailModal
 export default function MyAppointments() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { carePhone } = resolveContactInfo(contactConfig)
   const { 
     myAppointments, 
     fetchMyAppointments, 
@@ -702,7 +706,7 @@ export default function MyAppointments() {
           {/* Footer */}
           <div className="border-t border-gray-200 pt-3 flex justify-between items-center text-[10px] text-gray-400">
             <span>OzoCare Digital Health Platform • Direct Clinic Tokens</span>
-            <span>Helpline: +91 94708 07255 • ozomart.store/care</span>
+            <span>Helpline: {carePhone} • ozomart.store/care</span>
           </div>
         </div>,
         document.body

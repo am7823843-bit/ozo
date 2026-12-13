@@ -13,9 +13,13 @@ import {
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 import SEO from '../components/SEO'
+import { useCartStore } from '../stores/cartStore'
+import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
 
 const Contact = () => {
   const navigate = useNavigate()
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
   const contactSchema = useMemo(() => ({
     "@context": "https://schema.org",
     "@type": "ContactPage",
@@ -26,15 +30,15 @@ const Contact = () => {
       "url": "https://ozomart.store",
       "contactPoint": {
         "@type": "ContactPoint",
-        "telephone": "+91-XXXXXXXXXX",
+        "telephone": grievancePhone,
         "contactType": "customer service",
-        "email": "contact@ozomart.store",
+        "email": grievanceEmail,
         "contactOption": "TollFree",
         "areaServed": "IN",
         "availableLanguage": ["English", "Hindi"]
       }
     }
-  }), []);
+  }), [grievancePhone, grievanceEmail]);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -75,21 +79,21 @@ const Contact = () => {
   const contactMethods = [
     { 
       title: 'Email Us', 
-      value: 'contact@ozomart.store', 
+      value: grievanceEmail, 
       desc: 'Get a response within 2 hours',
       icon: Mail, 
       color: 'text-blue-500', 
       bgColor: 'bg-blue-50 dark:bg-blue-500/10',
-      action: () => window.open('https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store', '_blank', 'noopener,noreferrer')
+      action: () => window.open(toMailComposeHref(grievanceEmail), '_blank', 'noopener,noreferrer')
     },
     { 
       title: 'Call Us', 
-      value: '+91 6206359094', 
+      value: grievancePhone, 
       desc: 'Mon-Sun, 24 Hours',
       icon: Phone, 
       color: 'text-ozo-green', 
       bgColor: 'bg-green-50 dark:bg-ozo-green/10',
-      action: () => window.location.href = 'tel:+916206359094'
+      action: () => { window.location.href = toTelHref(grievancePhone) }
     },
     { 
       title: 'Live Chat', 

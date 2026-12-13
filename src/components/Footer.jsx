@@ -22,11 +22,14 @@ import { useCartStore } from '../stores/cartStore'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { useProductStore } from '../stores/productStore'
 import { useLocationStore } from '../stores/locationStore'
+import { resolveContactInfo, toTelHref } from '../config/contactDefaults'
 import toast from 'react-hot-toast'
 
 const Footer = () => {
   const currentYear = new Date().getFullYear()
   const deliveryConfig = useCartStore(state => state.deliveryConfig)
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { supportPhone, supportHours, supportEmail } = resolveContactInfo(contactConfig)
   const freeAbove = deliveryConfig?.free_above ?? 99
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const currentMode = useServiceModeStore(state => state.currentMode)
@@ -267,26 +270,26 @@ const Footer = () => {
             {/* Direct Contact Badges */}
             <div className="space-y-2 pt-1">
               <a 
-                href="tel:+917635071221" 
+                href={toTelHref(supportPhone)} 
                 className="flex items-center gap-2.5 text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-ozo-red dark:hover:text-ozo-red transition-colors w-fit"
               >
                 <div className="w-7 h-7 rounded-lg bg-red-50 dark:bg-red-500/10 text-ozo-red flex items-center justify-center shrink-0">
                   <Phone size={13} />
                 </div>
-                <span>+91 76350 71221</span>
+                <span>{supportPhone}</span>
                 <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-white/5">
-                  Daily 6 AM - 11 PM
+                  {supportHours}
                 </span>
               </a>
 
               <a 
-                href="mailto:support@ozomart.store" 
+                href={`mailto:${supportEmail}`} 
                 className="flex items-center gap-2.5 text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-ozo-red dark:hover:text-ozo-red transition-colors w-fit"
               >
                 <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
                   <Mail size={13} />
                 </div>
-                <span>support@ozomart.store</span>
+                <span>{supportEmail}</span>
               </a>
 
               <div className="flex items-center gap-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 pt-0.5">

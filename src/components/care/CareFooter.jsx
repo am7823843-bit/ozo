@@ -21,10 +21,14 @@ import {
 } from 'lucide-react'
 
 import { useLocationStore } from '../../stores/locationStore'
+import { useCartStore } from '../../stores/cartStore'
+import { resolveContactInfo, toTelHref } from '../../config/contactDefaults'
 
 export default function CareFooter() {
   const currentYear = new Date().getFullYear()
   const { addressDetails, nearestCity } = useLocationStore()
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { carePhone, careEmail } = resolveContactInfo(contactConfig)
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
 
   const trustFeatures = [
@@ -154,11 +158,11 @@ export default function CareFooter() {
               </div>
               <div className="flex items-center gap-2">
                 <Phone size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>Care Support: <strong className="text-slate-800 dark:text-slate-200">+91 91220 91220</strong></span>
+                <span>Care Support: <a href={toTelHref(carePhone)} className="font-bold text-slate-800 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">{carePhone}</a></span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>care@ozofast.com</span>
+                <a href={`mailto:${careEmail}`} className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">{careEmail}</a>
               </div>
             </div>
           </div>

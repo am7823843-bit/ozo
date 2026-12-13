@@ -5,6 +5,7 @@ import { useAuthStore } from './authStore'
 import { useLocationStore, checkDeliveryZoneStatus, getActiveCitySlug } from './locationStore'
 import toast from 'react-hot-toast'
 import { DELIVERY_DEFAULTS, GEOFENCE_DEFAULTS } from '../config/deliveryDefaults'
+import { CONTACT_DEFAULTS } from '../config/contactDefaults'
 
 // Categories where delivery charge is always mandatory regardless of subtotal.
 // These are low-margin staple goods — waiving delivery on them causes net losses.
@@ -178,6 +179,7 @@ export const useCartStore = create(
       servicesConfig: { enabled: true, show_in_admin: true, show_in_app: true },
       paymentConfig: { cashfree_enabled: true, cod_enabled: true, razorpay_enabled: false },
       pressConfig: null,
+      contactConfig: CONTACT_DEFAULTS,
       serviceHoursConfig: {
         enabled: true,
         start_time: '06:00',
@@ -306,6 +308,7 @@ export const useCartStore = create(
               if (item.key === 'service_hours_config') updates.serviceHoursConfig = item.value
               if (item.key === 'theme_config') updates.themeConfig = item.value
               if (item.key === 'press_config') updates.pressConfig = item.value
+              if (item.key === 'contact_config') updates.contactConfig = { ...CONTACT_DEFAULTS, ...item.value }
             })
             set(updates)
             if (updates.themeConfig) {

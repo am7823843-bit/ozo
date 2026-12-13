@@ -21,10 +21,14 @@ import {
   Mail
 } from 'lucide-react'
 import SEO from '../components/SEO'
+import { useCartStore } from '../stores/cartStore'
+import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
 
 const TermsOfService = () => {
   const lastUpdated = 'January 2025'
   const [activeSection, setActiveSection] = useState('info')
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
 
   const tocItems = [
     { id: 'info', label: 'Company Info', icon: Building },
@@ -216,8 +220,8 @@ const TermsOfService = () => {
                       <div>
                         <dt className="text-gray-500 dark:text-gray-400 font-medium">Emails & Support</dt>
                         <dd className="font-bold text-gray-900 dark:text-white space-y-1">
-                          <span className="block">Email: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a></span>
-                          <span className="block">Care: <a href="tel:+916206359094" className="text-ozo-green hover:underline">+91 6206359094 (24 Hours, All Days)</a></span>
+                          <span className="block">Email: <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a></span>
+                          <span className="block">Care: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone} (24 Hours, All Days)</a></span>
                         </dd>
                       </div>
                     </dl>
@@ -241,11 +245,11 @@ const TermsOfService = () => {
                         </div>
                         <div>
                           <span className="block text-gray-400 mb-0.5">Email</span>
-                          <span className="text-sm font-bold text-ozo-red"><a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="hover:underline">contact@ozomart.store</a></span>
+                          <span className="text-sm font-bold text-ozo-red"><a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="hover:underline">{grievanceEmail}</a></span>
                         </div>
                         <div>
                           <span className="block text-gray-400 mb-0.5">Contact</span>
-                          <span className="text-sm font-bold text-gray-900 dark:text-white">+91 6206359094</span>
+                          <span className="text-sm font-bold text-gray-900 dark:text-white">{grievancePhone}</span>
                         </div>
                         <div>
                           <span className="block text-gray-400 mb-0.5">Working Hours & SLA</span>
@@ -606,8 +610,8 @@ const TermsOfService = () => {
                     </p>
                     <ul className="list-disc pl-6 space-y-2 text-sm">
                       <li><span className="font-bold text-gray-900 dark:text-white">In-App Chat / Support Section:</span> Open app &rarr; Go to "My Orders" &rarr; Select the order &rarr; Click "Help" or "Report Issue"</li>
-                      <li><span className="font-bold text-gray-900 dark:text-white">Email:</span> <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a> with Order ID and Live Photo proof</li>
-                      <li><span className="font-bold text-gray-900 dark:text-white">Call:</span> <a href="tel:+916206359094" className="text-ozo-green hover:underline">+91 6206359094</a></li>
+                      <li><span className="font-bold text-gray-900 dark:text-white">Email:</span> <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a> with Order ID and Live Photo proof</li>
+                      <li><span className="font-bold text-gray-900 dark:text-white">Call:</span> <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a></li>
                     </ul>
                     <div className="mt-3 p-4 bg-red-50/50 dark:bg-red-950/15 border border-red-100 dark:border-red-900/30 rounded-xl text-xs font-bold text-red-650 dark:text-red-400 space-y-2">
                       <p>
@@ -936,7 +940,7 @@ const TermsOfService = () => {
                   <div>
                     <h3 className="text-xl font-bold text-gray-950 dark:text-white mb-2">14.1 Grievance Redressal</h3>
                     <ol className="list-decimal pl-6 space-y-2 text-sm">
-                      <li>Contact Customer Care: <a href="tel:+916206359094" className="text-ozo-green hover:underline">+91 6206359094</a> or <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a></li>
+                      <li>Contact Customer Care: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a> or <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a></li>
                       <li>If unresolved, escalate to Grievance Officer: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=grievance@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">grievance@ozomart.store</a></li>
                       <li>Grievance Officer will respond within <span className="font-bold text-gray-950 dark:text-white">48 hours</span> and resolve within <span className="font-bold text-gray-950 dark:text-white">30 days</span>.</li>
                     </ol>
@@ -1049,8 +1053,8 @@ const TermsOfService = () => {
                   <div className="p-6 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5">
                     <h4 className="font-bold text-gray-900 dark:text-white mb-4 uppercase tracking-wider text-xs">For Support</h4>
                     <ul className="space-y-2 text-sm font-semibold text-gray-800 dark:text-gray-300">
-                      <li>📧 Email: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a></li>
-                      <li>📞 Phone: <a href="tel:+916206359094" className="text-ozo-green hover:underline">+91 6206359094</a></li>
+                      <li>📧 Email: <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a></li>
+                      <li>📞 Phone: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a></li>
                       <li>🕒 Hours: 24 Hours, All Days</li>
                     </ul>
                   </div>
@@ -1058,9 +1062,9 @@ const TermsOfService = () => {
                   <div className="p-6 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5">
                     <h4 className="font-bold text-gray-900 dark:text-white mb-4 uppercase tracking-wider text-xs">For Grievances</h4>
                     <ul className="space-y-2 text-sm font-semibold text-gray-800 dark:text-gray-300">
-                      <li>📧 Email: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">contact@ozomart.store</a></li>
+                      <li>📧 Email: <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{grievanceEmail}</a></li>
                       <li>👤 Grievance Officer: <span className="font-bold text-gray-900 dark:text-white">Aashutosh Kumar Mishra</span></li>
-                      <li>📞 Phone: <a href="tel:+916206359094" className="text-ozo-green hover:underline">+91 6206359094</a></li>
+                      <li>📞 Phone: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a></li>
                     </ul>
                   </div>
                 </div>

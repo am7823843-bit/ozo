@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { useCartStore } from '../stores/cartStore'
 import { useAuthStore } from '../stores/authStore'
+import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
 import { supabase } from '../lib/supabase'
 import SEO from '../components/SEO'
 import toast from 'react-hot-toast'
@@ -36,6 +37,8 @@ const Help = () => {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
 
   // Chat states
   const { user, isAuthenticated } = useAuthStore()
@@ -651,7 +654,7 @@ const Help = () => {
                   <p className="text-xs text-ozo-gray dark:text-gray-400 font-medium">24 Hours</p>
                 </div>
                 <a 
-                  href="tel:+916206359094"
+                  href={toTelHref(grievancePhone)}
                   className="ml-auto px-5 py-2.5 bg-ozo-red hover:bg-ozo-red/90 text-white rounded-xl text-sm font-bold shadow-lg hover:shadow-ozo-red/30 transition-all active:scale-95 text-center"
                 >
                   Call
@@ -667,7 +670,7 @@ const Help = () => {
                   <p className="text-xs text-ozo-gray dark:text-gray-400 font-medium">Reply within 24h</p>
                 </div>
                 <a 
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store"
+                  href={toMailComposeHref(grievanceEmail)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="ml-auto px-5 py-2.5 bg-blue-500 hover:bg-blue-500/90 text-white rounded-xl text-sm font-bold shadow-lg hover:shadow-blue-500/30 transition-all active:scale-95 text-center"

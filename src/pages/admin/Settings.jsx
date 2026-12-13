@@ -32,11 +32,13 @@ import {
   Palette,
   Wrench,
   ExternalLink,
-  Newspaper
+  Newspaper,
+  Phone
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
 import { useCartStore, adjustColorBrightness, applyDynamicTheme } from '../../stores/cartStore'
+import { CONTACT_DEFAULTS } from '../../config/contactDefaults'
 import { useLocationStore } from '../../stores/locationStore'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -205,6 +207,9 @@ const AdminSettings = () => {
     secondary_light_color: '',
     secondary_dark_color: ''
   })
+
+  // State for Global Contact & Helpline Config
+  const [contactConfig, setContactConfig] = useState(CONTACT_DEFAULTS)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
@@ -921,6 +926,7 @@ const AdminSettings = () => {
           secondary_light_color: '',
           secondary_dark_color: ''
         }
+        let contact = { ...CONTACT_DEFAULTS }
 
         data.forEach(item => {
           switch (item.key) {
@@ -985,6 +991,10 @@ const AdminSettings = () => {
               theme = { ...theme, ...item.value }
               addLog('App branding theme configuration loaded successfully.', 'success')
               break
+            case 'contact_config':
+              contact = { ...contact, ...item.value }
+              addLog('Contact & helpline numbers loaded successfully.', 'success')
+              break
             default:
               addLog(`Unknown configuration key: ${item.key}`, 'warning')
           }
@@ -1005,6 +1015,7 @@ const AdminSettings = () => {
         setMandiSyncConfig(mandiSync)
         setImageToolConfig(imageTool)
         setThemeConfig(theme)
+        setContactConfig(contact)
       }
 
       // Load active offers list for notification dropdown
@@ -1570,6 +1581,26 @@ const AdminSettings = () => {
         })
       if (errTheme) throw errTheme
       addLog('theme_config updated successfully.', 'success')
+
+      // 15. Save Contact & Helpline configuration
+      addLog('Updating contact_config...', 'info')
+      const { error: errContact } = await supabase
+        .from('app_settings')
+        .upsert({
+          key: 'contact_config',
+          value: {
+            support_phone: (contactConfig.support_phone || '').trim() || CONTACT_DEFAULTS.support_phone,
+            support_hours: (contactConfig.support_hours || '').trim() || CONTACT_DEFAULTS.support_hours,
+            support_email: (contactConfig.support_email || '').trim() || CONTACT_DEFAULTS.support_email,
+            care_phone: (contactConfig.care_phone || '').trim(),
+            care_email: (contactConfig.care_email || '').trim() || CONTACT_DEFAULTS.care_email,
+            grievance_phone: (contactConfig.grievance_phone || '').trim(),
+            grievance_email: (contactConfig.grievance_email || '').trim() || CONTACT_DEFAULTS.grievance_email
+          },
+          description: 'Global support phone numbers, helpline hours, and contact emails'
+        })
+      if (errContact) throw errContact
+      addLog('contact_config updated successfully.', 'success')
 
       // Reload settings & trigger success
       await fetchSettings()
@@ -2574,6 +2605,144 @@ const AdminSettings = () => {
                   <Newspaper size={13} />
                   <span>Open Press & Milestones Editor</span>
                 </a>
+              </div>
+            </motion.div>
+
+            {/* Contact & Helpline Numbers Configuration */}
+            <motion.div
+              variants={cardVariants}
+              className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] p-6 border border-gray-100 dark:border-white/5 shadow-premium flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="p-3 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 rounded-2xl">
+                      <Phone className="w-6 h-6 text-emerald-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-gray-800 dark:text-white">Contact &amp; Helpline Numbers</h2>
+                      <p className="text-xs text-gray-400">Synced live across Footer, OzoCare, Help, Contact &amp; Legal pages</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mainPhone = (contactConfig.support_phone || '').trim()
+                      if (!mainPhone) {
+                        toast.error('Enter Primary Support Phone first')
+                        return
+                      }
+                      setContactConfig(prev => ({
+                        ...prev,
+                        care_phone: mainPhone,
+                        grievance_phone: mainPhone
+                      }))
+                      toast.success('Copied primary number to OzoCare & Customer Care! Click Save Changes.')
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors flex-shrink-0"
+                  >
+                    Use Primary Everywhere
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        Primary Support Phone (Mart &amp; Services)
+                      </label>
+                      <input
+                        type="text"
+                        value={contactConfig.support_phone || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, support_phone: e.target.value })}
+                        placeholder="+91 76350 71221"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        Support Hours Badge
+                      </label>
+                      <input
+                        type="text"
+                        value={contactConfig.support_hours || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, support_hours: e.target.value })}
+                        placeholder="Daily 6 AM - 11 PM"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        OzoCare Helpline Phone
+                      </label>
+                      <input
+                        type="text"
+                        value={contactConfig.care_phone || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, care_phone: e.target.value })}
+                        placeholder="Leave blank to use Primary Phone"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        Customer Care / Help / Grievance Phone
+                      </label>
+                      <input
+                        type="text"
+                        value={contactConfig.grievance_phone || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, grievance_phone: e.target.value })}
+                        placeholder="Leave blank to use Primary Phone"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        Support Email
+                      </label>
+                      <input
+                        type="email"
+                        value={contactConfig.support_email || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, support_email: e.target.value })}
+                        placeholder="support@ozomart.store"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        OzoCare Email
+                      </label>
+                      <input
+                        type="email"
+                        value={contactConfig.care_email || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, care_email: e.target.value })}
+                        placeholder="care@ozofast.com"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
+                        Contact / Grievance Email
+                      </label>
+                      <input
+                        type="email"
+                        value={contactConfig.grievance_email || ''}
+                        onChange={(e) => setContactConfig({ ...contactConfig, grievance_email: e.target.value })}
+                        placeholder="contact@ozomart.store"
+                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/5 text-[11px] text-gray-400">
+                Stored in <code className="bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">app_settings.contact_config</code>. Leave OzoCare/Customer Care blank to automatically mirror Primary Support Phone.
               </div>
             </motion.div>
 
