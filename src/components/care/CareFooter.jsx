@@ -246,6 +246,10 @@ export default function CareFooter() {
             © {currentYear} OzoCare Technologies. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center gap-4 text-xs">
+            <Link to="/about" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">About OZO</Link>
+            <span>•</span>
+            <Link to="/developer" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">Developers &amp; Founder</Link>
+            <span>•</span>
             <Link to="/privacy" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">Privacy Policy</Link>
             <span>•</span>
             <Link to="/terms" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">Terms of Healthcare Service</Link>

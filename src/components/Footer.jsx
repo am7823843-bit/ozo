@@ -154,26 +154,30 @@ const Footer = () => {
 
   const footerLinks = isServices
     ? {
-        company: [
-          { label: 'About OZO Services', to: '/about' },
+        servicesList: [
+          { label: 'Book Home Services', to: '/services' },
           { label: 'All Service Categories', to: '/services/categories' },
+          { label: 'My Service Bookings', to: '/services/my-bookings' },
           { label: 'Custom Service Inquiry', to: '/services/inquiry' },
-          { label: 'The Founder', to: '/developer' },
-          { label: 'Careers & Hiring', to: '/careers' },
-          { label: 'Press & Media', to: '/press' },
         ],
         portals: [
-          { label: 'Book Home Services', to: '/services' },
-          { label: 'Service Categories', to: '/services/categories' },
-          { label: 'My Service Bookings', to: '/services/my-bookings' },
           { label: 'Service Partner Portal', to: '/service-manager' },
-          { label: 'Custom Service Request', to: '/services/inquiry' },
+          { label: 'Become a Technician', to: '/profile' },
+          { label: 'Service Areas', to: '/select-location' },
+          { label: 'Doorstep Guarantee', to: '/help' },
+        ],
+        company: [
+          { label: 'About OZO', to: '/about' },
+          { label: 'Developers & Founder', to: '/developer' },
+          { label: 'Careers & Hiring', to: '/careers' },
+          { label: 'OZO Blog', to: '/blog' },
+          { label: 'Press & Media', to: '/press' },
         ],
         support: [
           { label: 'Track My Bookings', to: '/services/my-bookings' },
-          { label: 'Doorstep Guarantee', to: '/help' },
           { label: 'Help Center & FAQs', to: '/help' },
           { label: 'Contact Support', to: '/contact' },
+          { label: 'Safety & Trust', to: '/shipping' },
         ],
         legal: [
           { label: 'Privacy Policy', to: '/privacy' },
@@ -185,25 +189,23 @@ const Footer = () => {
     : {
         company: [
           { label: 'About OZO', to: '/about' },
-          { label: 'The Founder', to: '/developer' },
+          { label: 'Developers & Founder', to: '/developer' },
           { label: 'Careers & Hiring', to: '/careers' },
           { label: 'OZO Blog', to: '/blog' },
           { label: 'Press & Media', to: '/press' },
-          { label: 'Offers & Coupons', to: '/offers' },
         ],
         portals: [
           { label: 'All Products', to: '/products' },
           { label: 'Offers & Coupons', to: '/offers' },
           { label: 'Mart Partner Portal', to: '/mart' },
           { label: 'Rider Partner Portal', to: '/captain' },
-          { label: 'About OZO Mart', to: '/about' },
-          { label: 'OZO Blog', to: '/blog' },
+          { label: 'Saved Addresses', to: '/profile/addresses' },
         ],
         support: [
           { label: 'Help Center & FAQs', to: '/help' },
           { label: 'Track Live Orders', to: '/orders' },
           { label: 'Returns & Refunds', to: '/refund-policy' },
-          { label: 'Shipping & Delivery Policy', to: '/shipping' },
+          { label: 'Shipping & Delivery', to: '/shipping' },
           { label: 'Contact Helpline', to: '/contact' },
         ],
         legal: [
@@ -241,10 +243,10 @@ const Footer = () => {
         </div>
 
         {/* 2. Main Navigation Links Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 mb-12 text-left">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 mb-12 text-left">
           
           {/* Brand Info Column */}
-          <div className="lg:col-span-4 space-y-5">
+          <div className="lg:col-span-3 space-y-5">
             <Link to={isServices ? "/services" : "/"} className="inline-flex items-center gap-2.5 group">
               <OzoLogo
                 verticalMode={isServices ? 'services' : 'mart'}
@@ -334,8 +336,8 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Quick Commerce Categories / Service Verticals */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-8 text-left">
+          {/* Quick Commerce Categories / Service Verticals + Company + Support + Newsletter */}
+          <div className="lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_1fr_1.45fr] gap-6 text-left">
             
             {/* Dynamic Categories Column */}
             <div>
@@ -344,9 +346,9 @@ const Footer = () => {
               </h4>
               <ul className="space-y-2.5">
                 {isServices ? (
-                  footerLinks.company.map(link => (
+                  footerLinks.servicesList.map(link => (
                     <li key={link.label}>
-                      <Link to={link.to} className="text-gray-600 dark:text-gray-400 hover:text-sky-500 dark:hover:text-sky-400 font-semibold text-xs transition-colors line-clamp-1">
+                      <Link to={link.to} className="text-gray-600 dark:text-gray-400 hover:text-sky-500 dark:hover:text-sky-400 font-semibold text-xs transition-colors line-clamp-1 block">
                         {link.label}
                       </Link>
                     </li>
@@ -396,6 +398,22 @@ const Footer = () => {
               </ul>
             </div>
 
+            {/* Company (About, Developers & Founder, Careers, Blog, Press) */}
+            <div>
+              <h4 className="text-gray-900 dark:text-white font-black uppercase tracking-wider text-xs mb-4">
+                Company
+              </h4>
+              <ul className="space-y-2.5">
+                {footerLinks.company.map(link => (
+                  <li key={link.label}>
+                    <Link to={link.to} className={`text-gray-600 dark:text-gray-400 ${isServices ? 'hover:text-sky-500 dark:hover:text-sky-400' : 'hover:text-ozo-red'} dark:hover:text-white font-semibold text-xs transition-colors line-clamp-1 block`}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             {/* Support & Help Column */}
             <div>
               <h4 className="text-gray-900 dark:text-white font-black uppercase tracking-wider text-xs mb-4">
@@ -404,7 +422,7 @@ const Footer = () => {
               <ul className="space-y-2.5">
                 {footerLinks.support.map(link => (
                   <li key={link.label}>
-                    <Link to={link.to} className="text-gray-600 dark:text-gray-400 hover:text-ozo-red dark:hover:text-white font-semibold text-xs transition-colors line-clamp-1 block">
+                    <Link to={link.to} className={`text-gray-600 dark:text-gray-400 ${isServices ? 'hover:text-sky-500 dark:hover:text-sky-400' : 'hover:text-ozo-red'} dark:hover:text-white font-semibold text-xs transition-colors line-clamp-1 block`}>
                       {link.label}
                     </Link>
                   </li>
@@ -413,7 +431,7 @@ const Footer = () => {
             </div>
 
             {/* Newsletter Subscription Column */}
-            <div className="col-span-2 sm:col-span-1">
+            <div className="col-span-2 sm:col-span-3 xl:col-span-1">
               <h4 className="text-gray-900 dark:text-white font-black uppercase tracking-wider text-xs mb-4">
                 Newsletter
               </h4>
