@@ -157,10 +157,17 @@ const Footer = () => {
         company: [
           { label: 'About OZO Services', to: '/about' },
           { label: 'All Service Categories', to: '/services/categories' },
-          { label: 'Become a Service Partner', to: '/profile' },
+          { label: 'Custom Service Inquiry', to: '/services/inquiry' },
           { label: 'The Founder', to: '/developer' },
           { label: 'Careers & Hiring', to: '/careers' },
           { label: 'Press & Media', to: '/press' },
+        ],
+        portals: [
+          { label: 'Book Home Services', to: '/services' },
+          { label: 'Service Categories', to: '/services/categories' },
+          { label: 'My Service Bookings', to: '/services/my-bookings' },
+          { label: 'Service Partner Portal', to: '/service-manager' },
+          { label: 'Custom Service Request', to: '/services/inquiry' },
         ],
         support: [
           { label: 'Track My Bookings', to: '/services/my-bookings' },
@@ -184,13 +191,13 @@ const Footer = () => {
           { label: 'Press & Media', to: '/press' },
           { label: 'Offers & Coupons', to: '/offers' },
         ],
-        ecosystem: [
-          { label: 'OZO Mart (Quick Grocery)', to: '/' },
-          { label: 'OZO Care (Health & OPD)', to: '/care' },
-          { label: 'OZO Services (Home Experts)', to: '/services' },
-          { label: 'Order Medicines (Pharmacy)', to: '/care/order-medicines' },
-          { label: 'Doctor Workstation', to: '/doctor' },
-          { label: 'Chemist Partner Portal', to: '/pharmacy' },
+        portals: [
+          { label: 'All Products', to: '/products' },
+          { label: 'Offers & Coupons', to: '/offers' },
+          { label: 'Mart Partner Portal', to: '/mart' },
+          { label: 'Rider Partner Portal', to: '/captain' },
+          { label: 'About OZO Mart', to: '/about' },
+          { label: 'OZO Blog', to: '/blog' },
         ],
         support: [
           { label: 'Help Center & FAQs', to: '/help' },
@@ -240,7 +247,7 @@ const Footer = () => {
           <div className="lg:col-span-4 space-y-5">
             <Link to={isServices ? "/services" : "/"} className="inline-flex items-center gap-2.5 group">
               <OzoLogo
-                verticalMode={currentMode}
+                verticalMode={isServices ? 'services' : 'mart'}
                 size="md"
                 subText={isServices ? "Verified Doorstep Experts" : "Jo Chahiye, Jab Chahiye"}
                 subTextClassName="text-[10px] tracking-widest mt-1"
@@ -373,23 +380,21 @@ const Footer = () => {
               </ul>
             </div>
 
-            {/* Ecosystem & Portals Column */}
-            {!isServices && (
-              <div>
-                <h4 className="text-gray-900 dark:text-white font-black uppercase tracking-wider text-xs mb-4">
-                  Ecosystem
-                </h4>
-                <ul className="space-y-2.5">
-                  {footerLinks.ecosystem.map(link => (
-                    <li key={link.label}>
-                      <Link to={link.to} className="text-gray-600 dark:text-gray-400 hover:text-ozo-red dark:hover:text-white font-semibold text-xs transition-colors line-clamp-1 block">
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {/* Vertical Portals & Links Column */}
+            <div>
+              <h4 className="text-gray-900 dark:text-white font-black uppercase tracking-wider text-xs mb-4">
+                {isServices ? 'Services Hub' : 'OZO Mart'}
+              </h4>
+              <ul className="space-y-2.5">
+                {footerLinks.portals.map(link => (
+                  <li key={link.label}>
+                    <Link to={link.to} className={`text-gray-600 dark:text-gray-400 ${isServices ? 'hover:text-sky-500 dark:hover:text-sky-400' : 'hover:text-ozo-red'} dark:hover:text-white font-semibold text-xs transition-colors line-clamp-1 block`}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             {/* Support & Help Column */}
             <div>
