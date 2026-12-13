@@ -174,7 +174,7 @@ const Profile = () => {
       ] : [])
     ]),
     { label: 'Refer & Earn', icon: Gift, to: '/referral', color: 'text-yellow-500', bgColor: 'bg-yellow-50 dark:bg-yellow-500/10' },
-    { label: t('wishlist'), icon: Heart, to: '/wishlist', color: 'text-pink-500', bgColor: 'bg-pink-50 dark:bg-pink-500/10' },
+    ...(!isCare && !isServices ? [{ label: t('wishlist'), icon: Heart, to: '/wishlist', color: 'text-pink-500', bgColor: 'bg-pink-50 dark:bg-pink-500/10' }] : []),
     { label: t('savedAddresses'), icon: MapPin, to: '/profile/addresses', color: 'text-ozo-green', bgColor: 'bg-green-50 dark:bg-ozo-green/10' },
     { label: t('paymentMethods'), icon: CreditCard, to: '/profile/payments', color: 'text-orange-500', bgColor: 'bg-orange-50 dark:bg-orange-500/10' },
     { label: t('notifications'), icon: Bell, to: '/notifications', color: 'text-purple-500', bgColor: 'bg-purple-50 dark:bg-purple-500/10' },
@@ -346,18 +346,18 @@ const Profile = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div className="bg-white dark:bg-[#1a1a1a] p-8 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-white/5 group hover:shadow-xl transition-all cursor-pointer">
                   <div className="flex items-center justify-between mb-4">
-                    <div className={`w-14 h-14 ${isServices ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-500' : 'bg-red-50 dark:bg-ozo-red/10 text-ozo-red'} rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform`}>
-                      {isServices ? <Wrench size={28} /> : <Package size={28} />}
+                    <div className={`w-14 h-14 ${isCare ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600' : isServices ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-500' : 'bg-red-50 dark:bg-ozo-red/10 text-ozo-red'} rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform`}>
+                      {isCare ? <Calendar size={28} /> : isServices ? <Wrench size={28} /> : <Package size={28} />}
                     </div>
                     <span className="text-3xl font-black text-gray-200 dark:text-white/5">01</span>
                   </div>
                   <h3 className="text-lg font-black text-gray-900 dark:text-white mb-1">
-                    {isServices ? 'Doorstep Service Visits' : 'Ongoing Order'}
+                    {isCare ? 'OPD Tokens & Visits' : isServices ? 'Doorstep Service Visits' : 'Ongoing Order'}
                   </h3>
                   <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-6">
-                    {isServices ? 'Track technician status & bookings' : 'Track your current delivery'}
+                    {isCare ? 'Track doctor queue & appointments' : isServices ? 'Track technician status & bookings' : 'Track your current delivery'}
                   </p>
-                  <Link to={isServices ? '/services/my-bookings' : '/orders'} className={`flex items-center gap-2 ${isServices ? 'text-sky-500' : 'text-ozo-red'} font-bold text-sm`}>
+                  <Link to={isCare ? '/care/my-appointments' : isServices ? '/services/my-bookings' : '/orders'} className={`flex items-center gap-2 ${isCare ? 'text-emerald-600' : isServices ? 'text-sky-500' : 'text-ozo-red'} font-bold text-sm`}>
                     View Details <ChevronRight size={16} />
                   </Link>
                </div>
@@ -377,11 +377,11 @@ const Profile = () => {
                </div>
             </div>
 
-            {/* OZO Service Portals */}
+            {/* Vertical Portals */}
             <div className="space-y-4 pt-2">
               <h2 className="text-xl font-black flex items-center gap-3 text-gray-900 dark:text-white">
-                <span className={`w-1.5 h-6 ${isServices ? 'bg-sky-500' : 'bg-ozo-red'} rounded-full animate-pulse`} />
-                {isCustomerOnly ? 'Earn with OZO' : 'Service Portals'}
+                <span className={`w-1.5 h-6 ${isCare ? 'bg-emerald-500' : isServices ? 'bg-sky-500' : 'bg-ozo-red'} rounded-full animate-pulse`} />
+                {isCare ? 'OzoCare Healthcare Portals' : isServices ? 'OZO Services Portals' : (isCustomerOnly ? 'Earn with OZO Mart' : 'OZO Mart Portals')}
               </h2>
               <div className="flex flex-col gap-4">
                 {isCityManager && (
@@ -431,101 +431,43 @@ const Profile = () => {
                   </div>
                 )}
 
-                {isCaptain && (
-                  <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                    <button
-                      onClick={() => setIsRiderExpanded(!isRiderExpanded)}
-                      className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 bg-green-50 dark:bg-ozo-green/10 rounded-2xl flex items-center justify-center text-ozo-green flex-shrink-0">
-                          <Bike size={24} />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Rider Duty Console</h3>
-                          <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-[#00FF66]/10 border border-[#00FF66]/20 px-2 py-0.5 rounded-full text-ozo-green">Rider</span>
-                        </div>
-                      </div>
-                      <motion.div
-                        animate={{ rotate: isRiderExpanded ? 180 : 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="text-gray-400"
-                      >
-                        <ChevronDown size={20} />
-                      </motion.div>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {isRiderExpanded && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.25, ease: 'easeInOut' }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
-                            <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
-                              Earn by delivering orders nearby. Access live order radar and track your earnings.
-                            </p>
-                            <Link to="/captain" className="inline-flex items-center gap-2 text-ozo-green font-bold text-sm bg-green-50 dark:bg-ozo-green/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                              Open Rider Console <ChevronRight size={16} />
-                            </Link>
+                {isCare ? (
+                  <>
+                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
+                      <div className="p-6 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-600 flex-shrink-0">
+                            <Stethoscope size={24} />
                           </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )}
-
-                {isMartOperator && !isServices && (
-                  <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                    <button
-                      onClick={() => setIsMartExpanded(!isMartExpanded)}
-                      className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
-                          <Store size={24} />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Mart Operator Portal</h3>
-                          <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 rounded-full text-indigo-500">Store</span>
-                        </div>
-                      </div>
-                      <motion.div
-                        animate={{ rotate: isMartExpanded ? 180 : 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="text-gray-400"
-                      >
-                        <ChevronDown size={20} />
-                      </motion.div>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {isMartExpanded && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.25, ease: 'easeInOut' }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
-                            <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
-                              Fulfill incoming customer order baskets and control local store inventory availability.
-                            </p>
-                            <Link to="/mart" className="inline-flex items-center gap-2 text-indigo-500 font-bold text-sm bg-indigo-50 dark:bg-indigo-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                              Manage Supermarket <ChevronRight size={16} />
-                            </Link>
+                          <div className="min-w-0">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Doctor Workstation</h3>
+                            <p className="text-xs text-ozo-gray dark:text-gray-400 mt-0.5">Manage OPD queue tokens, teleconsultations & digital Rx.</p>
                           </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )}
+                        </div>
+                        <Link to="/doctor" className="inline-flex items-center gap-1.5 text-emerald-600 font-bold text-xs bg-emerald-50 dark:bg-emerald-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
+                          Open <ChevronRight size={14} />
+                        </Link>
+                      </div>
+                    </div>
 
-                {isServiceManager && (
+                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
+                      <div className="p-6 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-12 h-12 bg-teal-50 dark:bg-teal-500/10 rounded-2xl flex items-center justify-center text-teal-600 flex-shrink-0">
+                            <Pill size={24} />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Chemist Portal</h3>
+                            <p className="text-xs text-ozo-gray dark:text-gray-400 mt-0.5">Verify prescriptions & fulfill 30-minute medicine deliveries.</p>
+                          </div>
+                        </div>
+                        <Link to="/pharmacy" className="inline-flex items-center gap-1.5 text-teal-600 font-bold text-xs bg-teal-50 dark:bg-teal-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
+                          Open <ChevronRight size={14} />
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                ) : isServices ? (
                   <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                     <button
                       onClick={() => setIsServiceExpanded(!isServiceExpanded)}
@@ -536,7 +478,9 @@ const Profile = () => {
                           <Wrench size={24} />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Service Partner Portal</h3>
+                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                            {isServiceManager ? 'Service Partner Portal' : 'Become a Service Partner'}
+                          </h3>
                           <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full text-sky-500">Doorstep Hub</span>
                         </div>
                       </div>
@@ -563,16 +507,14 @@ const Profile = () => {
                               Dispatch field technicians, manage spare parts inventory, and handle OTP verification.
                             </p>
                             <Link to="/service-manager" className="inline-flex items-center gap-2 text-sky-500 font-bold text-sm bg-sky-50 dark:bg-sky-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                              Open Service Manager Console <ChevronRight size={16} />
+                              {isServiceManager ? 'Open Service Manager Console' : 'Apply as Service Partner'} <ChevronRight size={16} />
                             </Link>
                           </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </div>
-                )}
-
-                {isCustomerOnly && (
+                ) : (
                   <>
                     <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                       <button
@@ -584,8 +526,12 @@ const Profile = () => {
                             <Bike size={24} />
                           </div>
                           <div className="min-w-0">
-                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Become a Rider</h3>
-                            <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-green-50 dark:bg-ozo-green/10 border border-ozo-green/20 px-2.5 py-0.5 rounded-full text-ozo-green">Hiring</span>
+                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                              {isCaptain ? 'Rider Duty Console' : 'Become a Rider'}
+                            </h3>
+                            <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-[#00FF66]/10 border border-[#00FF66]/20 px-2.5 py-0.5 rounded-full text-ozo-green">
+                              {isCaptain ? 'Rider' : 'Hiring'}
+                            </span>
                           </div>
                         </div>
                         <motion.div
@@ -608,10 +554,12 @@ const Profile = () => {
                           >
                             <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
                               <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
-                                Earn on your own schedule by delivering OZO orders near you. Flexible hours, daily payouts.
+                                {isCaptain
+                                  ? 'Earn by delivering orders nearby. Access live order radar and track your earnings.'
+                                  : 'Earn on your own schedule by delivering OZO orders near you. Flexible hours, daily payouts.'}
                               </p>
                               <Link to="/captain" className="inline-flex items-center gap-2 text-ozo-green font-bold text-sm bg-green-50 dark:bg-ozo-green/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                                Apply Now <ChevronRight size={16} />
+                                {isCaptain ? 'Open Rider Console' : 'Apply Now'} <ChevronRight size={16} />
                               </Link>
                             </div>
                           </motion.div>
@@ -619,97 +567,56 @@ const Profile = () => {
                       </AnimatePresence>
                     </div>
 
-                    {isServices ? (
-                      <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                        <button
-                          onClick={() => setIsMartExpanded(!isMartExpanded)}
-                          className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
-                        >
-                          <div className="flex items-center gap-4 min-w-0">
-                            <div className="w-12 h-12 bg-sky-50 dark:bg-sky-500/10 rounded-2xl flex items-center justify-center text-sky-500 flex-shrink-0">
-                              <Wrench size={24} />
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Become a Service Partner</h3>
-                              <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full text-sky-500">Technician</span>
-                            </div>
+                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
+                      <button
+                        onClick={() => setIsMartExpanded(!isMartExpanded)}
+                        className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
+                            <Store size={24} />
                           </div>
-                          <motion.div
-                            animate={{ rotate: isMartExpanded ? 180 : 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="text-gray-400"
-                          >
-                            <ChevronDown size={20} />
-                          </motion.div>
-                        </button>
-
-                        <AnimatePresence initial={false}>
-                          {isMartExpanded && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.25, ease: 'easeInOut' }}
-                              className="overflow-hidden"
-                            >
-                              <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
-                                <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
-                                  Join OZO Services as a verified Plumber, Electrician, AC Repair Mechanic or Carpenter. Receive doorstep job leads near your area.
-                                </p>
-                                <Link to="/services" className="inline-flex items-center gap-2 text-sky-500 font-bold text-sm bg-sky-50 dark:bg-sky-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                                  Apply as Technician <ChevronRight size={16} />
-                                </Link>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    ) : (
-                      <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                        <button
-                          onClick={() => setIsMartExpanded(!isMartExpanded)}
-                          className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
-                        >
-                          <div className="flex items-center gap-4 min-w-0">
-                            <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
-                              <Store size={24} />
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Apply for Mart</h3>
-                              <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 rounded-full text-indigo-500">Partner</span>
-                            </div>
+                          <div className="min-w-0">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                              {isMartOperator ? 'Mart Operator Portal' : 'Apply for Mart'}
+                            </h3>
+                            <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 rounded-full text-indigo-500">
+                              {isMartOperator ? 'Store' : 'Partner'}
+                            </span>
                           </div>
-                          <motion.div
-                            animate={{ rotate: isMartExpanded ? 180 : 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="text-gray-400"
-                          >
-                            <ChevronDown size={20} />
-                          </motion.div>
-                        </button>
+                        </div>
+                        <motion.div
+                          animate={{ rotate: isMartExpanded ? 180 : 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="text-gray-400"
+                        >
+                          <ChevronDown size={20} />
+                        </motion.div>
+                      </button>
 
-                        <AnimatePresence initial={false}>
-                          {isMartExpanded && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.25, ease: 'easeInOut' }}
-                              className="overflow-hidden"
-                            >
-                              <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
-                                <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
-                                  Partner with OZO and bring your store online. Reach thousands of customers in your area.
-                                </p>
-                                <Link to="/mart" className="inline-flex items-center gap-2 text-indigo-500 font-bold text-sm bg-indigo-50 dark:bg-indigo-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
-                                  Apply Now <ChevronRight size={16} />
-                                </Link>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    )}
+                      <AnimatePresence initial={false}>
+                        {isMartExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25, ease: 'easeInOut' }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
+                              <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
+                                {isMartOperator
+                                  ? 'Fulfill incoming customer order baskets and control local store inventory availability.'
+                                  : 'Partner with OZO and bring your store online. Reach thousands of customers in your area.'}
+                              </p>
+                              <Link to="/mart" className="inline-flex items-center gap-2 text-indigo-500 font-bold text-sm bg-indigo-50 dark:bg-indigo-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity">
+                                {isMartOperator ? 'Manage Supermarket' : 'Apply Now'} <ChevronRight size={16} />
+                              </Link>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </>
                 )}
               </div>

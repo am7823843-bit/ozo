@@ -21,12 +21,7 @@ import {
   Clock, 
   Building2,
   Bell,
-  Package,
-  Settings,
-  ShoppingBag,
-  Store,
-  Bike,
-  Wrench
+  Settings
 } from 'lucide-react'
 import { useAuthStore } from '../../stores/authStore'
 import { useCareStore } from '../../stores/careStore'
@@ -128,9 +123,6 @@ export default function CareHeader() {
   const isSuperAdmin = profile?.isSuperAdmin || profile?.role === 'super_admin' || profile?.role === 'admin'
   const isCityManager = profile?.isCityManager || profile?.role === 'city_manager'
   const hasAdminPermission = isAdmin || isSuperAdmin || isCityManager
-  const isCaptain = profile?.role === 'captain' || profile?.role === 'rider' || profile?.isRider || hasAdminPermission
-  const isMartOperator = profile?.role === 'mart_operator' || profile?.role === 'mart_owner' || profile?.isMartOwner || hasAdminPermission
-  const isServiceManager = profile?.role === 'service_manager' || hasAdminPermission
 
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad, Bihar'
   const activeTokensCount = myAppointments?.filter(isAppointmentActive).length || 0
@@ -165,11 +157,11 @@ export default function CareHeader() {
               </span>
             </div>
             <div className="flex items-center gap-6">
-              <Link to="/offers" className="hover:underline text-emerald-100 hover:text-white transition-colors">Offers</Link>
+              <Link to="/care" className="hover:underline text-emerald-100 hover:text-white transition-colors">Find Doctors</Link>
+              <Link to="/care/order-medicines" className="hover:underline text-emerald-100 hover:text-white transition-colors">Order Medicines</Link>
               <Link to="/doctor" className="hover:underline text-emerald-100 hover:text-white transition-colors">Doctor Portal</Link>
               <Link to="/pharmacy" className="hover:underline text-emerald-100 hover:text-white transition-colors">Chemist Portal</Link>
               <Link to="/help" className="hover:underline text-emerald-100 hover:text-white transition-colors">Help</Link>
-              <Link to="/help" className="hover:underline text-emerald-100 hover:text-white transition-colors">📞 Contact Us</Link>
             </div>
           </div>
         </div>
@@ -371,7 +363,6 @@ export default function CareHeader() {
                               { to: '/profile', icon: User, label: 'My Profile' },
                               { to: '/care/my-appointments', icon: Calendar, label: 'Tokens & Appointments', badge: activeTokensCount > 0 ? activeTokensCount : null },
                               { to: '/care/order-medicines', icon: Pill, label: 'Prescriptions & Medicines' },
-                              { to: '/orders', icon: Package, label: 'My Orders' },
                               { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount > 0 ? unreadCount : null },
                               { to: '/settings', icon: Settings, label: 'Settings' },
                             ].map((item) => (
@@ -406,24 +397,9 @@ export default function CareHeader() {
 
                             {[
                               ...(hasAdminPermission ? [{ 
-                                to: '/admin', 
+                                to: '/admin/care', 
                                 icon: ShieldCheck, 
-                                label: isSuperAdmin ? 'Admin Panel' : 'City Manager',
-                              }] : []),
-                              ...(isMartOperator ? [{ 
-                                to: '/mart', 
-                                icon: Store, 
-                                label: 'Mart Portal',
-                              }] : []),
-                              ...(isCaptain ? [{ 
-                                to: '/captain', 
-                                icon: Bike, 
-                                label: 'Rider Portal',
-                              }] : []),
-                              ...(isServiceManager ? [{ 
-                                to: '/service-manager', 
-                                icon: Wrench, 
-                                label: 'Service Partner',
+                                label: 'Care Management',
                               }] : []),
                               { 
                                 to: '/doctor', 
@@ -436,9 +412,14 @@ export default function CareHeader() {
                                 label: 'Chemist Portal',
                               },
                               { 
-                                to: '/', 
-                                icon: ShoppingBag, 
-                                label: 'Switch to OzoMart',
+                                to: '/care', 
+                                icon: Activity, 
+                                label: 'Find Doctors',
+                              },
+                              { 
+                                to: '/profile/addresses', 
+                                icon: MapPin, 
+                                label: 'Delivery Addresses',
                               },
                             ].map((item) => (
                               <Link
@@ -745,6 +726,20 @@ export default function CareHeader() {
                   </div>
                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-500">
                     OPD
+                  </span>
+                </Link>
+
+                <Link
+                  to="/pharmacy"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Building2 size={15} className="text-amber-500" />
+                    <span>Chemist Partner Portal</span>
+                  </div>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500">
+                    Rx
                   </span>
                 </Link>
 

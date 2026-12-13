@@ -27,8 +27,7 @@ import {
   Home as HomeIcon,
   Gift,
   Wrench,
-  Stethoscope,
-  Pill
+  CreditCard
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { useCartStore } from '../stores/cartStore'
@@ -803,28 +802,35 @@ const Header = () => {
                               </span>
                             </div>
 
-                            {[
+                            {(isServicesMode ? [
+                              { to: '/profile', icon: User, label: 'My Profile' },
+                              { to: '/services/my-bookings', icon: Wrench, label: 'My Service Bookings' },
+                              { to: '/profile/addresses', icon: MapPin, label: 'Saved Addresses' },
+                              { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount > 0 ? unreadCount : null },
+                              { to: '/referral', icon: Gift, label: 'Refer & Earn', tag: 'Earn ₹' },
+                              { to: '/settings', icon: Settings, label: 'Settings' },
+                            ] : [
                               { to: '/profile', icon: User, label: 'My Profile' },
                               { to: '/orders', icon: Package, label: 'My Orders' },
                               { to: '/wishlist', icon: Heart, label: 'Wishlist', badge: wishlistItems?.length > 0 ? wishlistItems.length : null },
                               { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount > 0 ? unreadCount : null },
                               { to: '/referral', icon: Gift, label: 'Refer & Earn', tag: 'Earn ₹' },
                               { to: '/settings', icon: Settings, label: 'Settings' },
-                            ].map((item) => (
+                            ]).map((item) => (
                               <Link
                                 key={item.to}
                                 to={item.to}
                                 onClick={() => setIsProfileOpen(false)}
-                                className="group flex items-center justify-between px-2.5 py-2 hover:bg-red-50/70 dark:hover:bg-white/[0.06] text-gray-700 dark:text-gray-300 hover:text-ozo-red dark:hover:text-white rounded-xl transition-all duration-150 font-semibold text-xs"
+                                className={`group flex items-center justify-between px-2.5 py-2 ${isServicesMode ? 'hover:bg-sky-50/70 dark:hover:bg-white/[0.06] hover:text-sky-600' : 'hover:bg-red-50/70 dark:hover:bg-white/[0.06] hover:text-ozo-red'} text-gray-700 dark:text-gray-300 dark:hover:text-white rounded-xl transition-all duration-150 font-semibold text-xs`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 group-hover:bg-red-100/60 dark:group-hover:bg-red-500/20 group-hover:text-ozo-red transition-colors flex-shrink-0">
+                                  <div className={`w-7 h-7 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 ${isServicesMode ? 'group-hover:bg-sky-100/60 dark:group-hover:bg-sky-500/20 group-hover:text-sky-600' : 'group-hover:bg-red-100/60 dark:group-hover:bg-red-500/20 group-hover:text-ozo-red'} transition-colors flex-shrink-0`}>
                                     <item.icon size={15} />
                                   </div>
                                   <span className="truncate">{item.label}</span>
                                 </div>
                                 {item.badge != null && (
-                                  <span className="px-1.5 py-0.2 rounded-full bg-ozo-red text-white text-[10px] font-black flex-shrink-0">
+                                  <span className={`px-1.5 py-0.2 rounded-full ${isServicesMode ? 'bg-sky-600' : 'bg-ozo-red'} text-white text-[10px] font-black flex-shrink-0`}>
                                     {item.badge}
                                   </span>
                                 )}
@@ -845,51 +851,62 @@ const Header = () => {
                               </span>
                             </div>
 
-                            {[
+                            {(isServicesMode ? [
                               ...(hasAdminPermission ? [{ 
                                 to: '/admin', 
                                 icon: Shield, 
                                 label: isSuperAdmin ? 'Admin Panel' : 'City Manager',
                               }] : []),
-                              ...(isMartOperator ? [{ 
-                                to: '/mart', 
-                                icon: Store, 
-                                label: 'Mart Portal',
-                              }] : []),
-                              ...(isCaptain ? [{ 
-                                to: '/captain', 
-                                icon: Bike, 
-                                label: 'Rider Portal',
-                              }] : []),
-                              ...(isServiceManager ? [{ 
+                              { 
                                 to: '/service-manager', 
                                 icon: Wrench, 
-                                label: 'Service Partner',
+                                label: isServiceManager ? 'Service Partner' : 'Become a Partner',
+                              },
+                              { 
+                                to: '/services/categories', 
+                                icon: LayoutGrid, 
+                                label: 'Service Categories',
+                              },
+                              { 
+                                to: '/services/inquiry', 
+                                icon: Tag, 
+                                label: 'Custom Service Inquiry',
+                              },
+                            ] : [
+                              ...(hasAdminPermission ? [{ 
+                                to: '/admin', 
+                                icon: Shield, 
+                                label: isSuperAdmin ? 'Admin Panel' : 'City Manager',
                               }] : []),
                               { 
-                                to: '/care', 
-                                icon: Stethoscope, 
-                                label: 'OzoCare Health',
+                                to: '/mart', 
+                                icon: Store, 
+                                label: isMartOperator ? 'Mart Portal' : 'Apply for Mart',
                               },
                               { 
-                                to: '/doctor', 
-                                icon: Stethoscope, 
-                                label: 'Doctor Workstation',
+                                to: '/captain', 
+                                icon: Bike, 
+                                label: isCaptain ? 'Rider Portal' : 'Become a Rider',
                               },
                               { 
-                                to: '/pharmacy', 
-                                icon: Pill, 
-                                label: 'Chemist Portal',
+                                to: '/profile/addresses', 
+                                icon: MapPin, 
+                                label: 'Saved Addresses',
                               },
-                            ].map((item) => (
+                              { 
+                                to: '/profile/payments', 
+                                icon: CreditCard, 
+                                label: 'Payment Methods',
+                              },
+                            ]).map((item) => (
                               <Link
                                 key={item.to}
                                 to={item.to}
                                 onClick={() => setIsProfileOpen(false)}
-                                className="group flex items-center justify-between px-2.5 py-2 hover:bg-emerald-50/70 dark:hover:bg-white/[0.06] text-gray-700 dark:text-gray-300 hover:text-emerald-700 dark:hover:text-white rounded-xl transition-all duration-150 font-semibold text-xs"
+                                className={`group flex items-center justify-between px-2.5 py-2 ${isServicesMode ? 'hover:bg-sky-50/70 dark:hover:bg-white/[0.06] hover:text-sky-600' : 'hover:bg-red-50/70 dark:hover:bg-white/[0.06] hover:text-ozo-red'} text-gray-700 dark:text-gray-300 dark:hover:text-white rounded-xl transition-all duration-150 font-semibold text-xs`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 group-hover:bg-emerald-100/60 dark:group-hover:bg-emerald-500/20 group-hover:text-emerald-600 transition-colors flex-shrink-0">
+                                  <div className={`w-7 h-7 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 ${isServicesMode ? 'group-hover:bg-sky-100/60 dark:group-hover:bg-sky-500/20 group-hover:text-sky-600' : 'group-hover:bg-red-100/60 dark:group-hover:bg-red-500/20 group-hover:text-ozo-red'} transition-colors flex-shrink-0`}>
                                     <item.icon size={15} />
                                   </div>
                                   <span className="truncate">{item.label}</span>
@@ -1199,9 +1216,9 @@ const Header = () => {
                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ozo-gray" />
                    <input 
                       type="text" 
-                      placeholder="Search products..."
+                      placeholder={isServicesMode ? "Search services..." : "Search products..."}
                       className="w-full pl-11 pr-4 py-4 bg-gray-50 dark:bg-white/5 border border-transparent rounded-2xl focus:outline-none focus:border-ozo-red/20 transition-all text-sm font-bold"
-                      onClick={() => { setIsMenuOpen(false); navigate('/search'); }}
+                      onClick={() => { setIsMenuOpen(false); navigate(isServicesMode ? '/search?mode=services' : '/search'); }}
                       readOnly
                    />
                 </div>
@@ -1209,10 +1226,19 @@ const Header = () => {
                 {/* Main Links */}
                 <div className="space-y-1">
                   <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-ozo-gray dark:text-gray-500 mb-4 px-2">Navigation</h4>
-                  {[
+                  {(isServicesMode ? [
+                    ...(hasAdminPermission ? [{ to: '/admin', icon: Shield, label: isSuperAdmin ? 'Admin Panel' : 'City Manager Portal' }] : []),
+                    { to: '/services', icon: HomeIcon, label: 'Services Home' },
+                    { to: '/services/categories', icon: LayoutGrid, label: 'Service Categories' },
+                    ...(isAuthenticated ? [
+                      { to: '/services/my-bookings', icon: Wrench, label: 'My Bookings' },
+                      { to: '/referral', icon: Gift, label: 'Refer & Earn' },
+                      { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount },
+                      { to: '/service-manager', icon: Wrench, label: isServiceManager ? 'Service Partner Portal' : 'Become a Service Partner' },
+                    ] : []),
+                  ] : [
                     ...(hasAdminPermission ? [{ to: '/admin', icon: Shield, label: isSuperAdmin ? 'Admin Panel' : 'City Manager Portal' }] : []),
                     { to: '/', icon: HomeIcon, label: 'Home' },
-                    { to: '/care', icon: Stethoscope, label: 'OzoCare (Healthcare)' },
                     ...(isAuthenticated ? [
                       { to: '/orders', icon: Package, label: 'My Orders' },
                       { to: '/referral', icon: Gift, label: 'Refer & Earn' }
@@ -1222,13 +1248,10 @@ const Header = () => {
                     { to: '/wishlist', icon: Heart, label: 'Wishlist', badge: wishlistItems.length },
                     ...(isAuthenticated ? [
                       { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount },
-                      ...(isCaptain ? [{ to: '/captain', icon: Bike, label: 'Rider Portal' }] : []),
-                      ...(isMartOperator ? [{ to: '/mart', icon: Store, label: 'Mart Portal' }] : []),
-                      ...(isServiceManager ? [{ to: '/service-manager', icon: Wrench, label: 'Service Partner Portal' }] : []),
-                      { to: '/doctor', icon: Stethoscope, label: 'Doctor Portal' },
-                      { to: '/pharmacy', icon: Store, label: 'Chemist Portal' },
+                      { to: '/captain', icon: Bike, label: isCaptain ? 'Rider Portal' : 'Become a Rider' },
+                      { to: '/mart', icon: Store, label: isMartOperator ? 'Mart Portal' : 'Apply for Mart' },
                     ] : []),
-                  ].map((item) => (
+                  ]).map((item) => (
                     <Link
                       key={item.to}
                       to={item.to}
