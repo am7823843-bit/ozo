@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 
-export const NMC_IMR_URL = 'https://www.nmc.org.in/activitites/indian-medical-register'
+export const NMC_IMR_URL = 'https://nmc.org.in/information-desk/indian-medical-register'
+export const NMC_NMR_URL = 'https://nmr-nmc.abdm.gov.in/nmr/v3'
 export const ABDM_HPR_URL = 'https://hpr.abdm.gov.in/'
 
 export const STATE_MEDICAL_COUNCILS = [
@@ -41,6 +42,7 @@ export function getCouncilVerificationLinks(councilState = '') {
 
   return {
     nmcUrl: NMC_IMR_URL,
+    nmrUrl: NMC_NMR_URL,
     hprUrl: ABDM_HPR_URL,
     stateCouncilUrl: match?.portalUrl || null,
     stateCouncilLabel: match?.label || (councilState ? `${councilState} Medical Council` : 'State Medical Council')

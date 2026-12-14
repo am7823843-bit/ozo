@@ -33,6 +33,7 @@ import { useLocationStore } from '../../stores/locationStore'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
 import {
   NMC_IMR_URL,
+  NMC_NMR_URL,
   ABDM_HPR_URL,
   STATE_MEDICAL_COUNCILS,
   getCouncilVerificationLinks,
@@ -610,6 +611,15 @@ export default function CareManageAdmin() {
                 >
                   <ExternalLink size={14} />
                   <span>NMC IMR Registry</span>
+                </a>
+                <a
+                  href={NMC_NMR_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
+                >
+                  <ExternalLink size={14} />
+                  <span>NMR Portal</span>
                 </a>
                 <a
                   href={ABDM_HPR_URL}
