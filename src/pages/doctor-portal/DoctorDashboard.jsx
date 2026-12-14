@@ -1,48 +1,68 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { 
-  Stethoscope, Users, Calendar, Clock, CheckCircle, AlertCircle, 
-  Plus, Search, ShieldCheck, FileText, Phone, Building2, 
-  ToggleLeft, ToggleRight, RefreshCw, X, ChevronRight, Activity, Video, Paperclip,
-  MapPin, IndianRupee, Sparkles, Award, Sun, Moon, ArrowLeft, LogIn, Loader2
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Stethoscope,
+  Users,
+  ShieldCheck,
+  FileText,
+  RefreshCw,
+  X,
+  Sun,
+  Moon,
+  ArrowLeft,
+  LogIn,
+  Loader2,
+  LayoutDashboard,
+  IndianRupee,
+  Sliders,
+  Menu,
+  ChevronRight,
+  TrendingUp,
+  ExternalLink,
+  Home
 } from 'lucide-react'
 import { useDoctorStore } from '../../stores/doctorStore'
 import { useAuthStore } from '../../stores/authStore'
-import { useLocationStore } from '../../stores/locationStore'
 import { useThemeStore } from '../../stores/themeStore'
-import { CARE_SPECIALTIES } from '../../utils/careIcons'
 import DoctorTeleconsultWorkstation from '../../components/care/DoctorTeleconsultWorkstation'
 import DoctorPortalBackground from './DoctorPortalBackground'
 import DoctorOnboarding from './DoctorOnboarding'
+import DoctorOverviewView from './views/DoctorOverviewView'
+import PatientQueueView from './views/PatientQueueView'
+import PrescriptionsVaultView from './views/PrescriptionsVaultView'
+import DoctorEarningsView from './views/DoctorEarningsView'
+import DoctorProfileView from './views/DoctorProfileView'
+import WriteRxModal from './components/WriteRxModal'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const { theme, toggleTheme } = useThemeStore()
-  const { addressDetails, nearestCity } = useLocationStore()
-  const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
-  const { 
-    doctor, 
+  const {
+    doctor,
     isDoctorLoaded,
     onboardDoctor,
-    fetchDoctorProfile, 
+    fetchDoctorProfile,
     toggleDutyStatus,
-    appointments, 
-    fetchAppointments, 
+    appointments,
+    fetchAppointments,
     updateAppointmentStatus,
     createPrescription,
     issuedPrescriptions,
     fetchIssuedPrescriptions,
     updateDoctorProfile,
-    isLoading 
+    isLoading
   } = useDoctorStore()
 
-  const [activeTab, setActiveTab] = useState('queue') // 'queue' | 'rx_studio' | 'profile' | 'history'
-  const [activeQueueFilter, setActiveQueueFilter] = useState('all') // 'all' | 'booked' | 'in_consultation' | 'completed'
+  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'queue' | 'history' | 'earnings' | 'profile'
+  const [activeQueueFilter, setActiveQueueFilter] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [activeTeleconsultAppointment, setActiveTeleconsultAppointment] = useState(null)
 
-  // Doctor Self-Registration Onboarding State - Keep completely empty by default
+  // Doctor Self-Registration Onboarding State
   const [isOnboarding, setIsOnboarding] = useState(false)
   const [onboardForm, setOnboardForm] = useState({
     full_name: '',
@@ -73,14 +93,17 @@ export default function DoctorDashboard() {
 
   // Profile Edit State
   const [editFee, setEditFee] = useState('')
+  const [editTeleconsultFee, setEditTeleconsultFee] = useState('')
   const [editClinicName, setEditClinicName] = useState('')
   const [editClinicAddress, setEditClinicAddress] = useState('')
   const [editTimings, setEditTimings] = useState('')
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
 
   useEffect(() => {
     fetchDoctorProfile().then((doc) => {
       if (doc) {
-        setEditFee(doc.consultation_fee || 500)
+        setEditFee(doc.consultation_fee ?? 500)
+        setEditTeleconsultFee(doc.teleconsult_fee ?? doc.consultation_fee ?? 450)
         setEditClinicName(doc.clinic_name || '')
         setEditClinicAddress(doc.clinic_address || '')
         setEditTimings(typeof doc.timings === 'string' ? doc.timings : 'Mon-Sat 10:00 AM - 08:00 PM')
@@ -102,6 +125,35 @@ export default function DoctorDashboard() {
     }, 15000)
     return () => clearInterval(interval)
   }, [doctor])
+
+  const { activeQueueCount, todayRevenue, totalRevenue } = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0]
+    let activeCount = 0
+    let todayRev = 0
+    let totalRev = 0
+
+    appointments.forEach((apt) => {
+      if (apt.status === 'booked' || apt.status === 'in_consultation') {
+        activeCount += 1
+      }
+      if (apt.status === 'completed') {
+        const isTele = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
+        const rawFee = apt.consultation_fee ?? apt.fee_amount
+        const fee = rawFee != null && !Number.isNaN(Number(rawFee))
+          ? Number(rawFee)
+          : Number(isTele ? (doctor?.teleconsult_fee || doctor?.consultation_fee || 0) : (doctor?.consultation_fee || 0))
+        totalRev += fee
+        const dateStr = (apt.appointment_date || apt.created_at || '').slice(0, 10)
+        if (dateStr === todayStr) todayRev += fee
+      }
+    })
+
+    return {
+      activeQueueCount: activeCount,
+      todayRevenue: todayRev,
+      totalRevenue: totalRev
+    }
+  }, [appointments, doctor])
 
   const handleAddMedicineRow = () => {
     setRxMedicines([
@@ -164,12 +216,22 @@ export default function DoctorDashboard() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault()
+    setIsSavingProfile(true)
     await updateDoctorProfile({
-      consultation_fee: parseInt(editFee, 10) || 500,
+      consultation_fee: parseInt(editFee, 10) || 0,
+      teleconsult_fee: parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0,
       clinic_name: editClinicName,
       clinic_address: editClinicAddress,
       timings: editTimings
     })
+    setIsSavingProfile(false)
+  }
+
+  const handleStartTeleconsult = (apt) => {
+    if (apt.status === 'booked') {
+      updateAppointmentStatus(apt.id, 'in_consultation')
+    }
+    setActiveTeleconsultAppointment(apt)
   }
 
   const handleCompleteOnboarding = async (e) => {
@@ -226,13 +288,12 @@ export default function DoctorDashboard() {
     }
   }, [user])
 
-  // 1. Loading state while checking practitioner profile
+  // 1. Loading state
   if (!isDoctorLoaded || isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-[#070709] text-gray-900 dark:text-white py-12 px-4 flex flex-col items-center justify-center overflow-y-auto transition-colors duration-300 gap-6 relative">
         <DoctorPortalBackground />
 
-        {/* Floating Theme Toggle */}
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={toggleTheme}
@@ -244,12 +305,8 @@ export default function DoctorDashboard() {
         </div>
 
         <div className="w-full max-w-sm mx-auto bg-white/95 dark:bg-[#0c0c14]/90 backdrop-blur-2xl border border-gray-200/80 dark:border-[#1b1b2d] rounded-[2rem] p-8 shadow-2xl transition-all duration-300 relative z-10 text-center flex flex-col items-center">
-          
-          {/* Animated Loading Badge with Spinning Gradient Ring */}
           <div className="relative w-20 h-20 mb-5 flex items-center justify-center">
-            {/* Spinning gradient ring */}
             <div className="absolute inset-0 rounded-3xl border-2 border-emerald-500/20 border-t-emerald-500 border-r-teal-400 animate-spin" />
-            {/* Center icon badge */}
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25">
               <Stethoscope className="w-7 h-7 animate-pulse" />
             </div>
@@ -258,13 +315,12 @@ export default function DoctorDashboard() {
           <h3 className="text-base font-black text-gray-900 dark:text-white font-display tracking-tight uppercase">
             Verifying Practitioner Credentials
           </h3>
-          
+
           <div className="flex items-center justify-center gap-2 mt-2 text-xs text-gray-500 dark:text-gray-400 font-medium">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
             <span>Checking clinical authorization with OzoCare registry...</span>
           </div>
 
-          {/* Progress bar shimmer */}
           <div className="w-full h-1.5 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden mt-6">
             <div className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 rounded-full w-2/3 animate-[pulse_1.5s_ease-in-out_infinite]" />
           </div>
@@ -273,13 +329,12 @@ export default function DoctorDashboard() {
     )
   }
 
-  // 2. Unauthenticated user gate: If user is not logged in, prompt sign in
+  // 2. Unauthenticated gate
   if (!user) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-[#070709] text-gray-900 dark:text-white py-12 px-4 flex flex-col items-center justify-center overflow-y-auto transition-colors duration-300 gap-6 relative">
         <DoctorPortalBackground />
 
-        {/* Floating Back Button */}
         <div className="absolute top-4 left-4 z-20">
           <Link
             to="/care"
@@ -290,7 +345,6 @@ export default function DoctorDashboard() {
           </Link>
         </div>
 
-        {/* Floating Theme Toggle */}
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={toggleTheme}
@@ -333,13 +387,12 @@ export default function DoctorDashboard() {
     )
   }
 
-  // 3. Doctor self-registration / onboarding view when user is logged in but has no doctor profile yet
+  // 3. Doctor self-registration / onboarding view
   if (!doctor) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-[#070709] text-gray-900 dark:text-white py-12 px-4 flex flex-col items-center justify-center overflow-y-auto transition-colors duration-300 gap-6 relative">
         <DoctorPortalBackground />
 
-        {/* Floating Back Button */}
         <div className="absolute top-4 left-4 z-20">
           <Link
             to="/care"
@@ -350,7 +403,6 @@ export default function DoctorDashboard() {
           </Link>
         </div>
 
-        {/* Floating Theme Toggle */}
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={toggleTheme}
@@ -373,553 +425,384 @@ export default function DoctorDashboard() {
     )
   }
 
-  // Filter queue
-  const filteredQueue = appointments.filter((apt) => {
-    if (activeQueueFilter === 'all') return true
-    return apt.status === activeQueueFilter
-  })
+  const displayName = doctor?.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor?.full_name || 'Doctor'}`
+
+  const navGroups = [
+    {
+      title: 'Clinical Workspace',
+      items: [
+        {
+          id: 'overview',
+          label: 'Dashboard Overview',
+          icon: LayoutDashboard,
+          color: 'text-emerald-600 dark:text-emerald-400',
+          bgColor: 'bg-emerald-50 dark:bg-emerald-500/10',
+          subtitle: 'OPD summary, next patient & practice status'
+        },
+        {
+          id: 'queue',
+          label: 'Live Patient Queue',
+          icon: Users,
+          count: activeQueueCount,
+          color: 'text-sky-600 dark:text-sky-400',
+          bgColor: 'bg-sky-50 dark:bg-sky-500/10',
+          subtitle: 'Manage OPD tokens, video consults & write Rx'
+        },
+        {
+          id: 'history',
+          label: 'Prescriptions Vault',
+          icon: FileText,
+          count: issuedPrescriptions.length,
+          color: 'text-purple-600 dark:text-purple-400',
+          bgColor: 'bg-purple-50 dark:bg-purple-500/10',
+          subtitle: 'All digitally signed Rx records issued to patients'
+        }
+      ]
+    },
+    {
+      title: 'Earnings & Practice',
+      items: [
+        {
+          id: 'earnings',
+          label: 'Earnings & Revenue',
+          icon: IndianRupee,
+          color: 'text-amber-600 dark:text-amber-400',
+          bgColor: 'bg-amber-50 dark:bg-amber-500/10',
+          subtitle: 'Consultation revenue breakdown & transaction ledger'
+        },
+        {
+          id: 'profile',
+          label: 'Clinic & Fee Settings',
+          icon: Sliders,
+          color: 'text-rose-600 dark:text-rose-400',
+          bgColor: 'bg-rose-50 dark:bg-rose-500/10',
+          subtitle: 'Consultation fees, clinic address & OPD timings'
+        }
+      ]
+    }
+  ]
+
+  const allNavItems = navGroups.flatMap(g => g.items)
+  const currentTabObj = allNavItems.find(item => item.id === activeTab) || allNavItems[0]
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId)
+    setIsSidebarOpen(false)
+  }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
-      {/* Top Professional Doctor Header */}
-      <header className="bg-slate-950 border-b border-slate-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-900/30">
-              <Stethoscope className="w-6 h-6" />
+    <div className="h-screen w-screen bg-gray-50 dark:bg-[#0a0a0c] text-gray-900 dark:text-white flex overflow-hidden font-sans transition-colors duration-300 relative">
+      {/* Mobile Sidebar Backdrop */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsSidebarOpen(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* LEFT ADMIN-STYLE SIDEBAR */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 h-full bg-white dark:bg-[#0d0d0d] border-r border-gray-200 dark:border-white/5 shadow-xl lg:shadow-lg flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="p-4 border-b border-gray-200 dark:border-white/5 flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
+              <Stethoscope className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display font-black text-white text-base tracking-tight">OzoCare</span>
-                <span className="text-[10px] font-display uppercase font-bold tracking-widest px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">
-                  Doctor Workstation
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-display font-black text-lg text-gray-900 dark:text-white tracking-tight">OzoCare</span>
+                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                  Doctor
                 </span>
               </div>
-              <p className="text-[11px] font-sans text-slate-400">
-                {doctor?.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor?.full_name || ''}`}
-                {doctor?.qualification ? ` • ${doctor.qualification}` : ''}
-                {doctor?.clinic_name ? ` • ${doctor.clinic_name}` : ''}
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium truncate">
+                Clinical Workstation
               </p>
             </div>
           </div>
 
-          {/* Quick Actions & Duty Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen(false)}
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 dark:text-gray-400 lg:hidden"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Doctor Profile & Duty Status Card */}
+        <div className="p-4 border-b border-gray-200 dark:border-white/5 space-y-3">
           <div className="flex items-center gap-3">
-            <button
-              onClick={toggleDutyStatus}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                doctor?.is_online
-                  ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
-              }`}
-            >
-              <div className={`w-2 h-2 rounded-full ${doctor?.is_online ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
-              {doctor?.is_online ? 'Online (Accepting Patients)' : 'Offline'}
-            </button>
-
-            <button
-              onClick={() => fetchAppointments()}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              title="Refresh Queue"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            <Link
-              to="/care"
-              target="_blank"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-            >
-              Customer View ↗
-            </Link>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 flex gap-6 overflow-x-auto text-xs font-bold">
-          <button
-            onClick={() => setActiveTab('queue')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
-              activeTab === 'queue'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Users className="w-4 h-4" /> Live Patient Queue ({appointments.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
-              activeTab === 'history'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <FileText className="w-4 h-4" /> Prescriptions Vault ({issuedPrescriptions.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
-              activeTab === 'profile'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4" /> Credentials & Clinic Timings
-          </button>
-        </div>
-      </header>
-
-      {/* Main Workspace Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
-        {/* STATS OVERVIEW CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Today's Tokens</span>
-            <div className="text-2xl font-black text-white mt-1">
-              {appointments.filter(a => a.status === 'booked' || a.status === 'in_consultation').length}
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-sm uppercase shrink-0">
+              {(doctor?.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)}
             </div>
-            <span className="text-[10px] text-emerald-400 font-semibold">Active in OPD Queue</span>
-          </div>
-
-          <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completed Today</span>
-            <div className="text-2xl font-black text-emerald-400 mt-1">
-              {appointments.filter(a => a.status === 'completed').length}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold truncate text-gray-900 dark:text-white">{displayName}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                {doctor?.qualification || 'RMP'}{doctor?.clinic_name ? ` • ${doctor.clinic_name}` : ''}
+              </p>
             </div>
-            <span className="text-[10px] text-slate-400 font-semibold">Prescriptions Issued</span>
-          </div>
-
-          <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Consultation Fee</span>
-            <div className="text-2xl font-black text-sky-400 mt-1">
-              ₹{doctor?.consultation_fee ?? 0}
-            </div>
-            <span className="text-[10px] text-slate-400 font-semibold">Per OPD Token</span>
-          </div>
-
-          <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Council Status</span>
-            <div className="text-sm font-bold text-emerald-400 mt-2 flex items-center gap-1">
-              <ShieldCheck className="w-4 h-4" /> {doctor?.is_verified ? 'Verified RMP' : 'Verification Pending'}
-            </div>
-            <span className="text-[10px] text-slate-400 font-mono truncate block mt-0.5">
-              {doctor?.council_registration_number || doctor?.registration_number ? `Reg: ${doctor?.council_registration_number || doctor?.registration_number}` : 'State Medical Council'}
+            <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
+              doctor?.is_online
+                ? 'bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400'
+                : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400'
+            }`}>
+              {doctor?.is_online ? 'Online' : 'Offline'}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleDutyStatus}
+            className={`w-full py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              doctor?.is_online
+                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
+                : 'bg-gray-100 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+            }`}
+          >
+            <span className={`w-2 h-2 rounded-full ${doctor?.is_online ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'}`} />
+            {doctor?.is_online ? 'Accepting OPD & Video Patients' : 'Set Duty Status Online'}
+          </button>
         </div>
 
-        {/* TAB 1: PATIENT QUEUE */}
-        {activeTab === 'queue' && (
-          <div className="bg-slate-950 rounded-2xl border border-slate-800 p-5 space-y-4">
-            {/* Filter Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2 text-xs">
-                {['all', 'booked', 'in_consultation', 'completed'].map((filter) => (
-                  <button
-                    key={filter}
-                    onClick={() => setActiveQueueFilter(filter)}
-                    className={`px-3 py-1.5 rounded-xl font-bold capitalize transition-colors ${
-                      activeQueueFilter === filter
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {filter.replace('_', ' ')}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-xs text-slate-400">
-                Auto-refreshes every 15s • Tap <strong>"Call Next"</strong> to update live token
-              </span>
-            </div>
-
-            {/* Patients List */}
-            {filteredQueue.length === 0 ? (
-              <div className="py-16 text-center text-slate-500">
-                <Users className="w-12 h-12 mx-auto mb-2 opacity-30" />
-                <p className="text-sm font-bold">No patients currently in this queue</p>
-                <p className="text-xs text-slate-600 mt-1">New appointments booked by patients will appear here instantly.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredQueue.map((apt) => (
-                  <div 
-                    key={apt.id}
-                    className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all hover:border-slate-700"
-                  >
-                    <div className="flex items-start sm:items-center gap-4">
-                      {/* Big Token Number */}
-                      <div className="w-12 h-12 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[9px] uppercase font-bold tracking-wider">Token</span>
-                        <span className="text-lg font-black">#{apt.token_number}</span>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-bold text-white">{apt.patient_name}</h4>
-                          {apt.patient_age && (
-                            <span className="text-xs text-slate-400">({apt.patient_age} yrs, {apt.patient_gender})</span>
-                          )}
-                          <span className="text-xs font-mono text-slate-500">📞 {apt.patient_phone}</span>
+        {/* Grouped Navigation */}
+        <div className="flex-1 overflow-y-auto min-h-0 scrollbar-hide">
+          <nav className="px-4 py-4 space-y-5">
+            {navGroups.map((group) => (
+              <div key={group.title} className="space-y-1.5">
+                <p className="px-3 text-[10px] font-black tracking-widest text-gray-400 dark:text-zinc-500 uppercase">
+                  {group.title}
+                </p>
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const isActive = activeTab === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectTab(item.id)}
+                        className={`w-full group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition-all duration-200 text-left cursor-pointer ${
+                          isActive
+                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20'
+                            : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400'
+                        }`}
+                      >
+                        <div className={`p-1.5 rounded-lg transition-colors ${isActive ? 'bg-white/20' : item.bgColor}`}>
+                          <item.icon className={`w-4 h-4 ${isActive ? 'text-white' : item.color}`} />
                         </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          <strong>Chief Symptoms:</strong> {apt.symptoms || apt.symptoms_description || 'General Checkup'}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="text-[11px] text-slate-500">
-                            Slot: {apt.time_slot || apt.slot_time} • Type: {apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult' ? '📹 Video Call' : '🏥 In-Clinic OPD'}
+                        <span className="font-bold text-xs flex-1 truncate">{item.label}</span>
+
+                        {item.count > 0 && (
+                          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                            isActive
+                              ? 'bg-white text-emerald-700'
+                              : 'bg-emerald-600 text-white'
+                          }`}>
+                            {item.count}
                           </span>
-                          {apt.attachments && apt.attachments.length > 0 && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800 text-[10px] font-bold">
-                              <Paperclip className="w-3 h-3" /> {apt.attachments.length} Reports/Files
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                        )}
 
-                    {/* Operational Action Controls */}
-                    <div className="flex items-center gap-2 self-end md:self-center">
-                      {/* Teleconsult Dedicated Video Call Action */}
-                      {(apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult') && (apt.status === 'booked' || apt.status === 'in_consultation') && (
-                        <button
-                          onClick={() => {
-                            if (apt.status === 'booked') {
-                              updateAppointmentStatus(apt.id, 'in_consultation')
-                            }
-                            setActiveTeleconsultAppointment(apt)
-                          }}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-950 transition-all hover:scale-105"
-                        >
-                          <Video className="w-4 h-4" /> Start Video Consultation
-                        </button>
-                      )}
-
-                      {/* In-Clinic OPD Call Inside */}
-                      {apt.consultation_type !== 'teleconsult' && apt.consultation_mode !== 'teleconsult' && apt.status === 'booked' && (
-                        <button
-                          onClick={() => updateAppointmentStatus(apt.id, 'in_consultation')}
-                          className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-sm"
-                        >
-                          Call Patient Inside
-                        </button>
-                      )}
-
-                      {/* Standalone Rx Modal Trigger */}
-                      {apt.status === 'in_consultation' && (
-                        <button
-                          onClick={() => handleOpenRxModal(apt)}
-                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold flex items-center gap-1.5 border border-slate-700"
-                        >
-                          <FileText className="w-4 h-4" /> Write Rx
-                        </button>
-                      )}
-
-                      {apt.status === 'completed' && (
-                        <span className="px-3 py-1.5 rounded-xl bg-slate-800 text-emerald-400 text-xs font-bold flex items-center gap-1">
-                          <CheckCircle className="w-3.5 h-3.5" /> Rx Issued
-                        </span>
-                      )}
-
-                      {apt.status !== 'completed' && apt.status !== 'cancelled' && (
-                        <button
-                          onClick={() => updateAppointmentStatus(apt.id, 'cancelled')}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 text-xs"
-                          title="Mark No Show / Cancel"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2: ISSUED PRESCRIPTIONS VAULT */}
-        {activeTab === 'history' && (
-          <div className="bg-slate-950 rounded-2xl border border-slate-800 p-5 space-y-4">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <FileText className="w-4 h-4 text-emerald-400" />
-              Issued Digital Prescriptions
-            </h3>
-
-            {issuedPrescriptions.length === 0 ? (
-              <p className="text-xs text-slate-500 py-10 text-center">No prescriptions issued yet.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {issuedPrescriptions.map((rx) => (
-                  <div 
-                    key={rx.id}
-                    className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2 text-xs"
-                  >
-                    <div className="flex justify-between items-start">
-                      <span className="font-bold text-white text-sm">{rx.patient_name}</span>
-                      <span className="text-[10px] text-slate-400">{new Date(rx.created_at).toLocaleDateString()}</span>
-                    </div>
-
-                    <p className="text-emerald-400 font-semibold">
-                      Diagnosis: {rx.diagnosis}
-                    </p>
-
-                    <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80 space-y-1">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Medicines:</span>
-                      {rx.medicines?.map((m, idx) => (
-                        <div key={idx} className="flex justify-between text-[11px] text-slate-300">
-                          <span>{m.name}</span>
-                          <span className="font-mono text-emerald-400">{m.dosage} ({m.duration})</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p className="text-slate-400 text-[11px]">
-                      Advice: {rx.general_advice}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: PROFILE & CLINICAL SETTINGS */}
-        {activeTab === 'profile' && (
-          <div className="bg-slate-950 rounded-2xl border border-slate-800 p-6 max-w-2xl mx-auto space-y-6">
-            <div>
-              <h3 className="text-base font-bold text-white">Clinical Profile & OPD Configuration</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Keep your clinic address and consultation fees up-to-date for patients.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">State / NMC Medical Registration Number</label>
-                <input 
-                  type="text" 
-                  value={doctor?.council_registration_number || doctor?.registration_number || '-'} 
-                  disabled 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-slate-400 font-mono"
-                />
-                <span className="text-[10px] text-emerald-500 mt-1 block">✓ Verified with State Medical Council</span>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">OPD Consultation Fee (₹)</label>
-                <input 
-                  type="number" 
-                  value={editFee} 
-                  onChange={(e) => setEditFee(e.target.value)} 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Clinic / Hospital Name</label>
-                <input 
-                  type="text" 
-                  value={editClinicName} 
-                  onChange={(e) => setEditClinicName(e.target.value)} 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Clinic Address & Landmark</label>
-                <textarea 
-                  rows={2}
-                  value={editClinicAddress} 
-                  onChange={(e) => setEditClinicAddress(e.target.value)} 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">OPD Timings</label>
-                <input 
-                  type="text" 
-                  value={editTimings} 
-                  onChange={(e) => setEditTimings(e.target.value)} 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md"
-              >
-                Save Clinical Settings
-              </button>
-            </form>
-          </div>
-        )}
-      </main>
-
-      {/* DIGITAL PRESCRIPTION (Rx) WRITER MODAL */}
-      {selectedAppointmentForRx && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-950 rounded-3xl max-w-2xl w-full border border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
-            {/* Header */}
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-bold text-white text-sm">
-                  Write Digital Prescription • Token #{selectedAppointmentForRx.token_number}
-                </h3>
-              </div>
-              <button 
-                onClick={() => setSelectedAppointmentForRx(null)} 
-                className="text-slate-400 hover:text-white p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmitRx} className="p-6 overflow-y-auto space-y-4 text-xs">
-              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-center">
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase">Patient</span>
-                  <span className="font-bold text-white text-sm">{selectedAppointmentForRx.patient_name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-slate-400 block text-[10px] uppercase">Symptoms Reported</span>
-                  <span className="text-slate-300">{selectedAppointmentForRx.symptoms || 'General Checkup'}</span>
+                        <ChevronRight className={`w-3.5 h-3.5 transition-opacity ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
+            ))}
+          </nav>
+        </div>
 
-              {/* Diagnosis */}
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Clinical Diagnosis *</label>
-                <input 
-                  type="text"
-                  placeholder="e.g. Acute Pharyngitis, Upper Respiratory Infection"
-                  value={rxDiagnosis}
-                  onChange={(e) => setRxDiagnosis(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                  required
-                />
-              </div>
+        {/* Bottom Links */}
+        <div className="p-4 border-t border-gray-200 dark:border-white/5 space-y-1">
+          <Link
+            to="/care"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-xs font-bold"
+          >
+            <ExternalLink className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>OzoCare Patient View</span>
+          </Link>
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-xs font-bold"
+          >
+            <Home className="w-4 h-4 text-gray-500" />
+            <span>Back to OZO Home</span>
+          </Link>
+        </div>
+      </aside>
 
-              {/* Medicines List Builder */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="font-bold text-slate-300">
-                    ℞ Prescribed Medicines (Dosage Format)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddMedicineRow}
-                    className="text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Medicine
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {rxMedicines.map((med, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 grid grid-cols-12 gap-2 items-center">
-                      <div className="col-span-4">
-                        <input 
-                          type="text"
-                          placeholder="Medicine Name & Strength"
-                          value={med.name}
-                          onChange={(e) => handleMedicineChange(idx, 'name', e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-[11px]"
-                          required
-                        />
-                      </div>
-                      <div className="col-span-3">
-                        <input 
-                          type="text"
-                          placeholder="Dosage (e.g. 1-0-1)"
-                          value={med.dosage}
-                          onChange={(e) => handleMedicineChange(idx, 'dosage', e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-emerald-400 font-mono text-[11px]"
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <input 
-                          type="text"
-                          placeholder="Duration (5d)"
-                          value={med.duration}
-                          onChange={(e) => handleMedicineChange(idx, 'duration', e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-white text-[11px]"
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <input 
-                          type="text"
-                          placeholder="Instructions"
-                          value={med.instructions}
-                          onChange={(e) => handleMedicineChange(idx, 'instructions', e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-slate-300 text-[11px]"
-                        />
-                      </div>
-                      <div className="col-span-1 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveMedicineRow(idx)}
-                          className="text-slate-500 hover:text-rose-400 p-1"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Advice */}
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Doctor Advice / Lifestyle Notes</label>
-                <textarea 
-                  rows={2}
-                  placeholder="e.g. Steam inhalation, drink plenty of warm water, avoid cold beverages"
-                  value={rxAdvice}
-                  onChange={(e) => setRxAdvice(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              {/* Follow-up */}
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Follow-up Date (Optional)</label>
-                <input 
-                  type="date"
-                  value={rxFollowUpDate}
-                  min={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setRxFollowUpDate(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="p-4 border-t border-slate-800 flex justify-end gap-2">
+      {/* MAIN CONTENT SHELL */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        {/* Top Bar (Matches AdminLayout) */}
+        <header className="bg-white dark:bg-[#0d0d0d] shadow-sm border-b border-gray-200 dark:border-white/5 sticky top-0 z-30 transition-colors duration-300">
+          <div className="px-3.5 sm:px-6 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedAppointmentForRx(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold hover:bg-slate-900"
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-300 active:scale-95 transition-all lg:hidden cursor-pointer"
+                  aria-label="Open menu"
                 >
-                  Cancel
+                  <Menu className="w-5 h-5" />
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingRx}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md shadow-emerald-950"
-                >
-                  {isSubmittingRx ? 'Signing & Transmitting...' : 'Sign & Complete Consultation'}
-                </button>
+
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg font-black text-gray-900 dark:text-white truncate">
+                    {currentTabObj.label}
+                  </h1>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate hidden sm:block">
+                    {currentTabObj.subtitle}
+                  </p>
+                </div>
               </div>
-            </form>
+
+              {/* Right Quick Stats & Controls */}
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                <div className="hidden md:flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('earnings')}
+                    className="flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                  >
+                    <TrendingUp className="w-4 h-4" />
+                    <span>₹{todayRevenue.toLocaleString('en-IN')} Today</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('queue')}
+                    className="flex items-center gap-2 px-3.5 py-2 bg-sky-50 dark:bg-sky-950/30 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>{activeQueueCount} Active Queue</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    fetchAppointments()
+                    fetchIssuedPrescriptions()
+                    toast.success('Queue & records refreshed')
+                  }}
+                  className="p-2 sm:p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 dark:text-gray-400 active:scale-95 transition-all cursor-pointer"
+                  title="Refresh Data"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="p-2 sm:p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 dark:text-gray-400 transition-all flex items-center justify-center active:scale-95 cursor-pointer"
+                  aria-label="Toggle Theme"
+                >
+                  {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+                </button>
+
+                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl shadow-sm text-xs font-bold">
+                  <ShieldCheck size={14} />
+                  <span>{doctor?.is_verified ? 'Verified RMP' : 'RMP'}</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        </header>
+
+        {/* Main Scrollable Content */}
+        <main className="flex-1 p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden">
+          <div className="max-w-7xl mx-auto">
+            {activeTab === 'overview' && (
+              <DoctorOverviewView
+                doctor={doctor}
+                appointments={appointments}
+                issuedPrescriptions={issuedPrescriptions}
+                todayRevenue={todayRevenue}
+                totalRevenue={totalRevenue}
+                onNavigateTab={setActiveTab}
+                onCallPatient={updateAppointmentStatus}
+                onStartTeleconsult={handleStartTeleconsult}
+                onOpenRxModal={handleOpenRxModal}
+              />
+            )}
+
+            {activeTab === 'queue' && (
+              <PatientQueueView
+                appointments={appointments}
+                activeQueueFilter={activeQueueFilter}
+                setActiveQueueFilter={setActiveQueueFilter}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                onUpdateStatus={updateAppointmentStatus}
+                onStartTeleconsult={handleStartTeleconsult}
+                onOpenRxModal={handleOpenRxModal}
+              />
+            )}
+
+            {activeTab === 'history' && (
+              <PrescriptionsVaultView
+                issuedPrescriptions={issuedPrescriptions}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+              />
+            )}
+
+            {activeTab === 'earnings' && (
+              <DoctorEarningsView
+                doctor={doctor}
+                appointments={appointments}
+                onNavigateProfile={() => setActiveTab('profile')}
+              />
+            )}
+
+            {activeTab === 'profile' && (
+              <DoctorProfileView
+                doctor={doctor}
+                editFee={editFee}
+                setEditFee={setEditFee}
+                editTeleconsultFee={editTeleconsultFee}
+                setEditTeleconsultFee={setEditTeleconsultFee}
+                editClinicName={editClinicName}
+                setEditClinicName={setEditClinicName}
+                editClinicAddress={editClinicAddress}
+                setEditClinicAddress={setEditClinicAddress}
+                editTimings={editTimings}
+                setEditTimings={setEditTimings}
+                onSaveProfile={handleSaveProfile}
+                isSaving={isSavingProfile}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Digital Prescription (Rx) Writer Modal */}
+      <WriteRxModal
+        appointment={selectedAppointmentForRx}
+        rxDiagnosis={rxDiagnosis}
+        setRxDiagnosis={setRxDiagnosis}
+        rxMedicines={rxMedicines}
+        onAddMedicineRow={handleAddMedicineRow}
+        onMedicineChange={handleMedicineChange}
+        onRemoveMedicineRow={handleRemoveMedicineRow}
+        rxAdvice={rxAdvice}
+        setRxAdvice={setRxAdvice}
+        rxFollowUpDate={rxFollowUpDate}
+        setRxFollowUpDate={setRxFollowUpDate}
+        isSubmittingRx={isSubmittingRx}
+        onClose={() => setSelectedAppointmentForRx(null)}
+        onSubmit={handleSubmitRx}
+      />
 
       {/* Dedicated Dual-Panel Video Consultation Workstation */}
       {activeTeleconsultAppointment && (
