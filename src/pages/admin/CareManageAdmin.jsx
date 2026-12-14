@@ -25,7 +25,11 @@ import {
   Copy,
   Search,
   Eye,
-  Upload
+  Upload,
+  Video,
+  Paperclip,
+  ChevronRight,
+  IndianRupee
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useCareStore } from '../../stores/careStore'
@@ -116,6 +120,10 @@ export default function CareManageAdmin() {
   const [previewCertificateDoc, setPreviewCertificateDoc] = useState(null)
   const [verificationNotesMap, setVerificationNotesMap] = useState({})
   const [isUploadingAdminCert, setIsUploadingAdminCert] = useState(false)
+  const [selectedAppointment, setSelectedAppointment] = useState(null)
+  const [appointmentFilter, setAppointmentFilter] = useState('all')
+  const [appointmentSearch, setAppointmentSearch] = useState('')
+  const [isUpdatingAptStatus, setIsUpdatingAptStatus] = useState(false)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -158,7 +166,7 @@ export default function CareManageAdmin() {
       const [docsRes, pharmsRes, apptsRes] = await Promise.all([
         supabase.from('care_doctors').select('*').order('created_at', { ascending: false }),
         supabase.from('care_pharmacies').select('*').order('created_at', { ascending: false }),
-        supabase.from('care_appointments').select('*, care_doctors(*)').order('created_at', { ascending: false }).limit(50)
+        supabase.from('care_appointments').select('*, care_doctors(*), care_prescriptions(*)').order('created_at', { ascending: false }).limit(50)
       ])
 
       setDoctors(docsRes.data || [])
@@ -271,6 +279,42 @@ export default function CareManageAdmin() {
       toast.error('Failed to update pharmacy verification')
     }
   }
+
+  const handleUpdateAppointmentStatus = async (aptId, newStatus) => {
+    setIsUpdatingAptStatus(true)
+    try {
+      const { error } = await supabase
+        .from('care_appointments')
+        .update({ status: newStatus })
+        .eq('id', aptId)
+
+      if (error) throw error
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === aptId ? { ...a, status: newStatus } : a))
+      )
+      setSelectedAppointment((prev) =>
+        prev && prev.id === aptId ? { ...prev, status: newStatus } : prev
+      )
+      toast.success(`Appointment marked as ${newStatus.replace(/_/g, ' ')}`)
+    } catch (err) {
+      toast.error('Failed to update appointment status')
+    } finally {
+      setIsUpdatingAptStatus(false)
+    }
+  }
+
+  const filteredAppointments = appointments.filter((apt) => {
+    if (appointmentFilter !== 'all' && apt.status !== appointmentFilter) return false
+    if (!appointmentSearch.trim()) return true
+    const q = appointmentSearch.trim().toLowerCase()
+    return (
+      apt.patient_name?.toLowerCase().includes(q) ||
+      apt.patient_phone?.toLowerCase().includes(q) ||
+      apt.appointment_number?.toLowerCase().includes(q) ||
+      String(apt.token_number || '').includes(q) ||
+      apt.care_doctors?.full_name?.toLowerCase().includes(q)
+    )
+  })
 
   const handleAddDoctor = async (e) => {
     e.preventDefault()
@@ -935,47 +979,112 @@ export default function CareManageAdmin() {
 
       {/* TAB 4: APPOINTMENTS STREAM */}
       {activeTab === 'appointments' && (
-        <div className="bg-white/90 dark:bg-[#1a1a1a]/90 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-3xl p-6 shadow-sm">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white mb-4">
-            Recent Patient Bookings & Tokens Stream
-          </h3>
+        <div className="bg-white/90 dark:bg-[#1a1a1a]/90 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-3xl p-6 shadow-sm space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100 dark:border-white/10">
+            <div>
+              <h3 className="text-lg font-black text-gray-900 dark:text-white">
+                Recent Patient Bookings &amp; Tokens Stream ({filteredAppointments.length})
+              </h3>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Click any booking row to inspect full patient, doctor, symptoms, reports &amp; Rx details.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'booked', label: 'Booked' },
+                  { id: 'in_consultation', label: 'In Consult' },
+                  { id: 'completed', label: 'Completed' },
+                  { id: 'cancelled', label: 'Cancelled' }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setAppointmentFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      appointmentFilter === f.id
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={appointmentSearch}
+                  onChange={(e) => setAppointmentSearch(e.target.value)}
+                  placeholder="Search patient, doctor, token..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+          </div>
 
           <div className="space-y-3">
-            {appointments.length === 0 ? (
-              <p className="text-center py-10 text-gray-400 text-sm font-bold">No appointments recorded yet.</p>
+            {filteredAppointments.length === 0 ? (
+              <p className="text-center py-10 text-gray-400 text-sm font-bold">
+                {appointments.length === 0 ? 'No appointments recorded yet.' : 'No matching appointments found.'}
+              </p>
             ) : (
-              appointments.map((apt) => (
-                <div
+              filteredAppointments.map((apt) => {
+                const isTele = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
+                const fee = apt.fee_amount ?? apt.consultation_fee ?? 0
+                return (
+                <button
                   key={apt.id}
-                  className="p-4 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
+                  type="button"
+                  onClick={() => setSelectedAppointment(apt)}
+                  className="w-full text-left p-4 rounded-2xl bg-gray-50 dark:bg-white/5 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/[0.06] border border-gray-100 dark:border-white/5 hover:border-emerald-500/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-all cursor-pointer group"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 font-mono font-black flex items-center justify-center text-sm shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-black flex items-center justify-center text-sm shrink-0">
                       #{apt.token_number || '1'}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-gray-900 dark:text-white text-sm">{apt.patient_name}</span>
-                        <span className="text-[10px] font-mono text-gray-400">({apt.patient_phone})</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-gray-900 dark:text-white text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                          {apt.patient_name}
+                        </span>
+                        <span className="text-[11px] font-mono text-gray-400">({apt.patient_phone})</span>
+                        {apt.appointment_number && (
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
+                            {apt.appointment_number}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-gray-400 font-medium mt-0.5">
-                        Consulting with: <strong className="text-gray-700 dark:text-gray-200">{apt.care_doctors?.full_name || 'Doctor'}</strong> ({apt.consultation_mode})
+                      <p className="text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+                        Consulting with: <strong className="text-gray-700 dark:text-gray-200">{apt.care_doctors?.full_name || 'Doctor'}</strong> •{' '}
+                        <span>{isTele ? 'Video Teleconsult' : 'In-Clinic OPD'}</span>
+                        {apt.appointment_date ? ` • ${apt.appointment_date}` : ''}
+                        {(apt.time_slot || apt.slot_time) ? ` (${apt.time_slot || apt.slot_time})` : ''}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    <span className="font-mono font-black text-gray-900 dark:text-white">₹{apt.fee_amount}</span>
-                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                  <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                    <span className="font-mono font-black text-sm text-gray-900 dark:text-white">₹{fee}</span>
+                    <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
                       apt.status === 'completed'
                         ? 'bg-emerald-500/10 text-emerald-500'
+                        : apt.status === 'in_consultation'
+                        ? 'bg-sky-500/15 text-sky-500'
+                        : apt.status === 'cancelled'
+                        ? 'bg-rose-500/15 text-rose-500'
                         : 'bg-amber-500/10 text-amber-500'
                     }`}>
-                      {apt.status}
+                      {apt.status?.replace(/_/g, ' ')}
                     </span>
+                    <ChevronRight size={16} className="text-gray-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all" />
                   </div>
-                </div>
-              ))
+                </button>
+              )})
             )}
           </div>
         </div>
@@ -1408,6 +1517,224 @@ export default function CareManageAdmin() {
           </div>
         </div>
       )}
+
+      {/* MODAL: APPOINTMENT DETAIL INSPECTOR */}
+      {selectedAppointment && (() => {
+        const apt = selectedAppointment
+        const doc = apt.care_doctors
+        const rx = Array.isArray(apt.care_prescriptions) ? apt.care_prescriptions[0] : apt.care_prescriptions
+        const attachments = Array.isArray(apt.attachments) ? apt.attachments : []
+        const isTele = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
+        const fee = apt.fee_amount ?? apt.consultation_fee ?? 0
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setSelectedAppointment(null)}
+          >
+            <div
+              className="bg-white dark:bg-[#161e27] border border-gray-200 dark:border-white/10 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl my-auto text-left"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between gap-3 bg-gray-50/70 dark:bg-white/[0.02]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-mono font-black flex flex-col items-center justify-center shrink-0">
+                    <span className="text-[10px] uppercase opacity-80">Token</span>
+                    <span className="text-lg leading-none">#{apt.token_number || '1'}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-lg font-black text-gray-900 dark:text-white truncate">
+                        {apt.patient_name}
+                      </h4>
+                      <span className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                        apt.status === 'completed'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : apt.status === 'in_consultation'
+                          ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                          : apt.status === 'cancelled'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {apt.status?.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <p className="text-xs font-mono text-gray-500 dark:text-gray-400 mt-0.5">
+                      Ref: {apt.appointment_number || apt.id} • {isTele ? 'Video Teleconsult' : 'In-Clinic OPD'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedAppointment(null)}
+                  className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto space-y-5 text-sm">
+                {/* Patient & Schedule Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-400 block">
+                      Patient Information
+                    </span>
+                    <p className="font-black text-gray-900 dark:text-white text-base">{apt.patient_name}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-300">
+                      {apt.patient_age ? `${apt.patient_age} yrs` : 'Age N/A'}
+                      {apt.patient_gender ? ` • ${apt.patient_gender}` : ''}
+                    </p>
+                    {apt.patient_phone && (
+                      <a
+                        href={`tel:${apt.patient_phone}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                      >
+                        <Phone size={13} /> {apt.patient_phone}
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-400 block">
+                      Slot &amp; Payment
+                    </span>
+                    <p className="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                      <Calendar size={13} className="text-emerald-500" />
+                      <span>{apt.appointment_date || 'N/A'} • {apt.time_slot || apt.slot_time || 'Walk-in'}</span>
+                    </p>
+                    <p className="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                      <IndianRupee size={13} className="text-emerald-500" />
+                      <span>₹{fee} • {(apt.payment_status || 'pay_at_clinic').replace(/_/g, ' ')}</span>
+                    </p>
+                    {apt.created_at && (
+                      <p className="text-[11px] text-gray-400 flex items-center gap-1.5">
+                        <Clock size={12} /> Booked: {new Date(apt.created_at).toLocaleString('en-IN')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Symptoms */}
+                <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-1">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-gray-400 block">
+                    Reported Symptoms / Reason
+                  </span>
+                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    {apt.symptoms || apt.symptoms_description || 'General Clinical Consultation'}
+                  </p>
+                </div>
+
+                {/* Consulting Doctor */}
+                <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-500/[0.06] border border-emerald-200/70 dark:border-emerald-500/20 space-y-1.5">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block">
+                    Consulting Practitioner
+                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-black text-gray-900 dark:text-white text-base">
+                        {doc?.full_name || 'Assigned Doctor'}
+                      </p>
+                      <p className="text-xs text-gray-600 dark:text-gray-300 font-medium">
+                        {doc?.qualification || 'RMP'} • {doc?.clinic_name || 'Clinic'}{doc?.city ? `, ${doc.city}` : ''}
+                      </p>
+                    </div>
+                    {doc?.council_registration_number && (
+                      <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-black/30 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                        Reg: {doc.council_registration_number} ({doc.council_state || 'Bihar'})
+                      </span>
+                    )}
+                  </div>
+                  {isTele && apt.meeting_room_id && (
+                    <p className="text-xs font-mono text-gray-500 dark:text-gray-400 flex items-center gap-1.5 pt-1">
+                      <Video size={13} className="text-emerald-500" />
+                      <span>Room: {apt.meeting_room_id}{apt.call_status ? ` • Call: ${apt.call_status}` : ''}</span>
+                    </p>
+                  )}
+                </div>
+
+                {/* Uploaded Patient Reports */}
+                {attachments.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
+                      <Paperclip size={12} /> Patient Uploaded Reports ({attachments.length})
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {attachments.map((att, idx) => (
+                        <a
+                          key={idx}
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-bold text-sky-600 dark:text-sky-400 hover:border-sky-500 flex items-center gap-1.5"
+                        >
+                          <FileText size={13} />
+                          <span>{att.name || `Report ${idx + 1}`}</span>
+                          <ExternalLink size={11} />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Issued Digital Prescription */}
+                {rx && (
+                  <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-500/[0.07] border border-purple-200 dark:border-purple-500/25 space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                      <FileText size={12} /> Issued Digital Prescription
+                    </span>
+                    <p className="text-xs font-bold text-gray-900 dark:text-white">
+                      Diagnosis: {rx.diagnosis}
+                    </p>
+                    {Array.isArray(rx.medicines) && rx.medicines.length > 0 && (
+                      <div className="space-y-1 bg-white dark:bg-black/30 p-3 rounded-xl border border-purple-200/60 dark:border-white/10">
+                        {rx.medicines.map((m, idx) => (
+                          <div key={idx} className="flex justify-between gap-2 text-xs text-gray-700 dark:text-gray-200">
+                            <span className="font-semibold">{m.name}</span>
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold shrink-0">
+                              {m.dosage} ({m.duration})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {rx.general_advice && (
+                      <p className="text-xs text-gray-600 dark:text-gray-300">
+                        <strong>Advice:</strong> {rx.general_advice}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Admin Status Update Controls */}
+                <div className="pt-3 border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-gray-400">Admin Status Control:</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {['booked', 'in_consultation', 'completed', 'cancelled'].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={isUpdatingAptStatus || apt.status === st}
+                        onClick={() => handleUpdateAppointmentStatus(apt.id, st)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all cursor-pointer disabled:opacity-50 ${
+                          apt.status === st
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200'
+                        }`}
+                      >
+                        {st.replace(/_/g, ' ')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
     </div>
   )
