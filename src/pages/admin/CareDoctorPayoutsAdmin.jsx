@@ -12,7 +12,15 @@ import {
   CreditCard,
   Landmark,
   ShieldCheck,
-  Receipt
+  Receipt,
+  Sliders,
+  Plus,
+  Minus,
+  RotateCcw,
+  Lock,
+  Bell,
+  ArrowRight,
+  Edit2
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
@@ -23,16 +31,26 @@ const maskAccount = (num = '') => {
   return `${'•'.repeat(Math.max(4, s.length - 4))}${s.slice(-4)}`
 }
 
+const clampPct = (val, max = 90) => {
+  const num = Number(val)
+  if (!Number.isFinite(num)) return 0
+  return Math.max(0, Math.min(max, Math.round(num * 10) / 10))
+}
+
 export default function CareDoctorPayoutsAdmin() {
   const [doctors, setDoctors] = useState([])
+  const [payoutRequests, setPayoutRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [listFilter, setListFilter] = useState('all') // 'all' | 'requests' | 'due'
   const [stats, setStats] = useState({
     totalOnlineGross: 0,
     totalCommission: 0,
     settledNet: 0,
-    unpaidNet: 0
+    unpaidNet: 0,
+    inEscrowActive: 0,
+    pendingRequestsCount: 0
   })
 
   // Slide-over Drawer for selected doctor
@@ -40,6 +58,7 @@ export default function CareDoctorPayoutsAdmin() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [doctorAppointments, setDoctorAppointments] = useState([])
   const [doctorPayouts, setDoctorPayouts] = useState([])
+  const [doctorPendingRequest, setDoctorPendingRequest] = useState(null)
   const [payoutAccount, setPayoutAccount] = useState(null)
   const [loadingDrawer, setLoadingDrawer] = useState(false)
   const [selectedAptIds, setSelectedAptIds] = useState([])
@@ -47,13 +66,24 @@ export default function CareDoctorPayoutsAdmin() {
   const [payoutNotes, setPayoutNotes] = useState('')
   const [submittingPayout, setSubmittingPayout] = useState(false)
 
+  // Per-Doctor Commission Editor in Drawer
+  const [docCommInput, setDocCommInput] = useState('')
+  const [applyToUnpaidVisits, setApplyToUnpaidVisits] = useState(true)
+  const [savingDocComm, setSavingDocComm] = useState(false)
+
+  // Per-Visit Commission Override inside Drawer
+  const [editingAptId, setEditingAptId] = useState(null)
+  const [editingAptPct, setEditingAptPct] = useState('')
+  const [savingAptPct, setSavingAptPct] = useState(false)
+
   // Separate OzoCare Payment Configuration (independent from Mart payment_config)
   const [carePayConfig, setCarePayConfig] = useState({
     online_payment_enabled: false,
     cashfree_enabled: false,
     razorpay_enabled: false,
     pay_at_clinic_enabled: true,
-    care_commission_pct: 5
+    care_commission_pct: 5,
+    min_payout_threshold: 500
   })
   const [savingCarePayConfig, setSavingCarePayConfig] = useState(false)
 
@@ -71,7 +101,8 @@ export default function CareDoctorPayoutsAdmin() {
           cashfree_enabled: !!data.value.cashfree_enabled,
           razorpay_enabled: !!data.value.razorpay_enabled,
           pay_at_clinic_enabled: data.value.pay_at_clinic_enabled !== false,
-          care_commission_pct: Number(data.value.care_commission_pct ?? 5)
+          care_commission_pct: Number(data.value.care_commission_pct ?? 5),
+          min_payout_threshold: Number(data.value.min_payout_threshold ?? 500)
         })
       }
     } catch (err) {
@@ -79,7 +110,7 @@ export default function CareDoctorPayoutsAdmin() {
     }
   }
 
-  const saveCarePaymentSettings = async (nextConfig = carePayConfig) => {
+  const saveCarePaymentSettings = async (nextConfig = carePayConfig, customMessage = null) => {
     setSavingCarePayConfig(true)
     try {
       const payload = {
@@ -87,7 +118,8 @@ export default function CareDoctorPayoutsAdmin() {
         cashfree_enabled: !!nextConfig.cashfree_enabled,
         razorpay_enabled: !!nextConfig.razorpay_enabled,
         pay_at_clinic_enabled: nextConfig.pay_at_clinic_enabled !== false,
-        care_commission_pct: Math.max(0, Math.min(50, Number(nextConfig.care_commission_pct) || 0))
+        care_commission_pct: clampPct(nextConfig.care_commission_pct, 90),
+        min_payout_threshold: Math.max(0, Math.round(Number(nextConfig.min_payout_threshold) || 0))
       }
 
       const { error } = await supabase
@@ -97,9 +129,10 @@ export default function CareDoctorPayoutsAdmin() {
       if (error) throw error
       setCarePayConfig(payload)
       toast.success(
-        payload.online_payment_enabled
-          ? 'OzoCare Online Payments turned ON (Mart untouched)!'
-          : 'OzoCare Online Payments turned OFF (Mart untouched)'
+        customMessage ||
+          (payload.online_payment_enabled
+            ? 'OzoCare Online Payments & Commission saved (Mart untouched)!'
+            : 'OzoCare settings saved (Online Payments OFF, Mart untouched)')
       )
     } catch (err) {
       console.error('[CareDoctorPayouts] Save config error:', err)
@@ -112,24 +145,32 @@ export default function CareDoctorPayoutsAdmin() {
   const fetchPayoutOverview = async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const [docsRes, aptsRes, acctsRes] = await Promise.all([
+      const [docsRes, aptsRes, acctsRes, reqsRes] = await Promise.all([
         supabase.from('care_doctors').select('*').order('full_name'),
         supabase
           .from('care_appointments')
           .select('id, doctor_id, fee_amount, consultation_fee, platform_commission_amount, doctor_net_amount, payment_status, payout_status, status')
-          .eq('payment_status', 'paid')
-          .eq('status', 'completed'),
-        supabase.from('care_doctor_payout_accounts').select('*')
+          .eq('payment_status', 'paid'),
+        supabase.from('care_doctor_payout_accounts').select('*'),
+        supabase
+          .from('care_doctor_payout_requests')
+          .select('*')
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false })
       ])
 
       if (docsRes.error) throw docsRes.error
       if (aptsRes.error) throw aptsRes.error
 
       const acctsByDoc = new Map((acctsRes.data || []).map((a) => [a.doctor_id, a]))
+      const pendingReqs = reqsRes.data || []
+      const reqByDoc = new Map(pendingReqs.map((r) => [r.doctor_id, r]))
+
       let globalGross = 0
       let globalComm = 0
       let globalSettled = 0
       let globalUnpaid = 0
+      let globalEscrow = 0
 
       const processed = (docsRes.data || []).map((doc) => {
         const docApts = (aptsRes.data || []).filter((a) => a.doctor_id === doc.id)
@@ -138,43 +179,63 @@ export default function CareDoctorPayoutsAdmin() {
         let settled = 0
         let unpaid = 0
         let unpaidCount = 0
+        let escrow = 0
+        let completedCount = 0
 
         docApts.forEach((a) => {
           const g = Number(a.fee_amount ?? a.consultation_fee ?? 0)
           const c = Number(a.platform_commission_amount ?? 0)
           const n = a.doctor_net_amount != null ? Number(a.doctor_net_amount) : Math.max(0, g - c)
 
-          gross += g
-          commission += c
-          if (a.payout_status === 'settled') {
-            settled += n
-            globalSettled += n
-          } else {
-            unpaid += n
-            unpaidCount += 1
-            globalUnpaid += n
+          if (a.status === 'completed') {
+            completedCount += 1
+            gross += g
+            commission += c
+            if (a.payout_status === 'settled') {
+              settled += n
+              globalSettled += n
+            } else {
+              unpaid += n
+              unpaidCount += 1
+              globalUnpaid += n
+            }
+            globalGross += g
+            globalComm += c
+          } else if (a.status === 'booked' || a.status === 'in_consultation') {
+            escrow += n
+            globalEscrow += n
           }
-          globalGross += g
-          globalComm += c
         })
 
         return {
           ...doc,
           payoutAccount: acctsByDoc.get(doc.id) || null,
-          onlineCompletedCount: docApts.length,
+          pendingRequest: reqByDoc.get(doc.id) || null,
+          onlineCompletedCount: completedCount,
           onlineGross: gross,
           onlineCommission: commission,
           settledNet: settled,
           unpaidNet: unpaid,
-          unpaidCount
+          unpaidCount,
+          inEscrow: escrow
         }
       })
 
+      // Sort: Pending withdrawal requests first, then highest unpaid balance
+      processed.sort((a, b) => {
+        if (!!b.pendingRequest !== !!a.pendingRequest) return b.pendingRequest ? 1 : -1
+        if (b.unpaidNet !== a.unpaidNet) return b.unpaidNet - a.unpaidNet
+        return (a.full_name || '').localeCompare(b.full_name || '')
+      })
+
+      setPayoutRequests(pendingReqs)
       setStats({
         totalOnlineGross: globalGross,
         totalCommission: globalComm,
         settledNet: globalSettled,
-        unpaidNet: globalUnpaid
+        unpaidNet: globalUnpaid,
+        inEscrowActive: globalEscrow,
+        pendingRequestsCount: pendingReqs.length
       })
       setDoctors(processed)
     } catch (err) {
@@ -198,9 +259,12 @@ export default function CareDoctorPayoutsAdmin() {
     setSelectedAptIds([])
     setUtrRef('')
     setPayoutNotes('')
+    setEditingAptId(null)
+    setDocCommInput(doc.commission_pct != null ? String(doc.commission_pct) : '')
 
     try {
-      const [aptsRes, payoutsRes, acctRes] = await Promise.all([
+      const [docRes, aptsRes, payoutsRes, acctRes, reqRes] = await Promise.all([
+        supabase.from('care_doctors').select('*').eq('id', doc.id).single(),
         supabase
           .from('care_appointments')
           .select('*')
@@ -217,18 +281,103 @@ export default function CareDoctorPayoutsAdmin() {
           .from('care_doctor_payout_accounts')
           .select('*')
           .eq('doctor_id', doc.id)
+          .maybeSingle(),
+        supabase
+          .from('care_doctor_payout_requests')
+          .select('*')
+          .eq('doctor_id', doc.id)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(1)
           .maybeSingle()
       ])
+
+      if (docRes.data) {
+        setSelectedDoctor((prev) => ({ ...prev, ...docRes.data }))
+        setDocCommInput(docRes.data.commission_pct != null ? String(docRes.data.commission_pct) : '')
+      }
 
       const apts = aptsRes.data || []
       setDoctorAppointments(apts)
       setDoctorPayouts(payoutsRes.data || [])
       setPayoutAccount(acctRes.data || null)
+      setDoctorPendingRequest(reqRes.data || null)
       setSelectedAptIds(apts.filter((a) => a.payout_status !== 'settled').map((a) => a.id))
     } catch (err) {
       toast.error('Failed to load doctor settlement details')
     } finally {
       setLoadingDrawer(false)
+    }
+  }
+
+  const handleSaveDoctorCommission = async (overridePct = docCommInput) => {
+    if (!selectedDoctor) return
+    const isReset = overridePct === '' || overridePct === null
+    const pctVal = isReset ? null : clampPct(overridePct, 90)
+
+    setSavingDocComm(true)
+    try {
+      const { data: updatedAptsCount, error } = await supabase.rpc('update_doctor_commission_rate', {
+        p_doctor_id: selectedDoctor.id,
+        p_commission_pct: pctVal,
+        p_apply_to_unpaid: applyToUnpaidVisits
+      })
+
+      if (error) throw error
+
+      const effectiveLabel = isReset
+        ? `Global Default (${carePayConfig.care_commission_pct}%)`
+        : `${pctVal}%`
+
+      toast.success(
+        applyToUnpaidVisits && updatedAptsCount > 0
+          ? `Commission set to ${effectiveLabel} & recalculated ${updatedAptsCount} unpaid visit(s)!`
+          : `Commission set to ${effectiveLabel} for ${selectedDoctor.full_name}`
+      )
+
+      setDocCommInput(isReset ? '' : String(pctVal))
+      await fetchPayoutOverview(true)
+      await openDoctorDrawer({ ...selectedDoctor, commission_pct: pctVal })
+    } catch (err) {
+      console.error('[CareDoctorPayouts] Commission update error:', err)
+      toast.error(err.message || 'Failed to update doctor commission')
+    } finally {
+      setSavingDocComm(false)
+    }
+  }
+
+  const handleSaveSingleVisitCommission = async (aptId) => {
+    const pct = clampPct(editingAptPct, 90)
+    setSavingAptPct(true)
+    try {
+      const { error } = await supabase.rpc('adjust_care_appointment_commission', {
+        p_appointment_id: aptId,
+        p_commission_pct: pct
+      })
+      if (error) throw error
+      toast.success(`Visit split updated (${pct}% commission)`)
+      setEditingAptId(null)
+      await fetchPayoutOverview(true)
+      await openDoctorDrawer(selectedDoctor)
+    } catch (err) {
+      toast.error(err.message || 'Failed to adjust visit commission')
+    } finally {
+      setSavingAptPct(false)
+    }
+  }
+
+  const handleRejectRequest = async (reqId) => {
+    try {
+      const { error } = await supabase.rpc('reject_doctor_payout_request', {
+        p_request_id: reqId,
+        p_admin_note: payoutNotes.trim() || 'Marked rejected by Admin — contact support'
+      })
+      if (error) throw error
+      toast.success('Withdrawal request rejected (balance stays in doctor wallet)')
+      await fetchPayoutOverview(true)
+      await openDoctorDrawer(selectedDoctor)
+    } catch (err) {
+      toast.error(err.message || 'Failed to reject request')
     }
   }
 
@@ -243,11 +392,11 @@ export default function CareDoctorPayoutsAdmin() {
       return
     }
 
-    const method = payoutAccount?.preferred_method || 'upi'
+    const method = payoutAccount?.preferred_method || doctorPendingRequest?.payout_method || 'upi'
     const destination =
       method === 'upi'
-        ? (payoutAccount?.upi_id || 'UPI Manual Transfer')
-        : `${payoutAccount?.bank_name || 'Bank'} ${maskAccount(payoutAccount?.account_number || '')}`.trim()
+        ? (payoutAccount?.upi_id || doctorPendingRequest?.payout_destination || 'UPI Manual Transfer')
+        : (`${payoutAccount?.bank_name || 'Bank'} ${maskAccount(payoutAccount?.account_number || '')}`.trim() || doctorPendingRequest?.payout_destination || 'Bank Transfer')
 
     setSubmittingPayout(true)
     try {
@@ -261,7 +410,7 @@ export default function CareDoctorPayoutsAdmin() {
       })
 
       if (error) throw error
-      toast.success('Doctor payout settled & recorded!')
+      toast.success('Doctor payout settled & UTR receipt generated!')
       setUtrRef('')
       setPayoutNotes('')
       await fetchPayoutOverview(true)
@@ -275,6 +424,8 @@ export default function CareDoctorPayoutsAdmin() {
   }
 
   const filteredDoctors = doctors.filter((d) => {
+    if (listFilter === 'requests' && !d.pendingRequest) return false
+    if (listFilter === 'due' && d.unpaidNet <= 0) return false
     if (!searchQuery.trim()) return true
     const q = searchQuery.trim().toLowerCase()
     return (
@@ -286,23 +437,49 @@ export default function CareDoctorPayoutsAdmin() {
   })
 
   const unpaidAptsInDrawer = doctorAppointments.filter((a) => a.payout_status !== 'settled')
+  const selectedGrossTotal = unpaidAptsInDrawer
+    .filter((a) => selectedAptIds.includes(a.id))
+    .reduce((sum, a) => sum + Number(a.fee_amount ?? a.consultation_fee ?? 0), 0)
+  const selectedCommTotal = unpaidAptsInDrawer
+    .filter((a) => selectedAptIds.includes(a.id))
+    .reduce((sum, a) => sum + Number(a.platform_commission_amount ?? 0), 0)
   const selectedTotal = unpaidAptsInDrawer
     .filter((a) => selectedAptIds.includes(a.id))
     .reduce((sum, a) => sum + Number(a.doctor_net_amount ?? a.fee_amount ?? a.consultation_fee ?? 0), 0)
+
+  const globalPctNum = clampPct(carePayConfig.care_commission_pct, 90)
+  const sampleFee = 500
+  const sampleComm = Math.round((sampleFee * globalPctNum) / 100)
+  const sampleDocNet = Math.max(0, sampleFee - sampleComm)
+
+  const activeDocCommPct =
+    docCommInput !== '' ? clampPct(docCommInput, 90) : globalPctNum
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 text-left max-w-7xl mx-auto font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-sky-500/10 border border-emerald-500/20 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-            OzoCare Financial Settlements
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+              OzoCare Central Escrow &amp; Settlements
+            </span>
+            {stats.pendingRequestsCount > 0 && (
+              <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-500/15 px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse">
+                <Bell size={12} /> {stats.pendingRequestsCount} Payout Request(s)
+              </span>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2">
-            Doctor Payouts &amp; Commission Ledger
+            Doctor Payouts &amp; Commission Engine
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Settle online-collected consultation fees to verified doctors&apos; UPI / Bank accounts with full UTR audit logs.
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-1.5">
+            <Lock size={14} className="text-emerald-500 inline" />
+            <span>Patient online payments land 100% in <strong>your OzoCare merchant account</strong> first</span>
+            <ArrowRight size={13} />
+            <span>Platform keeps Commission %</span>
+            <ArrowRight size={13} />
+            <span>You settle Doctor&apos;s share via UPI/Bank UTR.</span>
           </p>
         </div>
 
@@ -319,25 +496,24 @@ export default function CareDoctorPayoutsAdmin() {
         </button>
       </div>
 
-      {/* Separate OzoCare Online Payment Controls (Independent from Mart) */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+      {/* Separate OzoCare Payment & Commission Controls */}
+      <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/10">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-emerald-500" />
-                <span>OzoCare Online Payment Controls</span>
+                <span>OzoCare Payment Gateways &amp; Escrow Controls</span>
               </h3>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                Separate from Mart Settings
+                100% Platform Collection • Mart Untouched
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              Turn Doctor Appointment online payments ON/OFF independently without touching Mart&apos;s payment settings.
+              Turn Doctor Appointment online payments ON/OFF independently. All online fees collect into your platform account first.
             </p>
           </div>
 
-          {/* Master ON / OFF Toggle Button */}
           <button
             type="button"
             disabled={savingCarePayConfig}
@@ -346,7 +522,6 @@ export default function CareDoctorPayoutsAdmin() {
               const next = {
                 ...carePayConfig,
                 online_payment_enabled: nextOnline,
-                // Auto-enable Cashfree if turning ON and no Care gateway is chosen yet
                 cashfree_enabled:
                   nextOnline && !carePayConfig.cashfree_enabled && !carePayConfig.razorpay_enabled
                     ? true
@@ -365,8 +540,8 @@ export default function CareDoctorPayoutsAdmin() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {/* Cashfree Care Toggle */}
+        {/* Gateway Switches */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <button
             type="button"
             disabled={savingCarePayConfig}
@@ -385,7 +560,7 @@ export default function CareDoctorPayoutsAdmin() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-black text-gray-900 dark:text-white">Cashfree (Care)</span>
+              <span className="font-black text-gray-900 dark:text-white">Cashfree (Platform A/C)</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                 carePayConfig.cashfree_enabled ? 'bg-emerald-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
               }`}>
@@ -393,11 +568,10 @@ export default function CareDoctorPayoutsAdmin() {
               </span>
             </div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-              Use Cashfree PG for doctor bookings
+              Patient pays into your Cashfree account
             </p>
           </button>
 
-          {/* Razorpay Care Toggle */}
           <button
             type="button"
             disabled={savingCarePayConfig}
@@ -416,7 +590,7 @@ export default function CareDoctorPayoutsAdmin() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-black text-gray-900 dark:text-white">Razorpay (Care)</span>
+              <span className="font-black text-gray-900 dark:text-white">Razorpay (Platform A/C)</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                 carePayConfig.razorpay_enabled ? 'bg-sky-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
               }`}>
@@ -424,11 +598,10 @@ export default function CareDoctorPayoutsAdmin() {
               </span>
             </div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-              Use Razorpay Checkout for doctor bookings
+              Patient pays into your Razorpay account
             </p>
           </button>
 
-          {/* Pay at Clinic Toggle */}
           <button
             type="button"
             disabled={savingCarePayConfig}
@@ -443,7 +616,7 @@ export default function CareDoctorPayoutsAdmin() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-black text-gray-900 dark:text-white">Pay at Clinic</span>
+              <span className="font-black text-gray-900 dark:text-white">Pay at Clinic (Cash)</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                 carePayConfig.pay_at_clinic_enabled ? 'bg-amber-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
               }`}>
@@ -451,53 +624,221 @@ export default function CareDoctorPayoutsAdmin() {
               </span>
             </div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-              Allow cash payment at clinic counter
+              Doctor collects cash directly at clinic (0% platform fee)
             </p>
           </button>
+        </div>
 
-          {/* Care Commission % */}
-          <div className="p-3.5 rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-gray-900 dark:text-white">Care Commission (%)</span>
+        {/* YouTube-Style Commission & Withdrawal Threshold Engine */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-purple-500/[0.06] via-emerald-500/[0.04] to-transparent border border-purple-500/20 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
+                <Sliders size={16} className="text-purple-500" />
+                <span>Default Platform Commission &amp; Payout Threshold</span>
+              </h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Freely increase or decrease your platform cut (0% to 90%). You can also set custom % per doctor below.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={savingCarePayConfig}
+              onClick={() =>
+                saveCarePaymentSettings(
+                  carePayConfig,
+                  `Updated Global Commission to ${globalPctNum}% & Threshold to ₹${Number(carePayConfig.min_payout_threshold || 0)}`
+                )
+              }
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50 shrink-0 self-start lg:self-center"
+            >
+              {savingCarePayConfig ? 'Saving...' : 'Save Commission & Threshold'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            {/* Commission Slider + Steppers */}
+            <div className="lg:col-span-7 space-y-3 bg-white dark:bg-[#14161b] p-4 rounded-2xl border border-gray-200/80 dark:border-white/10">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Global Commission Rate (%)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCarePayConfig((prev) => ({ ...prev, care_commission_pct: clampPct(Number(prev.care_commission_pct || 0) - 5, 90) }))
+                    }
+                    className="px-2 py-1.5 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-xs font-black text-gray-700 dark:text-gray-200 cursor-pointer"
+                  >
+                    -5%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCarePayConfig((prev) => ({ ...prev, care_commission_pct: clampPct(Number(prev.care_commission_pct || 0) - 1, 90) }))
+                    }
+                    className="p-1.5 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 cursor-pointer"
+                    title="Decrease 1%"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    type="number"
+                    min="0"
+                    max="90"
+                    step="0.5"
+                    value={carePayConfig.care_commission_pct}
+                    onChange={(e) =>
+                      setCarePayConfig((prev) => ({ ...prev, care_commission_pct: e.target.value }))
+                    }
+                    className="w-20 text-center px-2 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-500/10 border border-purple-300 dark:border-purple-500/30 font-mono font-black text-sm text-purple-700 dark:text-purple-300 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCarePayConfig((prev) => ({ ...prev, care_commission_pct: clampPct(Number(prev.care_commission_pct || 0) + 1, 90) }))
+                    }
+                    className="p-1.5 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 cursor-pointer"
+                    title="Increase 1%"
+                  >
+                    <Plus size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCarePayConfig((prev) => ({ ...prev, care_commission_pct: clampPct(Number(prev.care_commission_pct || 0) + 5, 90) }))
+                    }
+                    className="px-2 py-1.5 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-xs font-black text-gray-700 dark:text-gray-200 cursor-pointer"
+                  >
+                    +5%
+                  </button>
+                </div>
+              </div>
+
               <input
-                type="number"
+                type="range"
                 min="0"
                 max="50"
                 step="0.5"
-                value={carePayConfig.care_commission_pct}
+                value={Math.min(50, globalPctNum)}
                 onChange={(e) =>
-                  setCarePayConfig((prev) => ({ ...prev, care_commission_pct: e.target.value }))
+                  setCarePayConfig((prev) => ({ ...prev, care_commission_pct: Number(e.target.value) }))
                 }
-                className="w-20 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 font-mono font-bold text-gray-900 dark:text-white"
+                className="w-full accent-purple-600 cursor-pointer"
               />
-              <button
-                type="button"
-                disabled={savingCarePayConfig}
-                onClick={() => saveCarePaymentSettings(carePayConfig)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
-              >
-                Save %
-              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-gray-400 mr-1">Presets:</span>
+                {[0, 5, 10, 15, 20, 25, 30].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCarePayConfig((prev) => ({ ...prev, care_commission_pct: preset }))}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
+                      globalPctNum === preset
+                        ? 'bg-purple-600 text-white'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+
+              {/* Live Revenue Split Bar */}
+              <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    Doctor Share: ₹{sampleDocNet} ({(100 - globalPctNum).toFixed(1).replace(/\.0$/, '')}%)
+                  </span>
+                  <span className="text-purple-600 dark:text-purple-400">
+                    Your Commission: ₹{sampleComm} ({globalPctNum}%) on ₹{sampleFee}
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full overflow-hidden bg-gray-200 dark:bg-white/10 flex">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-200"
+                    style={{ width: `${Math.max(0, 100 - globalPctNum)}%` }}
+                  />
+                  <div
+                    className="h-full bg-purple-500 transition-all duration-200"
+                    style={{ width: `${Math.min(100, globalPctNum)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Minimum Payout Threshold Control */}
+            <div className="lg:col-span-5 space-y-3 bg-white dark:bg-[#14161b] p-4 rounded-2xl border border-gray-200/80 dark:border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Min Withdrawal Threshold (₹)
+                </span>
+                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                  Like AdSense
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-black text-gray-400">₹</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  value={carePayConfig.min_payout_threshold}
+                  onChange={(e) =>
+                    setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 font-mono font-black text-sm text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[0, 500, 1000, 2000, 5000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: amt }))}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      Number(carePayConfig.min_payout_threshold) === amt
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                    }`}
+                  >
+                    {amt === 0 ? '₹0 (No Min)' : `₹${amt.toLocaleString('en-IN')}`}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Doctors can submit a payout request once their ready wallet balance reaches ₹{Number(carePayConfig.min_payout_threshold || 0).toLocaleString('en-IN')}. You can still settle any doctor manually anytime.
+              </p>
             </div>
           </div>
         </div>
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-amber-500/20 shadow-sm">
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
             <Clock size={20} />
           </div>
-          <p className="text-xs font-bold uppercase text-gray-400">Pending Doctor Payouts</p>
+          <p className="text-xs font-bold uppercase text-gray-400">Ready Payout Due</p>
           <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
             ₹{stats.unpaidNet.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-sky-500/20 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center mb-3">
+            <Lock size={20} />
+          </div>
+          <p className="text-xs font-bold uppercase text-gray-400">Held in Escrow (Active)</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+            ₹{stats.inEscrowActive.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-emerald-500/20 shadow-sm">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
             <CheckCircle2 size={20} />
           </div>
@@ -508,21 +849,21 @@ export default function CareDoctorPayoutsAdmin() {
         </div>
 
         <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center mb-3">
+          <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-500 flex items-center justify-center mb-3">
             <TrendingUp size={20} />
           </div>
-          <p className="text-xs font-bold uppercase text-gray-400">Online Gross Volume</p>
+          <p className="text-xs font-bold uppercase text-gray-400">Completed Online Gross</p>
           <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
             ₹{stats.totalOnlineGross.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-purple-500/20 shadow-sm">
           <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center mb-3">
             <DollarSign size={20} />
           </div>
-          <p className="text-xs font-bold uppercase text-gray-400">Platform Commission</p>
-          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+          <p className="text-xs font-bold uppercase text-gray-400">Your Commission Earned</p>
+          <p className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">
             ₹{stats.totalCommission.toLocaleString('en-IN')}
           </p>
         </div>
@@ -530,11 +871,33 @@ export default function CareDoctorPayoutsAdmin() {
 
       {/* Doctors List */}
       <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-            <Stethoscope className="w-5 h-5 text-emerald-500" />
-            <span>Practitioner Payout Accounts ({filteredDoctors.length})</span>
-          </h3>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2 mr-2">
+              <Stethoscope className="w-5 h-5 text-emerald-500" />
+              <span>Doctors &amp; Payout Accounts</span>
+            </h3>
+
+            {[
+              { id: 'all', label: `All (${doctors.length})` },
+              { id: 'requests', label: `Withdrawal Requests (${payoutRequests.length})` },
+              { id: 'due', label: 'With Due Balance' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setListFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  listFilter === tab.id
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative sm:w-72">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -550,17 +913,25 @@ export default function CareDoctorPayoutsAdmin() {
         {loading ? (
           <p className="py-12 text-center text-sm text-gray-400 font-semibold">Loading practitioner ledgers...</p>
         ) : filteredDoctors.length === 0 ? (
-          <p className="py-12 text-center text-sm text-gray-400 font-semibold">No practitioners found.</p>
+          <p className="py-12 text-center text-sm text-gray-400 font-semibold">No matching practitioners found.</p>
         ) : (
           <div className="space-y-3">
             {filteredDoctors.map((doc) => {
               const acct = doc.payoutAccount
+              const hasCustomComm = doc.commission_pct != null
+              const effectiveComm = hasCustomComm ? Number(doc.commission_pct) : globalPctNum
+              const req = doc.pendingRequest
+
               return (
                 <button
                   key={doc.id}
                   type="button"
                   onClick={() => openDoctorDrawer(doc)}
-                  className="w-full text-left p-4 rounded-2xl bg-gray-50 dark:bg-white/5 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/[0.06] border border-gray-200/70 dark:border-white/10 hover:border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer group"
+                  className={`w-full text-left p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer group ${
+                    req
+                      ? 'bg-amber-50/60 dark:bg-amber-500/[0.06] border-amber-500/40 hover:border-amber-500'
+                      : 'bg-gray-50 dark:bg-white/5 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/[0.06] border-gray-200/70 dark:border-white/10 hover:border-emerald-500/40'
+                  }`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-black flex items-center justify-center shrink-0">
@@ -572,18 +943,32 @@ export default function CareDoctorPayoutsAdmin() {
                         <span className="text-[11px] font-mono text-gray-400">
                           Reg: {doc.council_registration_number}
                         </span>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          hasCustomComm
+                            ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300'
+                            : 'bg-gray-200/70 dark:bg-white/10 text-gray-600 dark:text-gray-300'
+                        }`}>
+                          {hasCustomComm ? `Custom Cut: ${effectiveComm}%` : `Default Cut: ${effectiveComm}%`}
+                        </span>
+                        {req && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white flex items-center gap-1">
+                            <Bell size={10} /> Requested ₹{Number(req.requested_amount || 0).toLocaleString('en-IN')}
+                          </span>
+                        )}
                         {acct ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             {acct.preferred_method === 'upi' ? `UPI: ${acct.upi_id || 'Set'}` : `Bank: ${maskAccount(acct.account_number)}`}
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-white/10 text-gray-500">
                             No Payout A/C
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {doc.city} • {doc.onlineCompletedCount} online-paid visits • Settled: ₹{doc.settledNet.toLocaleString('en-IN')}
+                        {doc.city} • {doc.onlineCompletedCount} completed online visits
+                        {doc.inEscrow > 0 ? ` • ₹${doc.inEscrow.toLocaleString('en-IN')} in escrow` : ''}
+                        {' • '}Settled: ₹{doc.settledNet.toLocaleString('en-IN')}
                       </p>
                     </div>
                   </div>
@@ -604,7 +989,7 @@ export default function CareDoctorPayoutsAdmin() {
         )}
       </div>
 
-      {/* Settlement Drawer */}
+      {/* Settlement & Per-Doctor Commission Drawer */}
       {isDrawerOpen && selectedDoctor && (
         <div
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
@@ -617,7 +1002,7 @@ export default function CareDoctorPayoutsAdmin() {
             <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-white/10">
               <div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white">
-                  {selectedDoctor.full_name} — Payouts
+                  {selectedDoctor.full_name} — Commission &amp; Payouts
                 </h3>
                 <p className="text-xs font-mono text-gray-400">
                   Reg: {selectedDoctor.council_registration_number} • {selectedDoctor.city}
@@ -636,6 +1021,116 @@ export default function CareDoctorPayoutsAdmin() {
               <p className="py-12 text-center text-sm text-gray-400">Loading appointments &amp; bank details...</p>
             ) : (
               <>
+                {/* Pending Withdrawal Request Banner (if doctor requested payout) */}
+                {doctorPendingRequest && (
+                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                        <Bell size={14} /> Doctor Withdrawal Request Pending
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRejectRequest(doctorPendingRequest.id)}
+                        className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Reject Request
+                      </button>
+                    </div>
+                    <p className="text-sm font-black text-gray-900 dark:text-white">
+                      Requested: ₹{Number(doctorPendingRequest.requested_amount || 0).toLocaleString('en-IN')} →{' '}
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300">
+                        {doctorPendingRequest.payout_destination}
+                      </span>
+                    </p>
+                    <p className="text-xs text-gray-600 dark:text-gray-300">
+                      Requested on {new Date(doctorPendingRequest.created_at).toLocaleString('en-IN')} • {doctorPendingRequest.appointment_ids?.length || 0} visits
+                      {doctorPendingRequest.doctor_note ? ` • Note: "${doctorPendingRequest.doctor_note}"` : ''}
+                    </p>
+                  </div>
+                )}
+
+                {/* Per-Doctor Commission Override Box ("badha ghata sku" per doctor) */}
+                <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-500/[0.08] border border-purple-500/25 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <span className="text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                        <Sliders size={13} /> Commission Rate for {selectedDoctor.full_name}
+                      </span>
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        {selectedDoctor.commission_pct != null
+                          ? `Custom rate active (${selectedDoctor.commission_pct}%). Doctor receives ${(100 - Number(selectedDoctor.commission_pct)).toFixed(1).replace(/\.0$/, '')}%.`
+                          : `Using Global Default (${globalPctNum}%). Set custom rate or adjust freely.`}
+                      </p>
+                    </div>
+                    {selectedDoctor.commission_pct != null && (
+                      <button
+                        type="button"
+                        disabled={savingDocComm}
+                        onClick={() => handleSaveDoctorCommission(null)}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-[11px] font-bold text-gray-600 dark:text-gray-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <RotateCcw size={11} /> Reset to Global ({globalPctNum}%)
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setDocCommInput(String(clampPct(activeDocCommPct - 1, 90)))}
+                      className="p-2 rounded-xl bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 cursor-pointer"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max="90"
+                      step="0.5"
+                      placeholder={`Global (${globalPctNum}%)`}
+                      value={docCommInput}
+                      onChange={(e) => setDocCommInput(e.target.value)}
+                      className="w-28 px-3 py-2 rounded-xl bg-white dark:bg-black/40 border border-purple-300 dark:border-purple-500/30 font-mono font-black text-sm text-gray-900 dark:text-white text-center outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDocCommInput(String(clampPct(activeDocCommPct + 1, 90)))}
+                      className="p-2 rounded-xl bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 cursor-pointer"
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <div className="flex-1 min-w-[120px]">
+                      <input
+                        type="range"
+                        min="0"
+                        max="50"
+                        step="0.5"
+                        value={Math.min(50, activeDocCommPct)}
+                        onChange={(e) => setDocCommInput(e.target.value)}
+                        className="w-full accent-purple-600 cursor-pointer"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingDocComm}
+                      onClick={() => handleSaveDoctorCommission(docCommInput)}
+                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                    >
+                      {savingDocComm ? 'Saving...' : 'Apply Rate'}
+                    </button>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={applyToUnpaidVisits}
+                      onChange={(e) => setApplyToUnpaidVisits(e.target.checked)}
+                      className="rounded text-purple-600"
+                    />
+                    <span>Also recalculate existing unpaid visits with this commission %</span>
+                  </label>
+                </div>
+
                 {/* Bank / UPI Destination Card */}
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-2">
                   <span className="text-xs font-black uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
@@ -694,57 +1189,113 @@ export default function CareDoctorPayoutsAdmin() {
                     </div>
                   ) : (
                     <>
-                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                         {unpaidAptsInDrawer.map((apt) => {
                           const checked = selectedAptIds.includes(apt.id)
-                          const net = Number(apt.doctor_net_amount ?? apt.fee_amount ?? apt.consultation_fee ?? 0)
                           const gross = Number(apt.fee_amount ?? apt.consultation_fee ?? 0)
+                          const comm = Number(apt.platform_commission_amount ?? 0)
+                          const net = Number(apt.doctor_net_amount ?? Math.max(0, gross - comm))
+                          const visitPct = gross > 0 ? Math.round((comm / gross) * 1000) / 10 : 0
+                          const isEditingThis = editingAptId === apt.id
+
                           return (
-                            <label
+                            <div
                               key={apt.id}
-                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer text-xs ${
+                              className={`p-3 rounded-xl border text-xs space-y-2 ${
                                 checked
                                   ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500/40'
                                   : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
                               }`}
                             >
-                              <div className="flex items-center gap-2.5">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() =>
-                                    setSelectedAptIds((prev) =>
-                                      checked ? prev.filter((id) => id !== apt.id) : [...prev, apt.id]
-                                    )
-                                  }
-                                  className="w-4 h-4 rounded text-emerald-600"
-                                />
-                                <div>
-                                  <p className="font-bold text-gray-900 dark:text-white">
-                                    Token #{apt.token_number} • {apt.patient_name}
-                                  </p>
-                                  <p className="text-[11px] text-gray-500 font-mono">
-                                    {apt.appointment_date} • Payment: {apt.payment_id || apt.payment_gateway}
-                                  </p>
+                              <div className="flex items-center justify-between gap-3">
+                                <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      setSelectedAptIds((prev) =>
+                                        checked ? prev.filter((id) => id !== apt.id) : [...prev, apt.id]
+                                      )
+                                    }
+                                    className="w-4 h-4 rounded text-emerald-600 shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-gray-900 dark:text-white truncate">
+                                      Token #{apt.token_number} • {apt.patient_name}
+                                    </p>
+                                    <p className="text-[11px] text-gray-500 font-mono truncate">
+                                      {apt.appointment_date} • {apt.payment_id || apt.payment_gateway}
+                                    </p>
+                                  </div>
+                                </label>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <div className="text-right">
+                                    <span className="font-black text-gray-900 dark:text-white">₹{net}</span>
+                                    <span className="block text-[10px] text-gray-400">
+                                      Gross ₹{gross} • Cut ₹{comm} ({visitPct}%)
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingAptId(isEditingThis ? null : apt.id)
+                                      setEditingAptPct(String(visitPct))
+                                    }}
+                                    className="p-1.5 rounded-lg bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-gray-500 hover:text-purple-600 cursor-pointer"
+                                    title="Adjust commission % for this visit"
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
                                 </div>
                               </div>
-                              <div className="text-right shrink-0">
-                                <span className="font-black text-gray-900 dark:text-white">₹{net}</span>
-                                <span className="block text-[10px] text-gray-400">Gross ₹{gross}</span>
-                              </div>
-                            </label>
+
+                              {isEditingThis && (
+                                <div className="flex items-center gap-2 pt-2 border-t border-gray-200/70 dark:border-white/10">
+                                  <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                                    Adjust Visit Commission %:
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="90"
+                                    step="0.5"
+                                    value={editingAptPct}
+                                    onChange={(e) => setEditingAptPct(e.target.value)}
+                                    className="w-20 px-2 py-1 rounded-lg bg-white dark:bg-black/40 border border-purple-300 dark:border-purple-500/30 font-mono font-bold text-gray-900 dark:text-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={savingAptPct}
+                                    onClick={() => handleSaveSingleVisitCommission(apt.id)}
+                                    className="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                                  >
+                                    {savingAptPct ? '...' : 'Update Split'}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           )
                         })}
                       </div>
 
                       <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 space-y-3">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-bold text-gray-700 dark:text-gray-200">
-                            Selected Net Payout ({selectedAptIds.length} visits):
-                          </span>
-                          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                            ₹{selectedTotal.toLocaleString('en-IN')}
-                          </span>
+                        <div className="space-y-1 text-xs">
+                          <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                            <span>Selected Gross ({selectedAptIds.length} visits):</span>
+                            <span className="font-mono font-bold">₹{selectedGrossTotal.toLocaleString('en-IN')}</span>
+                          </div>
+                          <div className="flex justify-between text-purple-600 dark:text-purple-400">
+                            <span>Your Platform Commission Kept:</span>
+                            <span className="font-mono font-bold">− ₹{selectedCommTotal.toLocaleString('en-IN')}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-sm pt-1 border-t border-emerald-500/20">
+                            <span className="font-bold text-gray-700 dark:text-gray-200">
+                              Net Transfer to Doctor:
+                            </span>
+                            <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                              ₹{selectedTotal.toLocaleString('en-IN')}
+                            </span>
+                          </div>
                         </div>
 
                         <input
@@ -796,9 +1347,16 @@ export default function CareDoctorPayoutsAdmin() {
                               {new Date(p.created_at).toLocaleString('en-IN')} • {p.appointment_ids?.length || 0} visits • {p.payout_destination}
                             </p>
                           </div>
-                          <span className="font-black text-sm text-gray-900 dark:text-white">
-                            ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
-                          </span>
+                          <div className="text-right">
+                            <span className="font-black text-sm text-gray-900 dark:text-white">
+                              ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                            </span>
+                            {p.commission_amount > 0 && (
+                              <span className="block text-[10px] text-purple-500">
+                                Cut ₹{p.commission_amount}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

@@ -20,8 +20,10 @@ export const useDoctorStore = create((set, get) => ({
   // Doctor Payout Account & Settlements
   payoutAccount: null,
   payoutHistory: [],
+  payoutRequests: [],
   isLoadingPayouts: false,
   platformCommissionPct: 5,
+  minPayoutThreshold: 500,
 
   
   // 1. DOCTOR PROFILE & REGISTRATION
@@ -295,7 +297,7 @@ export const useDoctorStore = create((set, get) => ({
     if (!doctor) return
     set({ isLoadingPayouts: true })
     try {
-      const [accountRes, historyRes, settingsRes] = await Promise.all([
+      const [accountRes, historyRes, requestsRes, settingsRes] = await Promise.all([
         supabase
           .from('care_doctor_payout_accounts')
           .select('*')
@@ -303,6 +305,11 @@ export const useDoctorStore = create((set, get) => ({
           .maybeSingle(),
         supabase
           .from('care_doctor_payouts')
+          .select('*')
+          .eq('doctor_id', doctor.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('care_doctor_payout_requests')
           .select('*')
           .eq('doctor_id', doctor.id)
           .order('created_at', { ascending: false }),
@@ -317,11 +324,14 @@ export const useDoctorStore = create((set, get) => ({
       const effectiveCommission = Number(
         doctor.commission_pct ?? carePayCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
       )
+      const threshold = Number(carePayCfg.min_payout_threshold ?? 500)
 
       set({
         payoutAccount: accountRes.data || null,
         payoutHistory: historyRes.data || [],
-        platformCommissionPct: effectiveCommission
+        payoutRequests: requestsRes.data || [],
+        platformCommissionPct: effectiveCommission,
+        minPayoutThreshold: Number.isFinite(threshold) ? threshold : 500
       })
     } catch (err) {
       console.error('[DoctorStore] Payout data fetch error:', err)
@@ -360,6 +370,22 @@ export const useDoctorStore = create((set, get) => ({
     } catch (err) {
       console.error('[DoctorStore] Save payout account error:', err)
       toast.error('Failed to save payout account: ' + (err.message || 'Error'))
+      return false
+    }
+  },
+
+  requestDoctorPayout: async (note = '') => {
+    try {
+      const { error } = await supabase.rpc('request_doctor_payout', {
+        p_doctor_note: note?.trim() || null
+      })
+      if (error) throw error
+      toast.success('Payout request sent to OzoCare Admin!')
+      await get().fetchPayoutData()
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Request payout error:', err)
+      toast.error(err.message || 'Failed to submit payout request')
       return false
     }
   },

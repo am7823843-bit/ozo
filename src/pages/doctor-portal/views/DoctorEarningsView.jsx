@@ -13,7 +13,10 @@ import {
   ShieldCheck,
   Edit2,
   Save,
-  Receipt
+  Receipt,
+  Lock,
+  ArrowRight,
+  Send
 } from 'lucide-react'
 import PortalSelect from '../components/PortalSelect'
 
@@ -28,8 +31,11 @@ export default function DoctorEarningsView({
   appointments,
   payoutAccount,
   payoutHistory = [],
+  payoutRequests = [],
   platformCommissionPct = 5,
+  minPayoutThreshold = 500,
   onSavePayoutAccount,
+  onRequestPayout,
   onMarkClinicCollected,
   onNavigateProfile
 }) {
@@ -37,6 +43,8 @@ export default function DoctorEarningsView({
   const [ledgerTab, setLedgerTab] = useState('consultations') // 'consultations' | 'payouts'
   const [isEditingAccount, setIsEditingAccount] = useState(false)
   const [isSavingAccount, setIsSavingAccount] = useState(false)
+  const [isRequestingPayout, setIsRequestingPayout] = useState(false)
+  const [payoutRequestNote, setPayoutRequestNote] = useState('')
   const [markingId, setMarkingId] = useState(null)
 
   const [accountForm, setAccountForm] = useState({
@@ -93,7 +101,19 @@ export default function DoctorEarningsView({
     let unpaidOnlinePayout = 0
     let unpaidOnlineCount = 0
     let settledOnlinePayout = 0
+    let inEscrowBalance = 0
+    let inEscrowCount = 0
     let clinicCashTotal = 0
+
+    pending.forEach((apt) => {
+      if (apt.payment_status === 'paid') {
+        const fee = getAptFee(apt)
+        const comm = Number(apt.platform_commission_amount || 0)
+        const net = apt.doctor_net_amount != null ? Number(apt.doctor_net_amount) : Math.max(0, fee - comm)
+        inEscrowBalance += net
+        inEscrowCount += 1
+      }
+    })
 
     completed.forEach((apt) => {
       const fee = getAptFee(apt)
@@ -146,6 +166,8 @@ export default function DoctorEarningsView({
       unpaidOnlinePayout,
       unpaidOnlineCount,
       settledOnlinePayout,
+      inEscrowBalance,
+      inEscrowCount,
       clinicCashTotal
     }
   }, [appointments, doctor, todayStr, monthPrefix])
@@ -175,6 +197,33 @@ export default function DoctorEarningsView({
     setMarkingId(null)
   }
 
+  const pendingPayoutReq = useMemo(
+    () => (payoutRequests || []).find((r) => r.status === 'pending') || null,
+    [payoutRequests]
+  )
+
+  const handleRequestWithdrawal = async () => {
+    if (!onRequestPayout) return
+    setIsRequestingPayout(true)
+    const ok = await onRequestPayout(payoutRequestNote)
+    setIsRequestingPayout(false)
+    if (ok) setPayoutRequestNote('')
+  }
+
+  const thresholdAmt = Math.max(0, Number(minPayoutThreshold ?? 500))
+  const thresholdProgressPct =
+    thresholdAmt <= 0 ? 100 : Math.min(100, Math.round((stats.unpaidOnlinePayout / thresholdAmt) * 100))
+  const canRequestPayout =
+    !pendingPayoutReq &&
+    stats.unpaidOnlinePayout > 0 &&
+    stats.unpaidOnlinePayout >= thresholdAmt &&
+    Boolean(
+      (payoutAccount?.preferred_method === 'upi' && payoutAccount?.upi_id) ||
+        (payoutAccount?.preferred_method === 'bank_transfer' && payoutAccount?.account_number && payoutAccount?.ifsc_code) ||
+        payoutAccount?.upi_id ||
+        payoutAccount?.account_number
+    )
+
   const hasConfiguredAccount = !!(
     (payoutAccount?.preferred_method === 'upi' && payoutAccount?.upi_id) ||
     (payoutAccount?.preferred_method === 'bank_transfer' && payoutAccount?.account_number && payoutAccount?.ifsc_code) ||
@@ -201,6 +250,7 @@ export default function DoctorEarningsView({
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
             Settled so far: ₹{stats.settledOnlinePayout.toLocaleString('en-IN')}
+            {stats.inEscrowBalance > 0 ? ` • ₹${stats.inEscrowBalance.toLocaleString('en-IN')} in escrow` : ''}
           </p>
         </div>
 
@@ -257,6 +307,89 @@ export default function DoctorEarningsView({
             {stats.teleconsultCount} calls • {platformCommissionPct}% platform fee on online
           </p>
         </div>
+      </div>
+
+      {/* YouTube-Style Platform Escrow & Withdrawal Request Wallet */}
+      <div className="bg-gradient-to-br from-emerald-500/[0.08] via-teal-500/[0.05] to-sky-500/[0.06] rounded-2xl border border-emerald-500/25 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white flex items-center gap-1">
+                <Lock size={11} /> OzoCare Managed Payouts
+              </span>
+              <span className="text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1 flex-wrap">
+                Patient pays OzoCare Platform <ArrowRight size={12} /> {platformCommissionPct}% platform commission deducted <ArrowRight size={12} /> {(100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')}% credited to your Wallet
+              </span>
+            </div>
+            <h3 className="text-lg font-black text-gray-900 dark:text-white">
+              Withdrawable Wallet: ₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')}
+              {stats.inEscrowBalance > 0 && (
+                <span className="ml-2 text-sm font-bold text-sky-600 dark:text-sky-400">
+                  (+₹{stats.inEscrowBalance.toLocaleString('en-IN')} in active escrow)
+                </span>
+              )}
+            </h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {thresholdAmt > 0
+                ? stats.unpaidOnlinePayout >= thresholdAmt
+                  ? `You have reached the ₹${thresholdAmt.toLocaleString('en-IN')} payout threshold. Request settlement to your configured UPI / Bank anytime.`
+                  : `Reach ₹${thresholdAmt.toLocaleString('en-IN')} minimum balance to request a payout (${thresholdProgressPct}% reached).`
+                : 'No minimum payout threshold set — request withdrawal anytime your balance is positive.'}
+            </p>
+          </div>
+
+          {pendingPayoutReq ? (
+            <div className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/30 text-sm shrink-0">
+              <p className="font-black text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                <Clock size={15} /> Withdrawal Requested: ₹{Number(pendingPayoutReq.requested_amount || 0).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                To {pendingPayoutReq.payout_destination} • Awaiting Admin UTR
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <input
+                type="text"
+                placeholder="Optional payout note..."
+                value={payoutRequestNote}
+                onChange={(e) => setPayoutRequestNote(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-sm font-medium text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+              />
+              <button
+                type="button"
+                disabled={!canRequestPayout || isRequestingPayout}
+                onClick={handleRequestWithdrawal}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-300 dark:disabled:bg-white/10 disabled:text-gray-500 text-white text-sm font-black flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-colors"
+              >
+                <Send size={15} />
+                <span>
+                  {isRequestingPayout
+                    ? 'Submitting...'
+                    : `Request Payout (₹${stats.unpaidOnlinePayout.toLocaleString('en-IN')})`}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Payout Threshold Progress Bar */}
+        {thresholdAmt > 0 && (
+          <div className="space-y-1.5">
+            <div className="w-full h-2.5 rounded-full bg-gray-200/80 dark:bg-white/10 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  thresholdProgressPct >= 100 ? 'bg-emerald-500' : 'bg-sky-500'
+                }`}
+                style={{ width: `${thresholdProgressPct}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-xs font-bold text-gray-500 dark:text-gray-400">
+              <span>₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')} Ready</span>
+              <span>Threshold: ₹{thresholdAmt.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Secure Payout Account Setup (UPI / Bank) */}
@@ -409,14 +542,15 @@ export default function DoctorEarningsView({
 
       {/* Fee Schedule Banner */}
       <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-        <div>
+        <div className="space-y-1.5 flex-1">
           <h3 className="text-base font-black text-gray-900 dark:text-white">
-            Active Consultation Fee Schedule
+            Active Consultation Fee &amp; Commission Split
           </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            In-Clinic OPD: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.consultation_fee ?? 0}</strong> •
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            In-Clinic OPD: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.consultation_fee ?? 0}</strong> (0% fee) •
             Video Teleconsult: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.teleconsult_fee || doctor?.consultation_fee || 0}</strong> •
-            Platform Commission (Online): <strong className="text-emerald-600 dark:text-emerald-400">{platformCommissionPct}%</strong>
+            Your Share (Online): <strong className="text-emerald-600 dark:text-emerald-400">{(100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')}%</strong> •
+            Platform Commission: <strong className="text-purple-600 dark:text-purple-400">{platformCommissionPct}%</strong>
           </p>
         </div>
         <button

@@ -55,10 +55,13 @@ export default function DoctorDashboard() {
     updateDoctorProfile,
     payoutAccount,
     payoutHistory,
+    payoutRequests,
     isLoadingPayouts,
     platformCommissionPct,
+    minPayoutThreshold,
     fetchPayoutData,
     savePayoutAccount,
+    requestDoctorPayout,
     markClinicFeeCollected,
     isLoading
   } = useDoctorStore()
@@ -815,9 +818,12 @@ export default function DoctorDashboard() {
                 appointments={appointments}
                 payoutAccount={payoutAccount}
                 payoutHistory={payoutHistory}
+                payoutRequests={payoutRequests}
                 isLoadingPayouts={isLoadingPayouts}
                 platformCommissionPct={platformCommissionPct}
+                minPayoutThreshold={minPayoutThreshold}
                 onSavePayoutAccount={savePayoutAccount}
+                onRequestPayout={requestDoctorPayout}
                 onMarkClinicCollected={markClinicFeeCollected}
                 onNavigateProfile={() => setActiveTab('profile')}
               />
