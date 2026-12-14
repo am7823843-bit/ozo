@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import {
   Heart,
   Palette,
@@ -100,8 +101,15 @@ const THEME_PRESETS = [
   }
 ]
 
+const VALID_CARE_SECTIONS = new Set(['doctors', 'appointments', 'pharmacies', 'theme'])
+
 export default function CareManageAdmin() {
-  const [activeTab, setActiveTab] = useState('theme') // 'theme' | 'doctors' | 'pharmacies' | 'appointments'
+  const { section } = useParams()
+  const navigate = useNavigate()
+  const activeTab = VALID_CARE_SECTIONS.has(section) ? section : 'doctors'
+  const setActiveTab = (tabId) => {
+    navigate(`/admin/care/${tabId}`)
+  }
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
   
@@ -376,6 +384,25 @@ export default function CareManageAdmin() {
     }
   }
 
+  const sectionMeta = {
+    doctors: {
+      title: 'Care Doctors & Council Verification',
+      desc: 'Review uploaded registration certificates, verify credentials on NMC IMR / State Councils, and approve practitioners.'
+    },
+    appointments: {
+      title: 'Care Appointments & Token Stream',
+      desc: 'Inspect patient bookings, video teleconsult rooms, uploaded reports, digital Rx, and live consultation status.'
+    },
+    pharmacies: {
+      title: 'Care Pharmacies & Chemist Licenses',
+      desc: 'Verify Form 20/21 drug licenses, registered pharmacists, and serviceable pincodes for OzoCare medicine delivery.'
+    },
+    theme: {
+      title: 'Care Theme & CSS Engine',
+      desc: 'Customize OzoCare theme colors and global CSS tokens across all patient and clinical care screens.'
+    }
+  }[activeTab]
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 text-left max-w-7xl mx-auto font-sans">
       
@@ -389,10 +416,10 @@ export default function CareManageAdmin() {
             <span className="text-xs font-sans font-bold text-gray-400">Database & Live Engine</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-display font-black text-gray-900 dark:text-white mt-2 tracking-tight">
-            OzoCare Management & Theme Engine
+            {sectionMeta.title}
           </h1>
           <p className="text-sm sm:text-base font-sans text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">
-            Live database control: Customize OzoCare theme colors globally, verify Medical Council licenses, and monitor doctor-patient appointments.
+            {sectionMeta.desc}
           </p>
         </div>
 

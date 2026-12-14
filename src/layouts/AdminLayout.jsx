@@ -38,7 +38,9 @@ import {
   AlertOctagon,
   Wrench,
   Megaphone,
-  Activity
+  Stethoscope,
+  Pill,
+  Palette
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { useThemeStore } from '../stores/themeStore'
@@ -151,12 +153,38 @@ const AdminLayout = () => {
             bgColor: 'bg-sky-100 dark:bg-sky-950/30',
           }
         ] : []),
+      ]
+    },
+    {
+      title: 'OzoCare Healthcare',
+      items: [
         {
-          icon: Activity,
-          label: 'OzoCare Hub',
-          path: '/admin/care',
-          color: 'text-emerald-500 dark:text-emerald-400',
+          icon: Stethoscope,
+          label: 'Care Doctors',
+          path: '/admin/care/doctors',
+          color: 'text-emerald-600 dark:text-emerald-400',
           bgColor: 'bg-emerald-100 dark:bg-emerald-950/30',
+        },
+        {
+          icon: Calendar,
+          label: 'Care Appointments',
+          path: '/admin/care/appointments',
+          color: 'text-sky-600 dark:text-sky-400',
+          bgColor: 'bg-sky-100 dark:bg-sky-950/30',
+        },
+        {
+          icon: Pill,
+          label: 'Care Pharmacies',
+          path: '/admin/care/pharmacies',
+          color: 'text-purple-600 dark:text-purple-400',
+          bgColor: 'bg-purple-100 dark:bg-purple-950/30',
+        },
+        {
+          icon: Palette,
+          label: 'Care Theme & UI',
+          path: '/admin/care/theme',
+          color: 'text-teal-600 dark:text-teal-400',
+          bgColor: 'bg-teal-100 dark:bg-teal-950/30',
         },
       ]
     },
@@ -411,6 +439,12 @@ const AdminLayout = () => {
         return badges.reviews
       case 'Support Messages':
         return badges.messages
+      case 'Care Doctors':
+        return badges.careDoctors || 0
+      case 'Care Appointments':
+        return badges.careAppointments || 0
+      case 'Care Pharmacies':
+        return badges.carePharmacies || 0
       default:
         return 0
     }

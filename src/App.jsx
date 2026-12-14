@@ -693,6 +693,7 @@ function App() {
             <Route path="services" element={<AdminServicesManage />} />
             <Route path="ads" element={<AdminAdPortal />} />
             <Route path="care" element={<AdminCareManage />} />
+            <Route path="care/:section" element={<AdminCareManage />} />
           </Route>
 
           {/* Mart, Captain & Service Manager Standalone Portals */}

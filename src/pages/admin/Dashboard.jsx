@@ -740,7 +740,7 @@ const Dashboard = () => {
 
             {/* 3. Doctors Approvals */}
             <Link
-              to="/admin/care"
+              to="/admin/care/doctors"
               className="p-3 rounded-2xl bg-white/80 dark:bg-[#1a1c22]/90 border border-gray-200/80 dark:border-white/10 hover:border-emerald-500 hover:shadow-md transition-all group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
@@ -757,7 +757,7 @@ const Dashboard = () => {
 
             {/* 4. Pharmacy Approvals */}
             <Link
-              to="/admin/care"
+              to="/admin/care/pharmacies"
               className="p-3 rounded-2xl bg-white/80 dark:bg-[#1a1c22]/90 border border-gray-200/80 dark:border-white/10 hover:border-teal-500 hover:shadow-md transition-all group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
@@ -921,7 +921,7 @@ const Dashboard = () => {
             </div>
           </div>
           <Link
-            to="/admin/care"
+            to="/admin/care/appointments"
             className="flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline pt-2 border-t border-gray-100 dark:border-white/5"
           >
             <span>Manage Care & Appointments</span>

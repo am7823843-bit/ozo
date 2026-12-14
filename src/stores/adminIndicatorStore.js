@@ -26,6 +26,9 @@ export const useAdminIndicatorStore = create((set, get) => ({
     reviews: 0,
     messages: 0,
     users: 0,
+    careDoctors: 0,
+    careAppointments: 0,
+    carePharmacies: 0,
   },
   todayStats: {
     sales: 0,
@@ -69,7 +72,10 @@ export const useAdminIndicatorStore = create((set, get) => ({
         reviewsRes,
         ticketsRes,
         usersRes,
-        todayOrdersRes
+        todayOrdersRes,
+        careDoctorsRes,
+        careAppointmentsRes,
+        carePharmaciesRes
       ] = await Promise.all([
         supabaseAdmin
           .from('orders')
@@ -115,7 +121,22 @@ export const useAdminIndicatorStore = create((set, get) => ({
         supabaseAdmin
           .from('orders')
           .select('total, status')
-          .gte('created_at', todayStartISO)
+          .gte('created_at', todayStartISO),
+
+        supabaseAdmin
+          .from('care_doctors')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_verified', false),
+
+        supabaseAdmin
+          .from('care_appointments')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['booked', 'in_consultation']),
+
+        supabaseAdmin
+          .from('care_pharmacies')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_verified', false)
       ])
 
       const todayOrders = todayOrdersRes.data || []
@@ -130,6 +151,9 @@ export const useAdminIndicatorStore = create((set, get) => ({
           reviews: reviewsRes.count || 0,
           messages: ticketsRes.count || 0,
           users: usersRes.count || 0,
+          careDoctors: careDoctorsRes.count || 0,
+          careAppointments: careAppointmentsRes.count || 0,
+          carePharmacies: carePharmaciesRes.count || 0,
         },
         todayStats: {
           sales: todaySales,
@@ -228,6 +252,9 @@ export const useAdminIndicatorStore = create((set, get) => ({
       subscribeToTable('reviews')
       subscribeToTable('support_tickets')
       subscribeToTable('users', 'INSERT')
+      subscribeToTable('care_doctors')
+      subscribeToTable('care_appointments')
+      subscribeToTable('care_pharmacies')
     }
   },
 
