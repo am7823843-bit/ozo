@@ -312,11 +312,11 @@ export default function DoctorDashboard() {
             </div>
           </div>
 
-          <h3 className="text-base font-black text-gray-900 dark:text-white font-display tracking-tight uppercase">
+          <h3 className="text-lg font-black text-gray-900 dark:text-white font-display tracking-tight uppercase">
             Verifying Practitioner Credentials
           </h3>
 
-          <div className="flex items-center justify-center gap-2 mt-2 text-xs text-gray-500 dark:text-gray-400 font-medium">
+          <div className="flex items-center justify-center gap-2 mt-2.5 text-sm text-gray-500 dark:text-gray-400 font-medium">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
             <span>Checking clinical authorization with OzoCare registry...</span>
           </div>
@@ -359,17 +359,17 @@ export default function DoctorDashboard() {
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 p-3.5 mx-auto mb-4 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center">
             <ShieldCheck size={28} />
           </div>
-          <h2 className="text-xl font-black text-gray-900 dark:text-white font-display tracking-tight">
+          <h2 className="text-2xl font-black text-gray-900 dark:text-white font-display tracking-tight">
             Doctor Workstation
           </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed font-medium">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2.5 leading-relaxed font-medium">
             This clinical workstation is restricted to verified medical practitioners (RMP). Sign in to manage your patient appointments and issue digital prescriptions.
           </p>
 
           <div className="mt-6 space-y-3">
             <button
               onClick={() => navigate('/auth?redirect=/doctor')}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
             >
               <LogIn className="w-4 h-4" />
               <span>Sign In to Doctor Account</span>
@@ -377,7 +377,7 @@ export default function DoctorDashboard() {
 
             <button
               onClick={() => navigate('/auth?redirect=/doctor')}
-              className="w-full py-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-bold text-xs border border-gray-200 dark:border-white/10 transition-all cursor-pointer"
+              className="w-full py-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-bold text-sm border border-gray-200 dark:border-white/10 transition-all cursor-pointer"
             >
               Register as New Practitioner
             </button>
@@ -507,7 +507,7 @@ export default function DoctorDashboard() {
 
       {/* LEFT ADMIN-STYLE SIDEBAR */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 h-full bg-white dark:bg-[#0d0d0d] border-r border-gray-200 dark:border-white/5 shadow-xl lg:shadow-lg flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 sm:w-80 h-full bg-white dark:bg-[#0d0d0d] border-r border-gray-200 dark:border-white/5 shadow-xl lg:shadow-lg flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -519,12 +519,12 @@ export default function DoctorDashboard() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-display font-black text-lg text-gray-900 dark:text-white tracking-tight">OzoCare</span>
-                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                <span className="font-display font-black text-xl text-gray-900 dark:text-white tracking-tight">OzoCare</span>
+                <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
                   Doctor
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium truncate">
+              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate">
                 Clinical Workstation
               </p>
             </div>
@@ -542,16 +542,16 @@ export default function DoctorDashboard() {
         {/* Doctor Profile & Duty Status Card */}
         <div className="p-4 border-b border-gray-200 dark:border-white/5 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-sm uppercase shrink-0">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-base uppercase shrink-0">
               {(doctor?.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold truncate text-gray-900 dark:text-white">{displayName}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+              <p className="text-base font-bold truncate text-gray-900 dark:text-white">{displayName}</p>
+              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">
                 {doctor?.qualification || 'RMP'}{doctor?.clinic_name ? ` • ${doctor.clinic_name}` : ''}
               </p>
             </div>
-            <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
+            <span className={`px-2.5 py-0.5 text-xs rounded-full font-bold shrink-0 ${
               doctor?.is_online
                 ? 'bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400'
                 : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400'
@@ -563,7 +563,7 @@ export default function DoctorDashboard() {
           <button
             type="button"
             onClick={toggleDutyStatus}
-            className={`w-full py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`w-full py-2.5 px-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-2 transition-all cursor-pointer ${
               doctor?.is_online
                 ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
                 : 'bg-gray-100 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
@@ -579,7 +579,7 @@ export default function DoctorDashboard() {
           <nav className="px-4 py-4 space-y-5">
             {navGroups.map((group) => (
               <div key={group.title} className="space-y-1.5">
-                <p className="px-3 text-[10px] font-black tracking-widest text-gray-400 dark:text-zinc-500 uppercase">
+                <p className="px-3 text-xs font-black tracking-widest text-gray-400 dark:text-zinc-500 uppercase">
                   {group.title}
                 </p>
                 <div className="space-y-1">
@@ -599,10 +599,10 @@ export default function DoctorDashboard() {
                         <div className={`p-1.5 rounded-lg transition-colors ${isActive ? 'bg-white/20' : item.bgColor}`}>
                           <item.icon className={`w-4 h-4 ${isActive ? 'text-white' : item.color}`} />
                         </div>
-                        <span className="font-bold text-xs flex-1 truncate">{item.label}</span>
+                        <span className="font-bold text-sm flex-1 truncate">{item.label}</span>
 
                         {item.count > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${
                             isActive
                               ? 'bg-white text-emerald-700'
                               : 'bg-emerald-600 text-white'
@@ -625,14 +625,14 @@ export default function DoctorDashboard() {
         <div className="p-4 border-t border-gray-200 dark:border-white/5 space-y-1">
           <Link
             to="/care"
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-xs font-bold"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-sm font-bold"
           >
             <ExternalLink className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>OzoCare Patient View</span>
           </Link>
           <Link
             to="/"
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-xs font-bold"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-sm font-bold"
           >
             <Home className="w-4 h-4 text-gray-500" />
             <span>Back to OZO Home</span>
@@ -657,10 +657,10 @@ export default function DoctorDashboard() {
                 </button>
 
                 <div className="min-w-0">
-                  <h1 className="text-base sm:text-lg font-black text-gray-900 dark:text-white truncate">
+                  <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white truncate">
                     {currentTabObj.label}
                   </h1>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate hidden sm:block">
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate hidden sm:block">
                     {currentTabObj.subtitle}
                   </p>
                 </div>
@@ -672,7 +672,7 @@ export default function DoctorDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('earnings')}
-                    className="flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                   >
                     <TrendingUp className="w-4 h-4" />
                     <span>₹{todayRevenue.toLocaleString('en-IN')} Today</span>
@@ -681,7 +681,7 @@ export default function DoctorDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('queue')}
-                    className="flex items-center gap-2 px-3.5 py-2 bg-sky-50 dark:bg-sky-950/30 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 bg-sky-50 dark:bg-sky-950/30 rounded-xl text-sm font-bold text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
                   >
                     <Users className="w-4 h-4" />
                     <span>{activeQueueCount} Active Queue</span>
@@ -710,8 +710,8 @@ export default function DoctorDashboard() {
                   {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
                 </button>
 
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl shadow-sm text-xs font-bold">
-                  <ShieldCheck size={14} />
+                <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl shadow-sm text-sm font-bold">
+                  <ShieldCheck size={15} />
                   <span>{doctor?.is_verified ? 'Verified RMP' : 'RMP'}</span>
                 </div>
               </div>
