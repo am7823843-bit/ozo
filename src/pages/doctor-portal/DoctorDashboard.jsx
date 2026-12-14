@@ -70,7 +70,9 @@ export default function DoctorDashboard() {
     qualification: '',
     experience_years: '',
     council_registration_number: '',
-    council_state: '',
+    council_state: 'Bihar',
+    hpr_id: '',
+    council_certificate_url: '',
     clinic_name: '',
     clinic_address: '',
     city: '',
@@ -97,6 +99,9 @@ export default function DoctorDashboard() {
   const [editClinicName, setEditClinicName] = useState('')
   const [editClinicAddress, setEditClinicAddress] = useState('')
   const [editTimings, setEditTimings] = useState('')
+  const [editCouncilState, setEditCouncilState] = useState('Bihar')
+  const [editHprId, setEditHprId] = useState('')
+  const [editCertificateUrl, setEditCertificateUrl] = useState('')
   const [isSavingProfile, setIsSavingProfile] = useState(false)
 
   useEffect(() => {
@@ -107,6 +112,9 @@ export default function DoctorDashboard() {
         setEditClinicName(doc.clinic_name || '')
         setEditClinicAddress(doc.clinic_address || '')
         setEditTimings(typeof doc.timings === 'string' ? doc.timings : 'Mon-Sat 10:00 AM - 08:00 PM')
+        setEditCouncilState(doc.council_state || 'Bihar')
+        setEditHprId(doc.hpr_id || '')
+        setEditCertificateUrl(doc.council_certificate_url || '')
       }
     })
   }, [])
@@ -222,7 +230,10 @@ export default function DoctorDashboard() {
       teleconsult_fee: parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0,
       clinic_name: editClinicName,
       clinic_address: editClinicAddress,
-      timings: editTimings
+      timings: editTimings,
+      council_state: editCouncilState || 'Bihar',
+      hpr_id: editHprId.trim() || null,
+      council_certificate_url: editCertificateUrl.trim() || null
     })
     setIsSavingProfile(false)
   }
@@ -710,9 +721,13 @@ export default function DoctorDashboard() {
                   {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
                 </button>
 
-                <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl shadow-sm text-sm font-bold">
+                <div className={`hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl shadow-sm text-sm font-bold ${
+                  doctor?.is_verified
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white'
+                    : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30'
+                }`}>
                   <ShieldCheck size={15} />
-                  <span>{doctor?.is_verified ? 'Verified RMP' : 'RMP'}</span>
+                  <span>{doctor?.is_verified ? 'Verified RMP' : 'Pending Verification'}</span>
                 </div>
               </div>
             </div>
@@ -721,7 +736,36 @@ export default function DoctorDashboard() {
 
         {/* Main Scrollable Content */}
         <main className="flex-1 p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl mx-auto space-y-5">
+            {!doctor?.is_verified && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <ShieldCheck className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm sm:text-base font-black text-amber-900 dark:text-amber-200">
+                      Medical Council Verification Pending
+                    </p>
+                    <p className="text-sm text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                      OzoCare Admin is verifying your registration ({doctor?.council_registration_number || 'N/A'} • {doctor?.council_state || 'State Council'}) on NMC IMR. Your profile will go live to patients once approved.
+                    </p>
+                    {doctor?.verification_notes && (
+                      <p className="text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200 mt-1">
+                        Admin Note: {doctor.verification_notes}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {!doctor?.council_certificate_url && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('profile')}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shrink-0 cursor-pointer self-start sm:self-center"
+                  >
+                    Upload Certificate
+                  </button>
+                )}
+              </div>
+            )}
             {activeTab === 'overview' && (
               <DoctorOverviewView
                 doctor={doctor}
@@ -778,6 +822,12 @@ export default function DoctorDashboard() {
                 setEditClinicAddress={setEditClinicAddress}
                 editTimings={editTimings}
                 setEditTimings={setEditTimings}
+                editCouncilState={editCouncilState}
+                setEditCouncilState={setEditCouncilState}
+                editHprId={editHprId}
+                setEditHprId={setEditHprId}
+                editCertificateUrl={editCertificateUrl}
+                setEditCertificateUrl={setEditCertificateUrl}
                 onSaveProfile={handleSaveProfile}
                 isSaving={isSavingProfile}
               />

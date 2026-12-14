@@ -1,5 +1,7 @@
-import React from 'react'
-import { ShieldCheck, Building2, Clock, IndianRupee, Save } from 'lucide-react'
+import React, { useState } from 'react'
+import { ShieldCheck, Building2, Clock, IndianRupee, Save, Upload, FileText, ExternalLink, RefreshCw } from 'lucide-react'
+import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../../utils/medicalCouncils'
+import toast from 'react-hot-toast'
 
 export default function DoctorProfileView({
   doctor,
@@ -13,9 +15,16 @@ export default function DoctorProfileView({
   setEditClinicAddress,
   editTimings,
   setEditTimings,
+  editCouncilState,
+  setEditCouncilState,
+  editHprId,
+  setEditHprId,
+  editCertificateUrl,
+  setEditCertificateUrl,
   onSaveProfile,
   isSaving
 }) {
+  const [isUploadingCert, setIsUploadingCert] = useState(false)
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Main Form */}
@@ -30,19 +39,109 @@ export default function DoctorProfileView({
         </div>
 
         <form onSubmit={onSaveProfile} className="space-y-4 text-sm">
-          <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-              State / NMC Medical Registration Number
-            </label>
-            <input
-              type="text"
-              value={doctor?.council_registration_number || doctor?.registration_number || '-'}
-              disabled
-              className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-500 dark:text-gray-400 font-mono font-bold"
-            />
-            <span className="text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 mt-1.5 inline-flex items-center gap-1.5 font-semibold">
-              <ShieldCheck size={15} /> {doctor?.is_verified ? 'Verified with State / NMC Medical Council' : 'Verification Pending'}
-            </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                State / NMC Medical Registration Number
+              </label>
+              <input
+                type="text"
+                value={doctor?.council_registration_number || doctor?.registration_number || '-'}
+                disabled
+                className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-500 dark:text-gray-400 font-mono font-bold"
+              />
+              <span className={`text-xs sm:text-sm mt-1.5 inline-flex items-center gap-1.5 font-semibold ${
+                doctor?.is_verified ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+              }`}>
+                <ShieldCheck size={15} /> {doctor?.is_verified ? 'Verified with State / NMC Medical Council' : 'Pending Admin Verification'}
+              </span>
+            </div>
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                State Medical Council
+              </label>
+              <select
+                value={editCouncilState || 'Bihar'}
+                onChange={(e) => setEditCouncilState(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
+              >
+                {STATE_MEDICAL_COUNCILS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                ABDM HPR ID (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="14-digit Healthcare Professionals ID"
+                value={editHprId}
+                onChange={(e) => setEditHprId(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                Council Registration Certificate
+              </label>
+              <div className="flex items-center gap-2">
+                <label className="flex-1 flex items-center justify-center gap-2 px-3.5 py-3 rounded-xl border border-dashed border-gray-300 dark:border-white/20 bg-gray-50 dark:bg-white/5 hover:border-emerald-500 text-sm font-bold text-gray-700 dark:text-gray-200 cursor-pointer transition-colors">
+                  {isUploadingCert ? (
+                    <>
+                      <RefreshCw size={15} className="animate-spin text-emerald-500" />
+                      <span>Uploading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={15} className="text-emerald-500" />
+                      <span>{editCertificateUrl ? 'Replace Certificate' : 'Upload Certificate'}</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    disabled={isUploadingCert}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setIsUploadingCert(true)
+                      try {
+                        const url = await uploadDoctorCertificate(file)
+                        setEditCertificateUrl(url)
+                        toast.success('Certificate uploaded! Click Save Clinical Settings to apply.')
+                      } catch (err) {
+                        toast.error(err.message || 'Upload failed')
+                      } finally {
+                        setIsUploadingCert(false)
+                        e.target.value = ''
+                      }
+                    }}
+                  />
+                </label>
+                {editCertificateUrl && (
+                  <a
+                    href={editCertificateUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-sm font-bold flex items-center gap-1.5 shrink-0"
+                    title="View uploaded certificate"
+                  >
+                    <FileText size={15} />
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -20,12 +20,24 @@ import {
   Phone,
   FileText,
   Plus,
-  X
+  X,
+  ExternalLink,
+  Copy,
+  Search,
+  Eye,
+  Upload
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
+import {
+  NMC_IMR_URL,
+  ABDM_HPR_URL,
+  STATE_MEDICAL_COUNCILS,
+  getCouncilVerificationLinks,
+  uploadDoctorCertificate
+} from '../../utils/medicalCouncils'
 import toast from 'react-hot-toast'
 
 const THEME_PRESETS = [
@@ -98,6 +110,11 @@ export default function CareManageAdmin() {
   const [pharmacies, setPharmacies] = useState([])
   const [appointments, setAppointments] = useState([])
   const [isLoadingData, setIsLoadingData] = useState(false)
+  const [doctorFilter, setDoctorFilter] = useState('all') // 'all' | 'pending' | 'verified'
+  const [doctorSearch, setDoctorSearch] = useState('')
+  const [previewCertificateDoc, setPreviewCertificateDoc] = useState(null)
+  const [verificationNotesMap, setVerificationNotesMap] = useState({})
+  const [isUploadingAdminCert, setIsUploadingAdminCert] = useState(false)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -109,6 +126,8 @@ export default function CareManageAdmin() {
     experience_years: 5,
     council_registration_number: '',
     council_state: 'Bihar',
+    hpr_id: '',
+    council_certificate_url: '',
     clinic_name: '',
     clinic_address: '',
     city: activeCityName,
@@ -164,20 +183,78 @@ export default function CareManageAdmin() {
     }
   }
 
-  const toggleDoctorVerification = async (doctorId, currentStatus) => {
+  const toggleDoctorVerification = async (doc) => {
+    const nextStatus = !doc.is_verified
+    const note = (verificationNotesMap[doc.id] ?? doc.verification_notes ?? '').trim() || null
+    const verifiedAt = nextStatus ? new Date().toISOString() : null
     try {
       const { error } = await supabase
         .from('care_doctors')
-        .update({ is_verified: !currentStatus })
-        .eq('id', doctorId)
+        .update({
+          is_verified: nextStatus,
+          verified_at: verifiedAt,
+          verification_notes: note
+        })
+        .eq('id', doc.id)
 
       if (error) throw error
-      setDoctors(doctors.map(d => d.id === doctorId ? { ...d, is_verified: !currentStatus } : d))
-      toast.success(!currentStatus ? 'Doctor verified & approved for app!' : 'Doctor unverified')
+      setDoctors((prev) =>
+        prev.map((d) =>
+          d.id === doc.id
+            ? { ...d, is_verified: nextStatus, verified_at: verifiedAt, verification_notes: note }
+            : d
+        )
+      )
+      if (previewCertificateDoc?.id === doc.id) {
+        setPreviewCertificateDoc((prev) =>
+          prev ? { ...prev, is_verified: nextStatus, verified_at: verifiedAt, verification_notes: note } : prev
+        )
+      }
+      toast.success(nextStatus ? 'Doctor verified & approved for app!' : 'Doctor verification revoked')
     } catch (err) {
       toast.error('Failed to update doctor verification')
     }
   }
+
+  const handleCopyRegNumber = async (regNo) => {
+    if (!regNo) return
+    try {
+      await navigator.clipboard?.writeText(String(regNo))
+      toast.success(`Reg No ${regNo} copied`)
+    } catch {
+      toast.error('Could not copy automatically')
+    }
+  }
+
+  const handleOpenNmcVerify = async (doc) => {
+    const { nmcUrl } = getCouncilVerificationLinks(doc.council_state)
+    const regNo = doc.council_registration_number || doc.registration_number
+    if (regNo) {
+      try {
+        await navigator.clipboard?.writeText(String(regNo))
+        toast.success(`Reg No "${regNo}" copied — paste it on NMC IMR search`)
+      } catch {
+        // Clipboard permission unavailable; still open NMC portal
+      }
+    }
+    window.open(nmcUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const pendingDoctorsCount = doctors.filter((d) => !d.is_verified).length
+  const filteredDoctors = doctors.filter((doc) => {
+    if (doctorFilter === 'pending' && doc.is_verified) return false
+    if (doctorFilter === 'verified' && !doc.is_verified) return false
+    if (!doctorSearch.trim()) return true
+    const q = doctorSearch.trim().toLowerCase()
+    return (
+      doc.full_name?.toLowerCase().includes(q) ||
+      doc.council_registration_number?.toLowerCase().includes(q) ||
+      doc.council_state?.toLowerCase().includes(q) ||
+      doc.hpr_id?.toLowerCase().includes(q) ||
+      doc.city?.toLowerCase().includes(q) ||
+      doc.clinic_name?.toLowerCase().includes(q)
+    )
+  })
 
   const togglePharmacyVerification = async (pharmacyId, currentStatus) => {
     try {
@@ -232,6 +309,8 @@ export default function CareManageAdmin() {
         experience_years: 5,
         council_registration_number: '',
         council_state: 'Bihar',
+        hpr_id: '',
+        council_certificate_url: '',
         clinic_name: '',
         clinic_address: '',
         city: activeCityName,
@@ -305,6 +384,15 @@ export default function CareManageAdmin() {
         >
           <Stethoscope size={16} />
           <span>Doctors ({doctors.length})</span>
+          {pendingDoctorsCount > 0 && (
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+              activeTab === 'doctors'
+                ? 'bg-amber-300 text-amber-950'
+                : 'bg-amber-500/20 text-amber-500'
+            }`}>
+              {pendingDoctorsCount} Pending
+            </span>
+          )}
         </button>
 
         <button
@@ -501,70 +589,157 @@ export default function CareManageAdmin() {
       {activeTab === 'doctors' && (
         <div className="space-y-6">
           {/* Header Bar */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-white/80 dark:bg-[#1a1a1a]/80 border border-gray-200 dark:border-white/10 shadow-sm">
-            <div>
-              <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-                <Stethoscope className="w-5 h-5 text-emerald-500" />
-                <span>Verified Medical Practitioners ({doctors.length})</span>
-              </h3>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Manage doctor credentials, clinical profiles, and OPD appointment availability.
-              </p>
+          <div className="flex flex-col gap-4 p-5 rounded-3xl bg-white/80 dark:bg-[#1a1a1a]/80 border border-gray-200 dark:border-white/10 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Stethoscope className="w-5 h-5 text-emerald-500" />
+                  <span>Medical Practitioners &amp; Council Verification ({doctors.length})</span>
+                </h3>
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                  Click &quot;Verify on NMC IMR&quot; to copy the registration number &amp; open the official NMC registry in a new tab.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={NMC_IMR_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
+                >
+                  <ExternalLink size={14} />
+                  <span>NMC IMR Registry</span>
+                </a>
+                <a
+                  href={ABDM_HPR_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2.5 rounded-2xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
+                >
+                  <ExternalLink size={14} />
+                  <span>ABDM HPR</span>
+                </a>
+                <button
+                  onClick={() => setIsAddDoctorModalOpen(true)}
+                  className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Plus size={16} />
+                  <span>Add Verified Doctor</span>
+                </button>
+              </div>
             </div>
 
-            <button
-              onClick={() => setIsAddDoctorModalOpen(true)}
-              className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
-            >
-              <Plus size={16} />
-              <span>Add Verified Doctor</span>
-            </button>
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-white/5">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: `All (${doctors.length})` },
+                  { id: 'pending', label: `Pending Review (${pendingDoctorsCount})` },
+                  { id: 'verified', label: `Approved (${doctors.length - pendingDoctorsCount})` }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setDoctorFilter(f.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      doctorFilter === f.id
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative sm:w-72">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={doctorSearch}
+                  onChange={(e) => setDoctorSearch(e.target.value)}
+                  placeholder="Search name, reg no, council, city..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
           </div>
 
-          {doctors.length === 0 ? (
+          {filteredDoctors.length === 0 ? (
             <div className="bg-white/60 dark:bg-[#161e27]/60 border border-dashed border-gray-200 dark:border-white/10 rounded-3xl p-12 text-center space-y-3">
               <Stethoscope className="w-12 h-12 text-gray-400 mx-auto opacity-40" />
-              <h4 className="text-base font-bold text-gray-800 dark:text-gray-200">No Doctors Listed Currently</h4>
+              <h4 className="text-base font-bold text-gray-800 dark:text-gray-200">
+                {doctors.length === 0 ? 'No Doctors Listed Currently' : 'No Matching Doctors Found'}
+              </h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                Dummy doctors were successfully cleaned. Onboard genuine verified doctors to display on OzoCare.
+                {doctors.length === 0
+                  ? 'Onboard genuine verified doctors to display on OzoCare.'
+                  : 'Try changing the filter or search query.'}
               </p>
-              <button
-                onClick={() => setIsAddDoctorModalOpen(true)}
-                className="mt-3 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs"
-              >
-                + Onboard First Doctor
-              </button>
+              {doctors.length === 0 && (
+                <button
+                  onClick={() => setIsAddDoctorModalOpen(true)}
+                  className="mt-3 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs"
+                >
+                  + Onboard First Doctor
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {doctors.map((doc) => (
+              {filteredDoctors.map((doc) => {
+                const councilLinks = getCouncilVerificationLinks(doc.council_state)
+                const regNo = doc.council_registration_number || doc.registration_number
+
+                return (
                 <div
                   key={doc.id}
-                  className="bg-white/90 dark:bg-[#1a1a1a]/90 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-3xl p-6 shadow-sm flex flex-col justify-between"
+                  className="bg-white/90 dark:bg-[#1a1a1a]/90 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-3xl p-6 shadow-sm flex flex-col justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3 mb-4">
-                      <div className="flex items-center gap-3.5">
+                      <div className="flex items-center gap-3.5 min-w-0">
                         <img
                           src={doc.avatar_url || 'https://images.unsplash.com/photo-1594824813627-2c9dd0a81177?auto=format&fit=crop&w=400&q=80'}
                           alt={doc.full_name}
-                          className="w-14 h-14 rounded-2xl object-cover border border-emerald-500/30"
+                          className="w-14 h-14 rounded-2xl object-cover border border-emerald-500/30 shrink-0"
                         />
-                        <div>
-                          <h4 className="text-base font-black text-gray-900 dark:text-white leading-tight">
+                        <div className="min-w-0">
+                          <h4 className="text-base font-black text-gray-900 dark:text-white leading-tight truncate">
                             {doc.full_name}
                           </h4>
-                          <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                          <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
                             {doc.qualification}
                           </p>
-                          <span className="text-[10px] font-mono text-gray-400 font-bold block mt-0.5">
-                            Council Reg: {doc.council_registration_number} ({doc.council_state})
-                          </span>
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                            <span className="text-[11px] font-mono text-gray-600 dark:text-gray-300 font-bold">
+                              Reg: {regNo || 'N/A'}
+                            </span>
+                            {regNo && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyRegNumber(regNo)}
+                                className="text-gray-400 hover:text-emerald-500 p-0.5 cursor-pointer"
+                                title="Copy Registration Number"
+                              >
+                                <Copy size={12} />
+                              </button>
+                            )}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                              {doc.council_state || 'Bihar'} Council
+                            </span>
+                          </div>
+                          {doc.hpr_id && (
+                            <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-bold block mt-0.5">
+                              HPR ID: {doc.hpr_id}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                        doc.is_verified ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'
+                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shrink-0 ${
+                        doc.is_verified ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                       }`}>
                         {doc.is_verified ? 'Approved' : 'Pending'}
                       </span>
@@ -572,15 +747,15 @@ export default function CareManageAdmin() {
 
                     <div className="space-y-1.5 text-xs text-gray-600 dark:text-gray-300 py-3 border-y border-gray-100 dark:border-white/5">
                       <div className="flex items-center gap-1.5">
-                        <Building2 size={13} className="text-gray-400" />
+                        <Building2 size={13} className="text-gray-400 shrink-0" />
                         <span className="font-medium truncate">{doc.clinic_name}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <MapPin size={13} className="text-gray-400" />
+                        <MapPin size={13} className="text-gray-400 shrink-0" />
                         <span className="truncate">{doc.clinic_address}, {doc.city}</span>
                       </div>
                       <div className="flex items-center gap-1.5 font-mono text-gray-500">
-                        <Phone size={13} className="text-gray-400" />
+                        <Phone size={13} className="text-gray-400 shrink-0" />
                         <span>{doc.phone}</span>
                       </div>
                     </div>
@@ -589,23 +764,84 @@ export default function CareManageAdmin() {
                       <span className="text-gray-400">Clinic Fee: <strong className="text-gray-900 dark:text-white font-mono">₹{doc.consultation_fee}</strong></span>
                       <span className="text-gray-400">Patients: <strong className="text-emerald-500 font-mono">{doc.total_patients_consulted}</strong></span>
                     </div>
+
+                    {/* Council Verification Links & Certificate Preview */}
+                    <div className="p-3 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                        Official Council Verification
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenNmcVerify(doc)}
+                          className="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer transition-colors"
+                          title="Copies registration number & opens NMC Indian Medical Register"
+                        >
+                          <ExternalLink size={12} />
+                          <span>Verify on NMC IMR</span>
+                        </button>
+
+                        {councilLinks.stateCouncilUrl && (
+                          <a
+                            href={councilLinks.stateCouncilUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 text-[11px] font-bold flex items-center gap-1 transition-colors"
+                          >
+                            <ExternalLink size={11} />
+                            <span>{doc.council_state || 'State'} Portal</span>
+                          </a>
+                        )}
+
+                        {doc.council_certificate_url ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewCertificateDoc(doc)}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Eye size={12} />
+                            <span>View Certificate</span>
+                          </button>
+                        ) : (
+                          <span className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold">
+                            No Certificate Uploaded
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-gray-400">Status</span>
-                    <button
-                      onClick={() => toggleDoctorVerification(doc.id, doc.is_verified)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                        doc.is_verified
-                          ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-500'
-                          : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm'
-                      }`}
-                    >
-                      {doc.is_verified ? 'Revoke Approval' : 'Approve Doctor'}
-                    </button>
+                  <div className="space-y-2.5 pt-2 border-t border-gray-100 dark:border-white/10">
+                    <input
+                      type="text"
+                      placeholder="Verification note (optional, e.g. Verified on NMC IMR)"
+                      value={verificationNotesMap[doc.id] ?? doc.verification_notes ?? ''}
+                      onChange={(e) =>
+                        setVerificationNotesMap((prev) => ({ ...prev, [doc.id]: e.target.value }))
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-[11px] font-medium text-gray-800 dark:text-gray-200 outline-none focus:border-emerald-500"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-gray-400">
+                        {doc.verified_at
+                          ? `Verified ${new Date(doc.verified_at).toLocaleDateString('en-IN')}`
+                          : 'Verification Status'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleDoctorVerification(doc)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                          doc.is_verified
+                            ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-500'
+                            : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm'
+                        }`}
+                      >
+                        {doc.is_verified ? 'Revoke Approval' : 'Approve Doctor'}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           )}
         </div>
@@ -831,11 +1067,94 @@ export default function CareManageAdmin() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. BR-49201"
+                    placeholder="e.g. BR-49201 or 251352"
                     value={newDoctor.council_registration_number}
                     onChange={(e) => setNewDoctor({ ...newDoctor, council_registration_number: e.target.value })}
                     className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
                   />
+                </div>
+
+                {/* Council State */}
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">
+                    State Medical Council
+                  </label>
+                  <select
+                    value={newDoctor.council_state}
+                    onChange={(e) => setNewDoctor({ ...newDoctor, council_state: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  >
+                    {STATE_MEDICAL_COUNCILS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* ABDM HPR ID */}
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">
+                    ABDM HPR ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="14-digit HPR ID"
+                    value={newDoctor.hpr_id}
+                    onChange={(e) => setNewDoctor({ ...newDoctor, hpr_id: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                {/* Council Certificate Upload */}
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">
+                    Council Certificate (Optional)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-gray-300 dark:border-white/20 bg-gray-50 dark:bg-black/30 text-xs font-bold text-gray-700 dark:text-gray-200 cursor-pointer hover:border-emerald-500">
+                      <Upload size={13} className="text-emerald-500" />
+                      <span>
+                        {isUploadingAdminCert
+                          ? 'Uploading...'
+                          : newDoctor.council_certificate_url
+                          ? 'Replace Certificate'
+                          : 'Upload JPG / PDF'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        className="hidden"
+                        disabled={isUploadingAdminCert}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          setIsUploadingAdminCert(true)
+                          try {
+                            const url = await uploadDoctorCertificate(file)
+                            setNewDoctor((prev) => ({ ...prev, council_certificate_url: url }))
+                            toast.success('Certificate uploaded!')
+                          } catch (err) {
+                            toast.error(err.message || 'Upload failed')
+                          } finally {
+                            setIsUploadingAdminCert(false)
+                            e.target.value = ''
+                          }
+                        }}
+                      />
+                    </label>
+                    {newDoctor.council_certificate_url && (
+                      <a
+                        href={newDoctor.council_certificate_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        title="Preview Certificate"
+                      >
+                        <Eye size={14} />
+                      </a>
+                    )}
+                  </div>
                 </div>
 
                 {/* Clinic Name */}
@@ -1003,6 +1322,79 @@ export default function CareManageAdmin() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: COUNCIL CERTIFICATE PREVIEW */}
+      {previewCertificateDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreviewCertificateDoc(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#161e27] border border-gray-200 dark:border-white/10 rounded-3xl max-w-3xl w-full h-[85vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">
+                  {previewCertificateDoc.full_name} — Council Certificate
+                </h4>
+                <p className="text-xs font-mono text-gray-500 dark:text-gray-400">
+                  Reg: {previewCertificateDoc.council_registration_number || 'N/A'} • {previewCertificateDoc.council_state || 'Bihar'} Council
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenNmcVerify(previewCertificateDoc)}
+                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <ExternalLink size={13} /> Verify on NMC IMR
+                </button>
+                <a
+                  href={previewCertificateDoc.council_certificate_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-bold flex items-center gap-1"
+                >
+                  <ExternalLink size={13} /> Open Tab
+                </a>
+                {!previewCertificateDoc.is_verified && (
+                  <button
+                    type="button"
+                    onClick={() => toggleDoctorVerification(previewCertificateDoc)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Approve Doctor
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewCertificateDoc(null)}
+                  className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 bg-gray-100 dark:bg-black/60 p-4 flex items-center justify-center overflow-auto">
+              {previewCertificateDoc.council_certificate_url?.toLowerCase().includes('.pdf') ? (
+                <iframe
+                  src={previewCertificateDoc.council_certificate_url}
+                  title="Council Registration Certificate PDF"
+                  className="w-full h-full rounded-xl bg-white"
+                />
+              ) : (
+                <img
+                  src={previewCertificateDoc.council_certificate_url}
+                  alt="Council Registration Certificate"
+                  className="max-h-full max-w-full object-contain rounded-xl shadow-lg"
+                />
+              )}
+            </div>
           </div>
         </div>
       )}

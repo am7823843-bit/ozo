@@ -68,8 +68,9 @@ export const useDoctorStore = create((set, get) => ({
       const { data: { user } } = await supabase.auth.getUser()
       const doctorData = {
         ...payload,
+        council_state: payload.council_state || 'Bihar',
         user_id: user?.id || null,
-        is_verified: true, // auto-verified for smooth operational onboarding
+        is_verified: false, // verified by Admin against NMC IMR / State Medical Council
         is_online: true,
         created_at: new Date().toISOString()
       }

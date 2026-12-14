@@ -16,9 +16,13 @@ import {
   Check, 
   RefreshCw,
   Search,
-  ChevronDown
+  ChevronDown,
+  Upload,
+  FileText,
+  X
 } from 'lucide-react'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
+import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../utils/medicalCouncils'
 import DoctorSpecialtyModal from './DoctorSpecialtyModal'
 import toast from 'react-hot-toast'
 
@@ -32,6 +36,7 @@ export default function DoctorOnboarding({
 }) {
   const [step, setStep] = useState(1)
   const [isSpecialtyModalOpen, setIsSpecialtyModalOpen] = useState(false)
+  const [isUploadingCert, setIsUploadingCert] = useState(false)
 
   const selectedSpecialty = CARE_SPECIALTIES.find(s => s.slug === onboardForm.specialty_slug) || CARE_SPECIALTIES[0]
   const SelectedIcon = selectedSpecialty.icon || Stethoscope
@@ -57,6 +62,14 @@ export default function DoctorOnboarding({
       }
       if (!onboardForm.council_registration_number?.trim()) {
         toast.error('Please enter your State Medical Council / NMC Registration Number')
+        return
+      }
+      if (!onboardForm.council_state?.trim()) {
+        toast.error('Please select your State Medical Council')
+        return
+      }
+      if (!onboardForm.council_certificate_url?.trim()) {
+        toast.error('Please upload your Medical Council Registration Certificate (Photo or PDF)')
         return
       }
     } else if (step === 2) {
@@ -216,17 +229,120 @@ export default function DoctorOnboarding({
               </div>
             </div>
 
-            {/* NMC / State Medical Council Reg No */}
-            <div className="relative group">
-              <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
-              <input
-                type="text"
-                placeholder="State Council / NMC Reg. No (e.g. BR-49201)"
-                required
-                value={onboardForm.council_registration_number}
-                onChange={(e) => setOnboardForm({ ...onboardForm, council_registration_number: e.target.value })}
-                className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-mono font-medium"
-              />
+            {/* NMC / State Medical Council Selector + Reg No */}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1 block">
+                  State Medical Council *
+                </label>
+                <select
+                  value={onboardForm.council_state || 'Bihar'}
+                  onChange={(e) => setOnboardForm({ ...onboardForm, council_state: e.target.value })}
+                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 px-4 text-base text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-semibold cursor-pointer"
+                >
+                  {STATE_MEDICAL_COUNCILS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative group">
+                <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
+                <input
+                  type="text"
+                  placeholder="State Council / NMC Reg. No (e.g. BR-49201 or 251352) *"
+                  required
+                  value={onboardForm.council_registration_number}
+                  onChange={(e) => setOnboardForm({ ...onboardForm, council_registration_number: e.target.value })}
+                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-mono font-medium"
+                />
+              </div>
+
+              {/* Optional ABDM HPR ID */}
+              <div className="relative group">
+                <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
+                <input
+                  type="text"
+                  placeholder="ABDM HPR ID (Optional, 14-digit Healthcare Prof. ID)"
+                  value={onboardForm.hpr_id || ''}
+                  onChange={(e) => setOnboardForm({ ...onboardForm, hpr_id: e.target.value })}
+                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-mono font-medium"
+                />
+              </div>
+
+              {/* Medical Council Certificate Upload */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1 block">
+                  Council Registration Certificate (Photo / PDF) *
+                </label>
+                {onboardForm.council_certificate_url ? (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                          Certificate Uploaded
+                        </p>
+                        <a
+                          href={onboardForm.council_certificate_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                          Preview uploaded document
+                        </a>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOnboardForm({ ...onboardForm, council_certificate_url: '' })}
+                      className="p-2 rounded-xl text-gray-500 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      title="Remove certificate"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2.5 w-full py-4 px-4 rounded-2xl border-2 border-dashed border-gray-300 dark:border-[#2a2a44] bg-gray-50/70 dark:bg-[#121220]/70 hover:border-emerald-500/60 hover:bg-emerald-50/40 dark:hover:bg-emerald-500/5 transition-all cursor-pointer text-sm font-bold text-gray-600 dark:text-gray-300">
+                    {isUploadingCert ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin text-emerald-500" />
+                        <span>Uploading certificate...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 text-emerald-500" />
+                        <span>Upload Council Certificate (JPG, PNG, PDF • Max 10MB)</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      disabled={isUploadingCert}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setIsUploadingCert(true)
+                        try {
+                          const url = await uploadDoctorCertificate(file)
+                          setOnboardForm((prev) => ({ ...prev, council_certificate_url: url }))
+                          toast.success('Council certificate uploaded!')
+                        } catch (err) {
+                          toast.error(err.message || 'Certificate upload failed')
+                        } finally {
+                          setIsUploadingCert(false)
+                          e.target.value = ''
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
 
             {/* Experience Years */}
