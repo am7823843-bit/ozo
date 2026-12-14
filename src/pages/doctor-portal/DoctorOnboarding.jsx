@@ -25,6 +25,8 @@ import { CARE_SPECIALTIES } from '../../utils/careIcons'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../utils/medicalCouncils'
 import DoctorSpecialtyModal from './DoctorSpecialtyModal'
 import PortalSelect from './components/PortalSelect'
+import DoctorScheduleEditor from './components/DoctorScheduleEditor'
+import { parseScheduleFromDoctor } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorOnboarding({
@@ -552,6 +554,18 @@ export default function DoctorOnboarding({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* OPD Schedule & Slot Timings */}
+            <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-white/10">
+              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 block px-1">
+                OPD Working Days &amp; Session Timings
+              </label>
+              <DoctorScheduleEditor
+                compact
+                schedule={onboardForm.schedule || parseScheduleFromDoctor(null)}
+                onChange={(nextSched) => setOnboardForm({ ...onboardForm, schedule: nextSched })}
+              />
             </div>
 
             {/* Profile Avatar Selection */}

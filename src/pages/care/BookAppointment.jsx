@@ -32,6 +32,11 @@ import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { supabase } from '../../lib/supabase'
 import { loadCashfreeSdk } from '../../utils/loadCashfree'
+import {
+  buildBookableSlotsForDoctor,
+  getWeekdayShortForDate,
+  isDateAvailableForDoctor
+} from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function BookAppointment() {
@@ -125,23 +130,12 @@ export default function BookAppointment() {
     }
   }, [doctor?.id, selectedDate])
 
-  const morningSlots = [
-    '09:30 AM - 10:00 AM',
-    '10:00 AM - 10:30 AM',
-    '10:30 AM - 11:00 AM',
-    '11:30 AM - 12:00 PM',
-    '12:00 PM - 12:30 PM',
-    '12:30 PM - 01:00 PM'
-  ]
-
-  const eveningSlots = [
-    '05:00 PM - 05:30 PM',
-    '05:30 PM - 06:00 PM',
-    '06:00 PM - 06:30 PM',
-    '06:30 PM - 07:00 PM',
-    '07:00 PM - 07:30 PM',
-    '07:30 PM - 08:00 PM'
-  ]
+  const doctorSchedule = buildBookableSlotsForDoctor(doctor)
+  const morningSlots = doctorSchedule.morningSlots
+  const eveningSlots = doctorSchedule.eveningSlots
+  const allDoctorSlots = [...morningSlots, ...eveningSlots]
+  const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor)
+  const selectedWeekday = getWeekdayShortForDate(selectedDate)
 
   // Slot validity helpers
   const isSlotPast = (slotStr) => {
@@ -171,6 +165,18 @@ export default function BookAppointment() {
   const isSlotAvailable = (slotStr) => {
     return !isSlotBooked(slotStr) && !isSlotPast(slotStr)
   }
+
+  useEffect(() => {
+    if (!doctor) return
+    const validAndFree = allDoctorSlots.filter((s) => !bookedSlots.includes(s) && !isSlotPast(s))
+    if (!allDoctorSlots.includes(selectedSlot) || !isSlotAvailable(selectedSlot)) {
+      if (validAndFree.length > 0) {
+        setSelectedSlot(validAndFree[0])
+      } else if (allDoctorSlots.length > 0 && !allDoctorSlots.includes(selectedSlot)) {
+        setSelectedSlot(allDoctorSlots[0])
+      }
+    }
+  }, [doctor, selectedDate, bookedSlots])
 
   // Handle Multi-file Upload (Images & PDFs)
   const handleFileUpload = async (e) => {
@@ -250,7 +256,17 @@ export default function BookAppointment() {
       return
     }
 
+    if (!isSelectedDayOpen) {
+      toast.error(`Doctor is not available on ${selectedWeekday}. Open days: ${doctorSchedule.activeDays.join(', ')}`)
+      return
+    }
+
     // Verify selected slot isn't already booked
+    if (!selectedSlot || !allDoctorSlots.includes(selectedSlot)) {
+      toast.error('Please select an active consultation time slot.')
+      return
+    }
+
     if (isSlotBooked(selectedSlot)) {
       toast.error('This slot was just booked by another patient! Please pick an available slot.')
       return
@@ -743,6 +759,12 @@ export default function BookAppointment() {
                       required
                     />
                   </div>
+
+                  {!isSelectedDayOpen && (
+                    <div className="mt-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 font-semibold">
+                      Doctor OPD is closed on <strong>{selectedWeekday}</strong>. Available days: <span className="font-bold">{doctorSchedule.activeDays.join(', ')}</span>. Please pick another date.
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. SELECT TIME SLOT */}
@@ -770,9 +792,10 @@ export default function BookAppointment() {
                   </div>
 
                   {/* Morning Slots */}
+                  {morningSlots.length > 0 && (
                   <div>
                     <span className="text-[11px] font-semibold text-slate-400 mb-1.5 block">
-                      Morning Sessions (09:30 AM – 01:00 PM)
+                      Morning Sessions ({doctorSchedule.morningLabel})
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {morningSlots.map((slot) => {
@@ -814,11 +837,13 @@ export default function BookAppointment() {
                       })}
                     </div>
                   </div>
+                  )}
 
                   {/* Evening Slots */}
+                  {eveningSlots.length > 0 && (
                   <div className="pt-2">
                     <span className="text-[11px] font-semibold text-slate-400 mb-1.5 block">
-                      Evening Sessions (05:00 PM – 08:00 PM)
+                      Evening Sessions ({doctorSchedule.eveningLabel})
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {eveningSlots.map((slot) => {
@@ -860,6 +885,7 @@ export default function BookAppointment() {
                       })}
                     </div>
                   </div>
+                  )}
                 </div>
 
                 {/* 4. PATIENT INFORMATION */}

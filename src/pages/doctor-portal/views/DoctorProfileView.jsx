@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { ShieldCheck, Building2, Clock, IndianRupee, Save, Upload, FileText, ExternalLink, RefreshCw } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../../utils/medicalCouncils'
 import PortalSelect from '../components/PortalSelect'
+import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
+import { parseScheduleFromDoctor, to12Hour } from '../../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorProfileView({
@@ -14,8 +16,8 @@ export default function DoctorProfileView({
   setEditClinicName,
   editClinicAddress,
   setEditClinicAddress,
-  editTimings,
-  setEditTimings,
+  editSchedule,
+  setEditSchedule,
   editCouncilState,
   setEditCouncilState,
   editHprId,
@@ -197,16 +199,16 @@ export default function DoctorProfileView({
             />
           </div>
 
-          <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
-              <Clock size={14} className="text-emerald-500" /> OPD Timings
+          <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
+            <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
+              <Clock size={16} className="text-emerald-500" /> OPD Weekly Schedule &amp; Time Slots
             </label>
-            <input
-              type="text"
-              value={editTimings}
-              onChange={(e) => setEditTimings(e.target.value)}
-              placeholder="Mon-Sat 10:00 AM - 08:00 PM"
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+              Select your clinic working days, morning/evening sessions, and slot duration. Patients will see these exact slots when booking.
+            </p>
+            <DoctorScheduleEditor
+              schedule={editSchedule || parseScheduleFromDoctor(doctor)}
+              onChange={setEditSchedule}
             />
           </div>
 
@@ -240,6 +242,17 @@ export default function DoctorProfileView({
             <span className="text-gray-400 block text-xs uppercase font-bold mb-0.5">City &amp; Contact</span>
             <span className="font-bold text-gray-800 dark:text-gray-200 block">
               {doctor?.city || 'Local Hub'} • {doctor?.phone || 'N/A'}
+            </span>
+          </div>
+          <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
+            <span className="text-gray-400 block text-xs uppercase font-bold">Active Schedule</span>
+            <span className="font-bold text-gray-800 dark:text-gray-200 block">
+              {(editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).join(', ')}
+            </span>
+            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
+              {editSchedule?.morningEnabled ? `Morning: ${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Morning: Closed'}
+              {' • '}
+              {editSchedule?.eveningEnabled ? `Evening: ${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Evening: Closed'}
             </span>
           </div>
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5">

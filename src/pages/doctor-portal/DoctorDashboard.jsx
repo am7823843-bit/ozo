@@ -34,6 +34,7 @@ import PrescriptionsVaultView from './views/PrescriptionsVaultView'
 import DoctorEarningsView from './views/DoctorEarningsView'
 import DoctorProfileView from './views/DoctorProfileView'
 import WriteRxModal from './components/WriteRxModal'
+import { parseScheduleFromDoctor, serializeScheduleForDb } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
@@ -92,7 +93,8 @@ export default function DoctorDashboard() {
     email: '',
     consultation_fee: '',
     teleconsult_fee: '',
-    avatar_url: ''
+    avatar_url: '',
+    schedule: parseScheduleFromDoctor(null)
   })
 
   // Rx Modal State
@@ -110,7 +112,7 @@ export default function DoctorDashboard() {
   const [editTeleconsultFee, setEditTeleconsultFee] = useState('')
   const [editClinicName, setEditClinicName] = useState('')
   const [editClinicAddress, setEditClinicAddress] = useState('')
-  const [editTimings, setEditTimings] = useState('')
+  const [editSchedule, setEditSchedule] = useState(() => parseScheduleFromDoctor(null))
   const [editCouncilState, setEditCouncilState] = useState('Bihar')
   const [editHprId, setEditHprId] = useState('')
   const [editCertificateUrl, setEditCertificateUrl] = useState('')
@@ -123,7 +125,7 @@ export default function DoctorDashboard() {
         setEditTeleconsultFee(doc.teleconsult_fee ?? doc.consultation_fee ?? 450)
         setEditClinicName(doc.clinic_name || '')
         setEditClinicAddress(doc.clinic_address || '')
-        setEditTimings(typeof doc.timings === 'string' ? doc.timings : 'Mon-Sat 10:00 AM - 08:00 PM')
+        setEditSchedule(parseScheduleFromDoctor(doc))
         setEditCouncilState(doc.council_state || 'Bihar')
         setEditHprId(doc.hpr_id || '')
         setEditCertificateUrl(doc.council_certificate_url || '')
@@ -238,12 +240,14 @@ export default function DoctorDashboard() {
   const handleSaveProfile = async (e) => {
     e.preventDefault()
     setIsSavingProfile(true)
+    const { available_days, timing_slots } = serializeScheduleForDb(editSchedule)
     await updateDoctorProfile({
       consultation_fee: parseInt(editFee, 10) || 0,
       teleconsult_fee: parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0,
       clinic_name: editClinicName,
       clinic_address: editClinicAddress,
-      timings: editTimings,
+      available_days,
+      timing_slots,
       council_state: editCouncilState || 'Bihar',
       hpr_id: editHprId.trim() || null,
       council_certificate_url: editCertificateUrl.trim() || null
@@ -271,16 +275,18 @@ export default function DoctorDashboard() {
 
     setIsOnboarding(true)
     try {
+      const { schedule: onboardSchedule, ...restOnboardForm } = onboardForm
+      const { available_days, timing_slots } = serializeScheduleForDb(onboardSchedule)
       const res = await onboardDoctor({
-        ...onboardForm,
+        ...restOnboardForm,
         full_name: onboardForm.full_name.startsWith('Dr.') ? onboardForm.full_name : `Dr. ${onboardForm.full_name}`,
         experience_years: parseInt(onboardForm.experience_years, 10) || 0,
         consultation_fee: parseInt(onboardForm.consultation_fee, 10) || 0,
         teleconsult_fee: parseInt(onboardForm.teleconsult_fee, 10) || 0,
         rating: 5.0,
         total_patients_consulted: 0,
-        available_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-        timing_slots: { morning: '10:00 AM - 01:00 PM', evening: '05:00 PM - 08:30 PM' }
+        available_days,
+        timing_slots
       })
       if (res) {
         toast.success('Doctor practice registered and activated!')
@@ -844,8 +850,8 @@ export default function DoctorDashboard() {
                 setEditClinicName={setEditClinicName}
                 editClinicAddress={editClinicAddress}
                 setEditClinicAddress={setEditClinicAddress}
-                editTimings={editTimings}
-                setEditTimings={setEditTimings}
+                editSchedule={editSchedule}
+                setEditSchedule={setEditSchedule}
                 editCouncilState={editCouncilState}
                 setEditCouncilState={setEditCouncilState}
                 editHprId={editHprId}

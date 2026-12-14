@@ -10,6 +10,7 @@ import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import DoctorReviewsComponent from '../../components/care/DoctorReviewsComponent'
+import { buildBookableSlotsForDoctor } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorProfilePage() {
@@ -127,11 +128,10 @@ export default function DoctorProfilePage() {
   const focusAreas = getSpecialtyFocusAreas(doctor.specialty_slug)
 
   // Real timings from database
-  const morningTiming = doctor.timing_slots?.morning || '10:00 AM - 01:00 PM'
-  const eveningTiming = doctor.timing_slots?.evening || '05:00 PM - 08:30 PM'
-  const availableDays = Array.isArray(doctor.available_days) && doctor.available_days.length > 0
-    ? doctor.available_days.join(', ')
-    : 'Monday to Saturday'
+  const scheduleMeta = buildBookableSlotsForDoctor(doctor)
+  const morningTiming = scheduleMeta.morningLabel
+  const eveningTiming = scheduleMeta.eveningLabel
+  const availableDays = scheduleMeta.activeDays.join(', ')
 
   // Fee calculation based on selected mode
   const currentFee = selectedConsultMode === 'opd' 
