@@ -135,9 +135,9 @@ Deno.serve(async (req: Request) => {
     const { data: settingsRows } = await supabaseAdmin
       .from('app_settings')
       .select('key, value')
-      .in('key', ['payment_config', 'platform_config'])
+      .in('key', ['care_payment_config', 'platform_config'])
 
-    const paymentConfig = settingsRows?.find((s: any) => s.key === 'payment_config')?.value || {}
+    const carePaymentConfig = settingsRows?.find((s: any) => s.key === 'care_payment_config')?.value || {}
     const platformConfig = settingsRows?.find((s: any) => s.key === 'platform_config')?.value || {}
 
     const expectedAmount = Math.round(resolveExpectedDoctorFee(apt, apt.care_doctors) * 100) / 100
@@ -178,18 +178,25 @@ Deno.serve(async (req: Request) => {
         )
       }
 
-      const resolvedGateway = gateway || (paymentConfig.cashfree_enabled ? 'cashfree' : (paymentConfig.razorpay_enabled ? 'razorpay' : ''))
+      if (!carePaymentConfig.online_payment_enabled) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'OzoCare online payments are currently turned OFF in Care Payouts settings' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
+      const resolvedGateway = gateway || (carePaymentConfig.cashfree_enabled ? 'cashfree' : (carePaymentConfig.razorpay_enabled ? 'razorpay' : ''))
       if (!resolvedGateway) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Online payment gateways are currently disabled in Admin Settings' }),
+          JSON.stringify({ success: false, error: 'No online payment gateway is enabled for OzoCare' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
 
       if (resolvedGateway === 'cashfree') {
-        if (!paymentConfig.cashfree_enabled) {
+        if (!carePaymentConfig.cashfree_enabled) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Cashfree gateway is disabled' }),
+            JSON.stringify({ success: false, error: 'Cashfree gateway is disabled for OzoCare' }),
             { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           )
         }
@@ -252,9 +259,9 @@ Deno.serve(async (req: Request) => {
       }
 
       if (resolvedGateway === 'razorpay') {
-        if (!paymentConfig.razorpay_enabled) {
+        if (!carePaymentConfig.razorpay_enabled) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Razorpay gateway is disabled' }),
+            JSON.stringify({ success: false, error: 'Razorpay gateway is disabled for OzoCare' }),
             { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           )
         }
@@ -465,6 +472,7 @@ Deno.serve(async (req: Request) => {
       // Compute commission & doctor net payable
       const commissionPct = Number(
         apt.care_doctors.commission_pct ??
+        carePaymentConfig.care_commission_pct ??
         platformConfig.care_commission_pct ??
         platformConfig.global_commission_pct ??
         5

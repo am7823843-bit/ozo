@@ -47,6 +47,68 @@ export default function CareDoctorPayoutsAdmin() {
   const [payoutNotes, setPayoutNotes] = useState('')
   const [submittingPayout, setSubmittingPayout] = useState(false)
 
+  // Separate OzoCare Payment Configuration (independent from Mart payment_config)
+  const [carePayConfig, setCarePayConfig] = useState({
+    online_payment_enabled: false,
+    cashfree_enabled: false,
+    razorpay_enabled: false,
+    pay_at_clinic_enabled: true,
+    care_commission_pct: 5
+  })
+  const [savingCarePayConfig, setSavingCarePayConfig] = useState(false)
+
+  const fetchCarePaymentSettings = async () => {
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'care_payment_config')
+        .maybeSingle()
+
+      if (data?.value) {
+        setCarePayConfig({
+          online_payment_enabled: !!data.value.online_payment_enabled,
+          cashfree_enabled: !!data.value.cashfree_enabled,
+          razorpay_enabled: !!data.value.razorpay_enabled,
+          pay_at_clinic_enabled: data.value.pay_at_clinic_enabled !== false,
+          care_commission_pct: Number(data.value.care_commission_pct ?? 5)
+        })
+      }
+    } catch (err) {
+      console.warn('[CareDoctorPayouts] Failed to load care_payment_config:', err)
+    }
+  }
+
+  const saveCarePaymentSettings = async (nextConfig = carePayConfig) => {
+    setSavingCarePayConfig(true)
+    try {
+      const payload = {
+        online_payment_enabled: !!nextConfig.online_payment_enabled,
+        cashfree_enabled: !!nextConfig.cashfree_enabled,
+        razorpay_enabled: !!nextConfig.razorpay_enabled,
+        pay_at_clinic_enabled: nextConfig.pay_at_clinic_enabled !== false,
+        care_commission_pct: Math.max(0, Math.min(50, Number(nextConfig.care_commission_pct) || 0))
+      }
+
+      const { error } = await supabase
+        .from('app_settings')
+        .upsert({ key: 'care_payment_config', value: payload }, { onConflict: 'key' })
+
+      if (error) throw error
+      setCarePayConfig(payload)
+      toast.success(
+        payload.online_payment_enabled
+          ? 'OzoCare Online Payments turned ON (Mart untouched)!'
+          : 'OzoCare Online Payments turned OFF (Mart untouched)'
+      )
+    } catch (err) {
+      console.error('[CareDoctorPayouts] Save config error:', err)
+      toast.error('Failed to update Care payment settings')
+    } finally {
+      setSavingCarePayConfig(false)
+    }
+  }
+
   const fetchPayoutOverview = async (silent = false) => {
     if (!silent) setLoading(true)
     try {
@@ -126,6 +188,7 @@ export default function CareDoctorPayoutsAdmin() {
 
   useEffect(() => {
     fetchPayoutOverview()
+    fetchCarePaymentSettings()
   }, [])
 
   const openDoctorDrawer = async (doc) => {
@@ -254,6 +317,172 @@ export default function CareDoctorPayoutsAdmin() {
           <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
           <span>Refresh Ledger</span>
         </button>
+      </div>
+
+      {/* Separate OzoCare Online Payment Controls (Independent from Mart) */}
+      <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/10">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-emerald-500" />
+                <span>OzoCare Online Payment Controls</span>
+              </h3>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                Separate from Mart Settings
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+              Turn Doctor Appointment online payments ON/OFF independently without touching Mart&apos;s payment settings.
+            </p>
+          </div>
+
+          {/* Master ON / OFF Toggle Button */}
+          <button
+            type="button"
+            disabled={savingCarePayConfig}
+            onClick={() => {
+              const nextOnline = !carePayConfig.online_payment_enabled
+              const next = {
+                ...carePayConfig,
+                online_payment_enabled: nextOnline,
+                // Auto-enable Cashfree if turning ON and no Care gateway is chosen yet
+                cashfree_enabled:
+                  nextOnline && !carePayConfig.cashfree_enabled && !carePayConfig.razorpay_enabled
+                    ? true
+                    : carePayConfig.cashfree_enabled
+              }
+              saveCarePaymentSettings(next)
+            }}
+            className={`px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-sm disabled:opacity-50 ${
+              carePayConfig.online_payment_enabled
+                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
+                : 'bg-gray-200 dark:bg-white/10 hover:bg-gray-300 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200'
+            }`}
+          >
+            <span className={`w-2.5 h-2.5 rounded-full ${carePayConfig.online_payment_enabled ? 'bg-white animate-pulse' : 'bg-gray-400'}`} />
+            <span>{carePayConfig.online_payment_enabled ? 'Care Online Payment: ON' : 'Care Online Payment: OFF'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {/* Cashfree Care Toggle */}
+          <button
+            type="button"
+            disabled={savingCarePayConfig}
+            onClick={() => {
+              const next = {
+                ...carePayConfig,
+                cashfree_enabled: !carePayConfig.cashfree_enabled,
+                razorpay_enabled: !carePayConfig.cashfree_enabled ? false : carePayConfig.razorpay_enabled
+              }
+              saveCarePaymentSettings(next)
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              carePayConfig.cashfree_enabled
+                ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500/40'
+                : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-black text-gray-900 dark:text-white">Cashfree (Care)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                carePayConfig.cashfree_enabled ? 'bg-emerald-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
+              }`}>
+                {carePayConfig.cashfree_enabled ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+              Use Cashfree PG for doctor bookings
+            </p>
+          </button>
+
+          {/* Razorpay Care Toggle */}
+          <button
+            type="button"
+            disabled={savingCarePayConfig}
+            onClick={() => {
+              const next = {
+                ...carePayConfig,
+                razorpay_enabled: !carePayConfig.razorpay_enabled,
+                cashfree_enabled: !carePayConfig.razorpay_enabled ? false : carePayConfig.cashfree_enabled
+              }
+              saveCarePaymentSettings(next)
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              carePayConfig.razorpay_enabled
+                ? 'bg-sky-50/70 dark:bg-sky-500/10 border-sky-500/40'
+                : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-black text-gray-900 dark:text-white">Razorpay (Care)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                carePayConfig.razorpay_enabled ? 'bg-sky-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
+              }`}>
+                {carePayConfig.razorpay_enabled ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+              Use Razorpay Checkout for doctor bookings
+            </p>
+          </button>
+
+          {/* Pay at Clinic Toggle */}
+          <button
+            type="button"
+            disabled={savingCarePayConfig}
+            onClick={() => {
+              const next = { ...carePayConfig, pay_at_clinic_enabled: !carePayConfig.pay_at_clinic_enabled }
+              saveCarePaymentSettings(next)
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              carePayConfig.pay_at_clinic_enabled
+                ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-500/40'
+                : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-black text-gray-900 dark:text-white">Pay at Clinic</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                carePayConfig.pay_at_clinic_enabled ? 'bg-amber-600 text-white' : 'bg-gray-200 dark:bg-white/10 text-gray-500'
+              }`}>
+                {carePayConfig.pay_at_clinic_enabled ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+              Allow cash payment at clinic counter
+            </p>
+          </button>
+
+          {/* Care Commission % */}
+          <div className="p-3.5 rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="font-black text-gray-900 dark:text-white">Care Commission (%)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                max="50"
+                step="0.5"
+                value={carePayConfig.care_commission_pct}
+                onChange={(e) =>
+                  setCarePayConfig((prev) => ({ ...prev, care_commission_pct: e.target.value }))
+                }
+                className="w-20 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 font-mono font-bold text-gray-900 dark:text-white"
+              />
+              <button
+                type="button"
+                disabled={savingCarePayConfig}
+                onClick={() => saveCarePaymentSettings(carePayConfig)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                Save %
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* KPI Grid */}

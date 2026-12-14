@@ -308,14 +308,14 @@ export const useDoctorStore = create((set, get) => ({
           .order('created_at', { ascending: false }),
         supabase
           .from('app_settings')
-          .select('value')
-          .eq('key', 'platform_config')
-          .maybeSingle()
+          .select('key, value')
+          .in('key', ['care_payment_config', 'platform_config'])
       ])
 
-      const platformCfg = settingsRes.data?.value || {}
+      const carePayCfg = settingsRes.data?.find((s) => s.key === 'care_payment_config')?.value || {}
+      const platformCfg = settingsRes.data?.find((s) => s.key === 'platform_config')?.value || {}
       const effectiveCommission = Number(
-        doctor.commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
+        doctor.commission_pct ?? carePayCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
       )
 
       set({

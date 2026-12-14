@@ -288,19 +288,27 @@ export const useCareStore = create((set, get) => ({
       const { data } = await supabase
         .from('app_settings')
         .select('key, value')
-        .in('key', ['payment_config', 'platform_config'])
+        .in('key', ['care_payment_config', 'platform_config'])
 
-      const paymentCfg = data?.find((r) => r.key === 'payment_config')?.value || {}
+      const carePaymentCfg = data?.find((r) => r.key === 'care_payment_config')?.value || {}
       const platformCfg = data?.find((r) => r.key === 'platform_config')?.value || {}
+      const onlineEnabled = !!carePaymentCfg.online_payment_enabled
       return {
-        cashfree_enabled: !!paymentCfg.cashfree_enabled,
-        razorpay_enabled: !!paymentCfg.razorpay_enabled,
-        cod_enabled: paymentCfg.cod_enabled !== false,
-        commission_pct: Number(platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5)
+        online_payment_enabled: onlineEnabled,
+        cashfree_enabled: onlineEnabled && !!carePaymentCfg.cashfree_enabled,
+        razorpay_enabled: onlineEnabled && !!carePaymentCfg.razorpay_enabled,
+        pay_at_clinic_enabled: carePaymentCfg.pay_at_clinic_enabled !== false,
+        commission_pct: Number(carePaymentCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5)
       }
     } catch (err) {
-      console.warn('[OzoCare] Failed to load payment config:', err)
-      return { cashfree_enabled: false, razorpay_enabled: false, cod_enabled: true, commission_pct: 5 }
+      console.warn('[OzoCare] Failed to load care payment config:', err)
+      return {
+        online_payment_enabled: false,
+        cashfree_enabled: false,
+        razorpay_enabled: false,
+        pay_at_clinic_enabled: true,
+        commission_pct: 5
+      }
     }
   },
 

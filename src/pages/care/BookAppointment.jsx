@@ -72,11 +72,12 @@ export default function BookAppointment() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
 
-  // Payment Gateway Config & Selection
+  // Payment Gateway Config & Selection (independent OzoCare care_payment_config)
   const [paymentConfig, setPaymentConfig] = useState({
+    online_payment_enabled: false,
     cashfree_enabled: false,
     razorpay_enabled: false,
-    cod_enabled: true
+    pay_at_clinic_enabled: true
   })
   const [paymentChoice, setPaymentChoice] = useState('pay_at_clinic') // 'online' | 'pay_at_clinic'
 
@@ -99,8 +100,10 @@ export default function BookAppointment() {
       ])
       setDoctor(data)
       setPaymentConfig(payCfg)
-      if (payCfg.cashfree_enabled || payCfg.razorpay_enabled) {
+      if (payCfg.online_payment_enabled && (payCfg.cashfree_enabled || payCfg.razorpay_enabled)) {
         setPaymentChoice('online')
+      } else {
+        setPaymentChoice('pay_at_clinic')
       }
       setIsLoading(false)
     }
@@ -202,10 +205,12 @@ export default function BookAppointment() {
     setAttachments(prev => prev.filter((_, idx) => idx !== idxToRemove))
   }
 
-  const onlineGateway = paymentConfig.cashfree_enabled
-    ? 'cashfree'
-    : paymentConfig.razorpay_enabled
-    ? 'razorpay'
+  const onlineGateway = paymentConfig.online_payment_enabled
+    ? (paymentConfig.cashfree_enabled
+        ? 'cashfree'
+        : paymentConfig.razorpay_enabled
+        ? 'razorpay'
+        : null)
     : null
 
   const loadRazorpaySdk = () => {
@@ -1061,36 +1066,38 @@ export default function BookAppointment() {
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           {onlineGateway
                             ? 'UPI, Cards, Netbanking • Instant verified receipt'
-                            : 'Online gateway currently disabled in Admin Settings'}
+                            : 'OzoCare online payment is currently OFF'}
                         </p>
                       </div>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setPaymentChoice('pay_at_clinic')}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                        paymentChoice === 'pay_at_clinic' || !onlineGateway
-                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className={`p-2 rounded-xl shrink-0 ${
-                        paymentChoice === 'pay_at_clinic' || !onlineGateway
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
-                      }`}>
-                        <Wallet size={18} />
-                      </div>
-                      <div>
-                        <span className="font-display font-bold text-xs text-slate-900 dark:text-white block">
-                          Pay at Clinic / Direct
-                        </span>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Pay directly to the doctor at clinic / visit
-                        </p>
-                      </div>
-                    </button>
+                    {(paymentConfig.pay_at_clinic_enabled !== false || !onlineGateway) && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentChoice('pay_at_clinic')}
+                        className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                          paymentChoice === 'pay_at_clinic' || !onlineGateway
+                            ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
+                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className={`p-2 rounded-xl shrink-0 ${
+                          paymentChoice === 'pay_at_clinic' || !onlineGateway
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                        }`}>
+                          <Wallet size={18} />
+                        </div>
+                        <div>
+                          <span className="font-display font-bold text-xs text-slate-900 dark:text-white block">
+                            Pay at Clinic / Direct
+                          </span>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            Pay directly to the doctor at clinic / visit
+                          </p>
+                        </div>
+                      </button>
+                    )}
                   </div>
                 </div>
 
