@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -49,8 +50,17 @@ const Users = () => {
   const [submitting, setIsSubmitting] = useState(false)
 
   // Filters & Search
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchParams] = useSearchParams()
+  const qParam = searchParams.get('q') || ''
+  const [searchQuery, setSearchQuery] = useState(qParam)
   const [roleFilter, setRoleFilter] = useState('all')
+
+  useEffect(() => {
+    if (qParam) {
+      setSearchQuery(qParam)
+      setCurrentPage(1)
+    }
+  }, [qParam])
   
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)

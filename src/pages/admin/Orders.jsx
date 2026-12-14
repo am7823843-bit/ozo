@@ -175,6 +175,7 @@ const Orders = () => {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const orderIdParam = searchParams.get('id')
+  const qParam = searchParams.get('q') || ''
 
   const handleCloseDetails = () => {
     setIsModalOpen(false)
@@ -196,8 +197,16 @@ const Orders = () => {
       }
     }
   }, [orderIdParam, orders])
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(qParam)
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(qParam)
+
+  useEffect(() => {
+    if (qParam) {
+      setSearchQuery(qParam)
+      setDebouncedSearchQuery(qParam)
+      setCurrentPage(1)
+    }
+  }, [qParam])
 
   useEffect(() => {
     const handler = setTimeout(() => {

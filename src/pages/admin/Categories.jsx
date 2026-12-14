@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus,
@@ -119,7 +120,16 @@ const Categories = () => {
   const [confirmDeleteCategory, setConfirmDeleteCategory] = useState(null)
 
   // Filters & Search
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchParams] = useSearchParams()
+  const qParam = searchParams.get('q') || ''
+  const [searchQuery, setSearchQuery] = useState(qParam)
+
+  useEffect(() => {
+    if (qParam) {
+      setSearchQuery(qParam)
+      setCurrentPage(1)
+    }
+  }, [qParam])
   const [statusFilter, setStatusFilter] = useState('all') // 'all', 'active', 'inactive'
   const [typeFilter, setTypeFilter] = useState('all') // 'all', 'parent', 'subcategory'
   const [sortBy, setSortBy] = useState('display_order') // 'display_order', 'name', 'created_at'

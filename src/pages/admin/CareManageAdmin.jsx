@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Heart,
   Palette,
@@ -106,6 +106,9 @@ const VALID_CARE_SECTIONS = new Set(['doctors', 'appointments', 'pharmacies', 't
 export default function CareManageAdmin() {
   const { section } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const qParam = searchParams.get('q') || ''
+  const aptIdParam = searchParams.get('id') || ''
   const activeTab = VALID_CARE_SECTIONS.has(section) ? section : 'doctors'
   const setActiveTab = (tabId) => {
     navigate(`/admin/care/${tabId}`)
@@ -167,6 +170,20 @@ export default function CareManageAdmin() {
       setCustomTheme(themeConfig)
     }
   }, [themeConfig])
+
+  useEffect(() => {
+    if (qParam) {
+      if (activeTab === 'doctors') setDoctorSearch(qParam)
+      if (activeTab === 'appointments') setAppointmentSearch(qParam)
+    }
+  }, [qParam, activeTab])
+
+  useEffect(() => {
+    if (aptIdParam && appointments.length > 0) {
+      const found = appointments.find((a) => a.id === aptIdParam)
+      if (found) setSelectedAppointment(found)
+    }
+  }, [aptIdParam, appointments])
 
   const loadAdminData = async () => {
     setIsLoadingData(true)

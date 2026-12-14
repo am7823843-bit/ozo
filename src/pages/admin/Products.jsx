@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus,
@@ -157,8 +158,10 @@ const Products = () => {
   const [editingProduct, setEditingProduct] = useState(null)
   
   // Filters and search
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [searchParams] = useSearchParams()
+  const qParam = searchParams.get('q') || ''
+  const [searchQuery, setSearchQuery] = useState(qParam)
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(qParam)
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [selectedMart, setSelectedMart] = useState('all')
   const [stockFilter, setStockFilter] = useState('all') // 'all' | 'in-stock' | 'out-of-stock'
@@ -614,6 +617,15 @@ WHERE id = '${editingProduct.id}';`
   useEffect(() => {
     loadData()
   }, [])
+
+  // Sync URL ?q= parameter when navigating from AdminSmartSearch
+  useEffect(() => {
+    if (qParam) {
+      setSearchQuery(qParam)
+      setDebouncedSearchQuery(qParam)
+      setCurrentPage(1)
+    }
+  }, [qParam])
 
   // Sync debounced search input
   useEffect(() => {

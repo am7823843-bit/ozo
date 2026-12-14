@@ -17,7 +17,6 @@ import {
   ChevronUp,
   Settings,
   Bell,
-  Search,
   TrendingUp,
   DollarSign,
   Calendar,
@@ -49,6 +48,7 @@ import { useCartStore } from '../stores/cartStore'
 import toast from 'react-hot-toast'
 import UserAvatar from '../components/UserAvatar'
 import AdminLockScreen from '../components/AdminLockScreen'
+import AdminSmartSearch from '../components/admin/AdminSmartSearch'
 import { supabase } from '../lib/supabase'
  
 const AdminLayout = () => {
@@ -706,15 +706,14 @@ const AdminLayout = () => {
                   <Menu className="w-5 h-5" />
                 </button>
 
-                {/* Search Bar */}
-                <div className="relative hidden sm:block">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ozo-gray dark:text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Search..."
-                    className="pl-10 pr-4 py-2 border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-gray-900 dark:text-white rounded-xl w-80 focus:outline-none focus:ring-2 focus:ring-ozo-red focus:border-transparent transition-all"
-                  />
-                </div>
+                {/* Smart Omnisearch Bar */}
+                <AdminSmartSearch
+                  navGroups={filteredNavGroups}
+                  dashboardItem={dashboardItem}
+                  theme={theme}
+                  toggleTheme={toggleTheme}
+                  isSuperAdmin={isSuperAdmin}
+                />
               </div>
 
               {/* Right Side Actions */}
