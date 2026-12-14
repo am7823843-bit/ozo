@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ShieldCheck, Building2, Clock, IndianRupee, Save, Upload, FileText, ExternalLink, RefreshCw } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../../utils/medicalCouncils'
+import PortalSelect from '../components/PortalSelect'
 import toast from 'react-hot-toast'
 
 export default function DoctorProfileView({
@@ -61,17 +62,17 @@ export default function DoctorProfileView({
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
                 State Medical Council
               </label>
-              <select
+              <PortalSelect
                 value={editCouncilState || 'Bihar'}
-                onChange={(e) => setEditCouncilState(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 cursor-pointer"
-              >
-                {STATE_MEDICAL_COUNCILS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(nextState) => setEditCouncilState(nextState)}
+                searchable
+                searchPlaceholder="Search state medical council..."
+                options={STATE_MEDICAL_COUNCILS.map((c) => ({
+                  value: c.value,
+                  label: c.label,
+                  icon: ShieldCheck
+                }))}
+              />
             </div>
           </div>
 

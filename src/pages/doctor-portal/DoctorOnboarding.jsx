@@ -24,6 +24,7 @@ import {
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../utils/medicalCouncils'
 import DoctorSpecialtyModal from './DoctorSpecialtyModal'
+import PortalSelect from './components/PortalSelect'
 import toast from 'react-hot-toast'
 
 export default function DoctorOnboarding({
@@ -235,17 +236,18 @@ export default function DoctorOnboarding({
                 <label className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 px-1 block">
                   State Medical Council *
                 </label>
-                <select
+                <PortalSelect
                   value={onboardForm.council_state || 'Bihar'}
-                  onChange={(e) => setOnboardForm({ ...onboardForm, council_state: e.target.value })}
-                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 px-4 text-base text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-semibold cursor-pointer"
-                >
-                  {STATE_MEDICAL_COUNCILS.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextState) => setOnboardForm({ ...onboardForm, council_state: nextState })}
+                  searchable
+                  searchPlaceholder="Search state medical council..."
+                  buttonClassName="rounded-2xl py-3.5 px-4 text-base bg-gray-50/90 dark:bg-[#121220]/90 border-gray-200 dark:border-[#1e1e35]"
+                  options={STATE_MEDICAL_COUNCILS.map((c) => ({
+                    value: c.value,
+                    label: c.label,
+                    icon: ShieldCheck
+                  }))}
+                />
               </div>
 
               <div className="relative group">

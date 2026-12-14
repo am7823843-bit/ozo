@@ -15,6 +15,7 @@ import {
   Save,
   Receipt
 } from 'lucide-react'
+import PortalSelect from '../components/PortalSelect'
 
 const maskAccountNumber = (num = '') => {
   const s = String(num || '').trim()
@@ -309,14 +310,24 @@ export default function DoctorEarningsView({
                 <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
                   Preferred Payout Method
                 </label>
-                <select
+                <PortalSelect
                   value={accountForm.preferred_method}
-                  onChange={(e) => setAccountForm({ ...accountForm, preferred_method: e.target.value })}
-                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
-                >
-                  <option value="upi">UPI Instant Transfer</option>
-                  <option value="bank_transfer">Bank Account (IMPS / NEFT)</option>
-                </select>
+                  onChange={(nextMethod) => setAccountForm({ ...accountForm, preferred_method: nextMethod })}
+                  options={[
+                    {
+                      value: 'upi',
+                      label: 'UPI Instant Transfer',
+                      description: 'Fast settlement directly to your verified UPI ID',
+                      icon: Wallet
+                    },
+                    {
+                      value: 'bank_transfer',
+                      label: 'Bank Account (IMPS / NEFT)',
+                      description: 'Direct settlement to your bank account via IFSC',
+                      icon: Landmark
+                    }
+                  ]}
+                />
               </div>
               <div>
                 <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
