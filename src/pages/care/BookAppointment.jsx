@@ -77,7 +77,8 @@ export default function BookAppointment() {
     online_payment_enabled: false,
     cashfree_enabled: false,
     razorpay_enabled: false,
-    pay_at_clinic_enabled: true
+    pay_at_clinic_enabled: true,
+    teleconsult_prepaid_only: true
   })
   const [paymentChoice, setPaymentChoice] = useState('pay_at_clinic') // 'online' | 'pay_at_clinic'
 
@@ -213,6 +214,19 @@ export default function BookAppointment() {
         : null)
     : null
 
+  const mustPayOnlineForTeleconsult = Boolean(
+    onlineGateway && consultationType === 'teleconsult' && paymentConfig.teleconsult_prepaid_only !== false
+  )
+  const allowPayAtClinic = !onlineGateway || (paymentConfig.pay_at_clinic_enabled !== false && !mustPayOnlineForTeleconsult)
+
+  useEffect(() => {
+    if (onlineGateway && !allowPayAtClinic && paymentChoice !== 'online') {
+      setPaymentChoice('online')
+    } else if (!onlineGateway && paymentChoice !== 'pay_at_clinic') {
+      setPaymentChoice('pay_at_clinic')
+    }
+  }, [onlineGateway, allowPayAtClinic, paymentChoice])
+
   const loadRazorpaySdk = () => {
     return new Promise((resolve, reject) => {
       if (window.Razorpay) return resolve(true)
@@ -247,7 +261,7 @@ export default function BookAppointment() {
       return
     }
 
-    const useOnline = paymentChoice === 'online' && !!onlineGateway
+    const useOnline = (paymentChoice === 'online' || !allowPayAtClinic) && !!onlineGateway
 
     if (useOnline && !user) {
       toast.error('Please sign in first to pay online securely')
@@ -305,7 +319,7 @@ export default function BookAppointment() {
         await loadCashfreeSdk()
         if (!window.Cashfree) throw new Error('Cashfree SDK failed to load')
 
-        const cfMode = import.meta.env.VITE_CASHFREE_MODE || 'sandbox'
+        const cfMode = orderData.cf_mode || import.meta.env.VITE_CASHFREE_MODE || 'sandbox'
         const cashfree = window.Cashfree({ mode: cfMode })
         const result = await cashfree.checkout({
           paymentSessionId: orderData.payment_session_id,
@@ -1071,7 +1085,7 @@ export default function BookAppointment() {
                       </div>
                     </button>
 
-                    {(paymentConfig.pay_at_clinic_enabled !== false || !onlineGateway) && (
+                    {allowPayAtClinic && (
                       <button
                         type="button"
                         onClick={() => setPaymentChoice('pay_at_clinic')}
@@ -1097,6 +1111,13 @@ export default function BookAppointment() {
                           </p>
                         </div>
                       </button>
+                    )}
+                    {!allowPayAtClinic && onlineGateway && (
+                      <div className="p-3.5 rounded-2xl border border-sky-200 dark:border-sky-500/20 bg-sky-50/50 dark:bg-sky-500/5 flex items-center text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                        {mustPayOnlineForTeleconsult
+                          ? 'Online prepayment is required for Video Teleconsultation bookings.'
+                          : 'Admin has configured Online Prepayment only for consultations.'}
+                      </div>
                     )}
                   </div>
                 </div>

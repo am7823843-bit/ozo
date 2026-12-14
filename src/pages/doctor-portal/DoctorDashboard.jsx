@@ -59,6 +59,8 @@ export default function DoctorDashboard() {
     isLoadingPayouts,
     platformCommissionPct,
     minPayoutThreshold,
+    payoutHoldHours,
+    requireVerifiedAccount,
     fetchPayoutData,
     savePayoutAccount,
     requestDoctorPayout,
@@ -822,6 +824,8 @@ export default function DoctorDashboard() {
                 isLoadingPayouts={isLoadingPayouts}
                 platformCommissionPct={platformCommissionPct}
                 minPayoutThreshold={minPayoutThreshold}
+                payoutHoldHours={payoutHoldHours}
+                requireVerifiedAccount={requireVerifiedAccount}
                 onSavePayoutAccount={savePayoutAccount}
                 onRequestPayout={requestDoctorPayout}
                 onMarkClinicCollected={markClinicFeeCollected}

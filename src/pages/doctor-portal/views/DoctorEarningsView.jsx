@@ -34,6 +34,8 @@ export default function DoctorEarningsView({
   payoutRequests = [],
   platformCommissionPct = 5,
   minPayoutThreshold = 500,
+  payoutHoldHours = 0,
+  requireVerifiedAccount = false,
   onSavePayoutAccount,
   onRequestPayout,
   onMarkClinicCollected,
@@ -213,16 +215,6 @@ export default function DoctorEarningsView({
   const thresholdAmt = Math.max(0, Number(minPayoutThreshold ?? 500))
   const thresholdProgressPct =
     thresholdAmt <= 0 ? 100 : Math.min(100, Math.round((stats.unpaidOnlinePayout / thresholdAmt) * 100))
-  const canRequestPayout =
-    !pendingPayoutReq &&
-    stats.unpaidOnlinePayout > 0 &&
-    stats.unpaidOnlinePayout >= thresholdAmt &&
-    Boolean(
-      (payoutAccount?.preferred_method === 'upi' && payoutAccount?.upi_id) ||
-        (payoutAccount?.preferred_method === 'bank_transfer' && payoutAccount?.account_number && payoutAccount?.ifsc_code) ||
-        payoutAccount?.upi_id ||
-        payoutAccount?.account_number
-    )
 
   const hasConfiguredAccount = !!(
     (payoutAccount?.preferred_method === 'upi' && payoutAccount?.upi_id) ||
@@ -230,6 +222,13 @@ export default function DoctorEarningsView({
     payoutAccount?.upi_id ||
     payoutAccount?.account_number
   )
+  const needsAdminVerification = requireVerifiedAccount && hasConfiguredAccount && !payoutAccount?.is_verified
+  const canRequestPayout =
+    !pendingPayoutReq &&
+    !needsAdminVerification &&
+    stats.unpaidOnlinePayout > 0 &&
+    stats.unpaidOnlinePayout >= thresholdAmt &&
+    hasConfiguredAccount
 
   return (
     <div className="space-y-6">
@@ -330,11 +329,14 @@ export default function DoctorEarningsView({
               )}
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {thresholdAmt > 0
-                ? stats.unpaidOnlinePayout >= thresholdAmt
-                  ? `You have reached the ₹${thresholdAmt.toLocaleString('en-IN')} payout threshold. Request settlement to your configured UPI / Bank anytime.`
-                  : `Reach ₹${thresholdAmt.toLocaleString('en-IN')} minimum balance to request a payout (${thresholdProgressPct}% reached).`
-                : 'No minimum payout threshold set — request withdrawal anytime your balance is positive.'}
+              {needsAdminVerification
+                ? 'Your saved UPI / Bank account is awaiting Admin verification before withdrawals can be requested.'
+                : thresholdAmt > 0
+                  ? stats.unpaidOnlinePayout >= thresholdAmt
+                    ? `You have reached the ₹${thresholdAmt.toLocaleString('en-IN')} payout threshold. Request settlement to your configured UPI / Bank anytime.`
+                    : `Reach ₹${thresholdAmt.toLocaleString('en-IN')} minimum balance to request a payout (${thresholdProgressPct}% reached).`
+                  : 'No minimum payout threshold set — request withdrawal anytime your balance is positive.'}
+              {payoutHoldHours > 0 && ` (${payoutHoldHours}h clearing hold applies per visit.)`}
             </p>
           </div>
 

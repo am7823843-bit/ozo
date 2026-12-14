@@ -298,6 +298,7 @@ export const useCareStore = create((set, get) => ({
         cashfree_enabled: onlineEnabled && !!carePaymentCfg.cashfree_enabled,
         razorpay_enabled: onlineEnabled && !!carePaymentCfg.razorpay_enabled,
         pay_at_clinic_enabled: carePaymentCfg.pay_at_clinic_enabled !== false,
+        teleconsult_prepaid_only: carePaymentCfg.teleconsult_prepaid_only !== false,
         commission_pct: Number(carePaymentCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5)
       }
     } catch (err) {
@@ -307,6 +308,7 @@ export const useCareStore = create((set, get) => ({
         cashfree_enabled: false,
         razorpay_enabled: false,
         pay_at_clinic_enabled: true,
+        teleconsult_prepaid_only: true,
         commission_pct: 5
       }
     }

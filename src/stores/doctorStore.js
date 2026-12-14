@@ -24,6 +24,8 @@ export const useDoctorStore = create((set, get) => ({
   isLoadingPayouts: false,
   platformCommissionPct: 5,
   minPayoutThreshold: 500,
+  payoutHoldHours: 0,
+  requireVerifiedAccount: false,
 
   
   // 1. DOCTOR PROFILE & REGISTRATION
@@ -325,13 +327,16 @@ export const useDoctorStore = create((set, get) => ({
         doctor.commission_pct ?? carePayCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
       )
       const threshold = Number(carePayCfg.min_payout_threshold ?? 500)
+      const holdHours = Math.max(0, Number(carePayCfg.payout_hold_hours ?? 0))
 
       set({
         payoutAccount: accountRes.data || null,
         payoutHistory: historyRes.data || [],
         payoutRequests: requestsRes.data || [],
         platformCommissionPct: effectiveCommission,
-        minPayoutThreshold: Number.isFinite(threshold) ? threshold : 500
+        minPayoutThreshold: Number.isFinite(threshold) ? threshold : 500,
+        payoutHoldHours: Number.isFinite(holdHours) ? holdHours : 0,
+        requireVerifiedAccount: !!carePayCfg.require_verified_payout_account
       })
     } catch (err) {
       console.error('[DoctorStore] Payout data fetch error:', err)

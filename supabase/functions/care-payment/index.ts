@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-admin-token',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -63,10 +63,17 @@ Deno.serve(async (req: Request) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
+    const xAdminToken = req.headers.get('x-admin-token') ?? ''
     const supabaseClient = createClient(
       supabaseUrl,
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: authHeader } } }
+      {
+        global: {
+          headers: xAdminToken
+            ? { Authorization: authHeader, 'x-admin-token': xAdminToken }
+            : { Authorization: authHeader }
+        }
+      }
     )
 
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
@@ -76,6 +83,12 @@ Deno.serve(async (req: Request) => {
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
+
+    const cfAppId = Deno.env.get('CASHFREE_APP_ID')
+    const cfSecretKey = Deno.env.get('CASHFREE_SECRET_KEY')
+    const cfMode = Deno.env.get('CASHFREE_MODE') || 'sandbox'
+    const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID')
+    const rzpKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET')
 
     let clientIp = '127.0.0.1'
     const realIp = req.headers.get('x-real-ip')
@@ -88,6 +101,32 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json()
     const { action, appointmentId, gateway } = body
+
+    // ── ACTION: get_gateway_health (Admin-only safe status check) ──
+    if (action === 'get_gateway_health') {
+      const { data: isAdmin } = await supabaseClient.rpc('is_admin')
+      if (!isAdmin) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Admin privileges required' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          cashfree: {
+            configured: Boolean(cfAppId && cfSecretKey),
+            mode: cfMode === 'production' ? 'production' : 'sandbox'
+          },
+          razorpay: {
+            configured: Boolean(rzpKeyId && rzpKeySecret),
+            mode: rzpKeyId?.startsWith('rzp_live_') ? 'production' : 'sandbox'
+          }
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     if (!appointmentId) {
       return new Response(
@@ -148,9 +187,6 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    const cfAppId = Deno.env.get('CASHFREE_APP_ID')
-    const cfSecretKey = Deno.env.get('CASHFREE_SECRET_KEY')
-    const cfMode = Deno.env.get('CASHFREE_MODE') || 'sandbox'
     const cfApiBase = cfMode === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg'
     const cfHeaders = {
       'Content-Type': 'application/json',
@@ -158,9 +194,6 @@ Deno.serve(async (req: Request) => {
       'x-client-secret': cfSecretKey ?? '',
       'x-api-version': '2023-08-01'
     }
-
-    const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID')
-    const rzpKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET')
 
     // ── ACTION: create_care_payment_order ───────────────────────
     if (action === 'create_care_payment_order') {
@@ -250,6 +283,7 @@ Deno.serve(async (req: Request) => {
           JSON.stringify({
             success: true,
             gateway: 'cashfree',
+            cf_mode: cfMode === 'production' ? 'production' : 'sandbox',
             payment_session_id: cfOrder.payment_session_id,
             cf_order_id: cfOrder.order_id,
             amount: expectedAmount
