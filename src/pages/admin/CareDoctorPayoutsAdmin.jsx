@@ -624,7 +624,7 @@ export default function CareDoctorPayoutsAdmin() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-              OzoCare Central Escrow &amp; Settlements
+              OzoCare Payments &amp; Payouts
             </span>
             {stats.pendingRequestsCount > 0 && (
               <button
@@ -708,7 +708,7 @@ export default function CareDoctorPayoutsAdmin() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                     <CreditCard className="w-5 h-5 text-emerald-500" />
-                    <span>OzoCare Payment Gateways &amp; Escrow Controls</span>
+                    <span>Online &amp; Clinic Payment Settings</span>
                   </h3>
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
                     100% Platform Collection • Mart Untouched
@@ -1029,11 +1029,16 @@ export default function CareDoctorPayoutsAdmin() {
                 <div className="lg:col-span-5 flex flex-col justify-between space-y-4 bg-gray-50 dark:bg-[#22242b] p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-white/15">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
-                        Min Withdrawal Threshold
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-                        AdSense Style
+                      <div>
+                        <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200 block">
+                          Minimum Payout Limit (₹)
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          Doctor can request money only after earning this much
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shrink-0">
+                        YouTube Style
                       </span>
                     </div>
                     <div className="relative flex items-center">
@@ -1061,7 +1066,7 @@ export default function CareDoctorPayoutsAdmin() {
                               : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
                           }`}
                         >
-                          {amt === 0 ? '₹0' : `₹${amt.toLocaleString('en-IN')}`}
+                          {amt === 0 ? 'No Limit (₹0)' : `₹${amt.toLocaleString('en-IN')}`}
                         </button>
                       ))}
                     </div>
@@ -1070,18 +1075,20 @@ export default function CareDoctorPayoutsAdmin() {
                   {/* Settlement Cooling Hold */}
                   <div className="pt-3 border-t border-gray-200/80 dark:border-white/10 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
-                        Escrow Hold Window
-                      </span>
-                      <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                        Before withdrawal
-                      </span>
+                      <div>
+                        <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200 block">
+                          Waiting Time Before Payout
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          Safety hold after visit before doctor can withdraw (0h = Immediately)
+                        </span>
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {[
-                        { h: 0, label: '0h (Instant)' },
-                        { h: 24, label: '24 Hours' },
-                        { h: 48, label: '48 Hours' },
+                        { h: 0, label: 'Immediate (0h)' },
+                        { h: 24, label: '1 Day (24h)' },
+                        { h: 48, label: '2 Days (48h)' },
                         { h: 168, label: '7 Days' }
                       ].map((opt) => (
                         <button
@@ -1111,10 +1118,10 @@ export default function CareDoctorPayoutsAdmin() {
                     </div>
                     <div>
                       <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
-                        Video Teleconsult Prepaid Only
+                        Require Online Pay for Video Calls
                       </p>
                       <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        When online payment is ON, block &quot;Pay at Clinic&quot; on remote video consultations (server-enforced).
+                        Patients must pay online before booking a Video Consultation (no Pay at Clinic for video calls).
                       </p>
                     </div>
                   </div>
@@ -1135,10 +1142,10 @@ export default function CareDoctorPayoutsAdmin() {
                     </div>
                     <div>
                       <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
-                        Require Verified Bank/UPI Before Payout Request
+                        Verify Doctor&apos;s Bank / UPI First
                       </p>
                       <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        Doctors must have an Admin-verified UPI/Bank account before submitting withdrawal requests.
+                        Doctors can request money only after you approve their saved UPI ID or Bank Account.
                       </p>
                     </div>
                   </div>
@@ -1164,16 +1171,16 @@ export default function CareDoctorPayoutsAdmin() {
                 </div>
                 {stats.inEscrowActive > 0 && (
                   <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center gap-1">
-                    <Lock size={10} /> ₹{stats.inEscrowActive.toLocaleString('en-IN')} Escrow
+                    <Lock size={10} /> ₹{stats.inEscrowActive.toLocaleString('en-IN')} Upcoming
                   </span>
                 )}
               </div>
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ready Payout Due</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ready to Pay Doctors</p>
               <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1">
                 ₹{stats.unpaidNet.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                In active escrow: ₹{stats.inEscrowActive.toLocaleString('en-IN')}
+                Upcoming visits balance: ₹{stats.inEscrowActive.toLocaleString('en-IN')}
               </p>
             </div>
 

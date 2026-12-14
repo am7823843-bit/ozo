@@ -314,17 +314,17 @@ export default function DoctorEarningsView({
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white flex items-center gap-1">
-                <Lock size={11} /> OzoCare Managed Payouts
+                <Lock size={11} /> OzoCare Wallet &amp; Payouts
               </span>
               <span className="text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1 flex-wrap">
-                Patient pays OzoCare Platform <ArrowRight size={12} /> {platformCommissionPct}% platform commission deducted <ArrowRight size={12} /> {(100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')}% credited to your Wallet
+                Patient pays OzoCare <ArrowRight size={12} /> {platformCommissionPct}% platform fee deducted <ArrowRight size={12} /> {(100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')}% goes to your Wallet
               </span>
             </div>
             <h3 className="text-lg font-black text-gray-900 dark:text-white">
-              Withdrawable Wallet: ₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')}
+              Available to Withdraw: ₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')}
               {stats.inEscrowBalance > 0 && (
                 <span className="ml-2 text-sm font-bold text-sky-600 dark:text-sky-400">
-                  (+₹{stats.inEscrowBalance.toLocaleString('en-IN')} in active escrow)
+                  (+₹{stats.inEscrowBalance.toLocaleString('en-IN')} from upcoming visits)
                 </span>
               )}
             </h3>
