@@ -236,23 +236,23 @@ export default function DoctorTeleconsultWorkstation({
       {/* 1. TOP STATUS BAR */}
       <header className="h-16 bg-slate-900/95 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-sm z-30">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-xs shadow-md shadow-emerald-500/20 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-emerald-500/20 shrink-0">
             OPD
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-sm sm:text-base text-white truncate font-display">
+              <span className="font-bold text-base sm:text-lg text-white truncate font-display">
                 Teleconsultation: {appointment?.patient_name}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
                 Token #{appointment?.token_number || '1'}
               </span>
-              <span className="text-xs text-slate-400 font-medium px-2 py-0.5 rounded-md bg-slate-800/60 border border-slate-700/50 hidden md:inline shrink-0">
+              <span className="text-xs sm:text-sm text-slate-400 font-medium px-2 py-0.5 rounded-md bg-slate-800/60 border border-slate-700/50 hidden md:inline shrink-0">
                 {appointment?.patient_age ? `${appointment.patient_age} yrs, ` : ''}{appointment?.patient_gender || 'Patient'}
               </span>
             </div>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-[11px] text-slate-400 font-mono truncate">
+              <span className="text-xs text-slate-400 font-mono truncate">
                 Room: {roomId}
               </span>
               <button
@@ -277,7 +277,7 @@ export default function DoctorTeleconsultWorkstation({
                 ? 'bg-amber-400 animate-ping'
                 : 'bg-rose-500'
             }`} />
-            <span className="text-xs font-mono font-bold text-slate-200 capitalize">
+            <span className="text-sm font-mono font-bold text-slate-200 capitalize">
               {connectionState === 'connected' ? formattedDuration : `${connectionState}...`}
             </span>
           </div>
@@ -335,22 +335,22 @@ export default function DoctorTeleconsultWorkstation({
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <h4 className="text-base sm:text-lg font-bold text-white font-display">Waiting for Patient to Connect...</h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <h4 className="text-lg sm:text-xl font-bold text-white font-display">Waiting for Patient to Connect...</h4>
+                    <p className="text-sm text-slate-400 leading-relaxed">
                       <span className="text-slate-200 font-semibold">{appointment.patient_name}</span> has received the teleconsult link for Token #{appointment.token_number}. Once they enter the room, live audio and video will activate automatically.
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold shadow-xs">
+                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs sm:text-sm font-semibold shadow-xs">
                       <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                       <span>Signaling Channel Active</span>
                     </div>
                     <button
                       type="button"
                       onClick={copyPatientLink}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                     >
-                      <Share2 size={12} />
+                      <Share2 size={13} />
                       <span>Copy Patient Join Link</span>
                     </button>
                   </div>
@@ -375,7 +375,7 @@ export default function DoctorTeleconsultWorkstation({
                 className={`w-full h-full object-cover pointer-events-none ${isVideoDisabled ? 'hidden' : ''}`}
               />
               {isVideoDisabled && (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 text-xs font-bold gap-1 pointer-events-none">
+                <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 text-sm font-bold gap-1 pointer-events-none">
                   <VideoOff size={20} className="text-slate-500" />
                   <span>Camera Off</span>
                 </div>
@@ -383,7 +383,7 @@ export default function DoctorTeleconsultWorkstation({
 
               {/* PiP Header: Status badge & Corner Snap Controls */}
               <div className="absolute top-1.5 inset-x-2 flex items-center justify-between pointer-events-auto">
-                <div className="bg-slate-900/90 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10 text-[10px] font-bold text-white flex items-center gap-1.5 shadow-sm">
+                <div className="bg-slate-900/90 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 shadow-sm">
                   <div className={`w-1.5 h-1.5 rounded-full ${isAudioMuted ? 'bg-rose-400' : 'bg-emerald-400 animate-pulse'}`} />
                   <span>You (Dr)</span>
                 </div>
@@ -406,16 +406,16 @@ export default function DoctorTeleconsultWorkstation({
 
             {/* Error Message Toast in stage */}
             {errorMessage && (
-              <div className="absolute top-4 left-4 p-3 rounded-2xl bg-rose-950/90 border border-rose-800/90 text-rose-200 text-xs flex items-center gap-2 max-w-md z-30 shadow-xl backdrop-blur-md">
+              <div className="absolute top-4 left-4 p-3 rounded-2xl bg-rose-950/90 border border-rose-800/90 text-rose-200 text-sm flex items-center gap-2 max-w-md z-30 shadow-xl backdrop-blur-md">
                 <AlertCircle size={16} className="shrink-0 text-rose-400" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
             {/* Chief Complaints Overlay Pill */}
-            <div className="absolute bottom-4 left-4 bg-slate-900/90 backdrop-blur-md border border-slate-800/90 p-3 rounded-2xl max-w-md text-xs z-10 hidden sm:block shadow-xl">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">
-                <Activity size={12} />
+            <div className="absolute bottom-4 left-4 bg-slate-900/90 backdrop-blur-md border border-slate-800/90 p-3.5 rounded-2xl max-w-md text-sm z-10 hidden sm:block shadow-xl">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1">
+                <Activity size={13} />
                 <span>Patient Reported Symptoms</span>
               </div>
               <p className="text-slate-100 font-medium truncate">
@@ -472,7 +472,7 @@ export default function DoctorTeleconsultWorkstation({
               <button
                 type="button"
                 onClick={() => setShowEndCallModal(true)}
-                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-sm flex items-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer"
               >
                 <PhoneOff size={17} />
                 <span>Conclude Call</span>
@@ -482,53 +482,53 @@ export default function DoctorTeleconsultWorkstation({
         </div>
 
         {/* RIGHT INTERACTIVE PANEL (35% width, Tabbed: Records | Rx Studio | Notes) */}
-        <div className="w-full lg:w-[420px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col shrink-0">
+        <div className="w-full lg:w-[440px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col shrink-0">
           
           {/* Sub Navigation Segmented Tabs */}
           <div className="p-2.5 bg-slate-950/70 border-b border-slate-800/80 flex gap-1.5 shrink-0">
             <button
               onClick={() => setActiveSideTab('records')}
-              className={`flex-1 py-2 px-2.5 rounded-xl text-center font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 py-2.5 px-2.5 rounded-xl text-center font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 activeSideTab === 'records'
                   ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
               }`}
             >
-              <ImageIcon size={14} />
+              <ImageIcon size={15} />
               <span>Records ({attachments.length})</span>
             </button>
 
             <button
               onClick={() => setActiveSideTab('rx')}
-              className={`flex-1 py-2 px-2.5 rounded-xl text-center font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 py-2.5 px-2.5 rounded-xl text-center font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 activeSideTab === 'rx'
                   ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
               }`}
             >
-              <FileText size={14} />
+              <FileText size={15} />
               <span>Digital Rx {rxIssuedSuccess ? '✓' : ''}</span>
             </button>
 
             <button
               onClick={() => setActiveSideTab('notes')}
-              className={`flex-1 py-2 px-2.5 rounded-xl text-center font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 py-2.5 px-2.5 rounded-xl text-center font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 activeSideTab === 'notes'
                   ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
               }`}
             >
-              <Clock size={14} />
+              <Clock size={15} />
               <span>Doctor Notes</span>
             </button>
           </div>
 
           {/* TAB 1: PATIENT ATTACHED RECORDS & LAB REPORTS */}
           {activeSideTab === 'records' && (
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-sm">
               <div>
-                <h4 className="font-bold text-white text-sm">Patient Uploaded Documents</h4>
-                <p className="text-slate-400 text-[11px] mt-0.5">
+                <h4 className="font-bold text-white text-base">Patient Uploaded Documents</h4>
+                <p className="text-slate-400 text-xs sm:text-sm mt-0.5">
                   Uploaded by {appointment.patient_name} for this appointment token.
                 </p>
               </div>
@@ -539,8 +539,8 @@ export default function DoctorTeleconsultWorkstation({
                     <FileText size={22} />
                   </div>
                   <div>
-                    <h5 className="font-bold text-white text-xs">No Medical Records Attached</h5>
-                    <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                    <h5 className="font-bold text-white text-sm">No Medical Records Attached</h5>
+                    <p className="text-xs sm:text-sm text-slate-400 mt-1 leading-relaxed">
                       Patient did not attach external lab reports or imaging photos for this consultation.
                     </p>
                   </div>
@@ -565,10 +565,10 @@ export default function DoctorTeleconsultWorkstation({
                               )}
                             </div>
                             <div className="min-w-0">
-                              <span className="font-bold text-white truncate block text-xs">
+                              <span className="font-bold text-white truncate block text-sm">
                                 {doc.name}
                               </span>
-                              <span className="text-[10px] text-slate-500 font-mono">
+                              <span className="text-xs text-slate-500 font-mono">
                                 {isPdf ? 'PDF Medical Document' : 'Clinical Image'}
                               </span>
                             </div>
@@ -578,16 +578,16 @@ export default function DoctorTeleconsultWorkstation({
                             {isPdf ? (
                               <button
                                 onClick={() => setSelectedPdfPreview(doc)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold flex items-center gap-1"
+                                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1"
                               >
-                                <Eye size={12} /> View
+                                <Eye size={13} /> View
                               </button>
                             ) : (
                               <button
                                 onClick={() => setSelectedImagePreview(doc)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold flex items-center gap-1"
+                                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1"
                               >
-                                <Eye size={12} /> Zoom
+                                <Eye size={13} /> Zoom
                               </button>
                             )}
                             <a
@@ -628,28 +628,28 @@ export default function DoctorTeleconsultWorkstation({
 
           {/* TAB 2: LIVE DIGITAL RX STUDIO */}
           {activeSideTab === 'rx' && (
-            <form onSubmit={handleIssuePrescription} className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            <form onSubmit={handleIssuePrescription} className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-bold text-white text-sm">Live Prescription Authoring</h4>
-                  <p className="text-[11px] text-slate-400">Issue official Rx during consultation.</p>
+                  <h4 className="font-bold text-white text-base">Live Prescription Authoring</h4>
+                  <p className="text-xs sm:text-sm text-slate-400">Issue official Rx during consultation.</p>
                 </div>
                 {rxIssuedSuccess && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold flex items-center gap-1">
-                    <CheckCircle2 size={12} /> Issued
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-xs font-bold flex items-center gap-1">
+                    <CheckCircle2 size={13} /> Issued
                   </span>
                 )}
               </div>
 
               {/* Diagnosis Field */}
               <div>
-                <label className="font-bold text-slate-200 text-xs block mb-1.5">Clinical Diagnosis *</label>
+                <label className="font-bold text-slate-200 text-sm block mb-1.5">Clinical Diagnosis *</label>
                 <input 
                   type="text"
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
                   placeholder="e.g. Acute Pharyngitis with Viral Fever"
-                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs placeholder-slate-400 transition-all shadow-inner"
+                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm placeholder-slate-400 transition-all shadow-inner"
                   required
                 />
               </div>
@@ -657,13 +657,13 @@ export default function DoctorTeleconsultWorkstation({
               {/* Medicines List */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="font-bold text-slate-200 text-xs">Prescribed Medicines *</label>
+                  <label className="font-bold text-slate-200 text-sm">Prescribed Medicines *</label>
                   <button
                     type="button"
                     onClick={handleAddMedicine}
-                    className="text-xs text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="text-sm text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <Plus size={13} /> Add Medicine
+                    <Plus size={14} /> Add Medicine
                   </button>
                 </div>
 
@@ -676,7 +676,7 @@ export default function DoctorTeleconsultWorkstation({
                           placeholder="Medicine Name (e.g. Paracetamol 650mg)"
                           value={med.name}
                           onChange={(e) => handleUpdateMedicine(idx, 'name', e.target.value)}
-                          className="flex-1 bg-slate-900/90 border border-slate-700/90 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 placeholder-slate-400"
+                          className="flex-1 bg-slate-900/90 border border-slate-700/90 rounded-xl px-3 py-2 text-sm text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 placeholder-slate-400"
                         />
                         {medicines.length > 1 && (
                           <button
@@ -684,15 +684,15 @@ export default function DoctorTeleconsultWorkstation({
                             onClick={() => handleRemoveMedicine(idx)}
                             className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={15} />
                           </button>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                         {/* Dosage Dropdown */}
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-300 block mb-1">Dosage</label>
+                          <label className="text-xs font-semibold text-slate-300 block mb-1">Dosage</label>
                           <select
                             value={DOSAGE_PRESETS.includes(med.dosage) ? med.dosage : (med.dosage ? '__custom__' : '')}
                             onChange={(e) => {
@@ -703,7 +703,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'dosage', val)
                               }
                             }}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
                           >
                             <option value="" className="bg-slate-900 text-slate-400">Select Dosage</option>
                             <option value="1-0-1" className="bg-slate-900 text-white">1-0-1 (Morning & Night)</option>
@@ -728,7 +728,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'customDosage', e.target.value)
                                 handleUpdateMedicine(idx, 'dosage', e.target.value || '__custom__')
                               }}
-                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
+                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
                               autoFocus
                             />
                           )}
@@ -736,7 +736,7 @@ export default function DoctorTeleconsultWorkstation({
 
                         {/* Duration Dropdown */}
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-300 block mb-1">Duration</label>
+                          <label className="text-xs font-semibold text-slate-300 block mb-1">Duration</label>
                           <select
                             value={DURATION_PRESETS.includes(med.duration) ? med.duration : (med.duration ? '__custom__' : '')}
                             onChange={(e) => {
@@ -747,7 +747,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'duration', val)
                               }
                             }}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
                           >
                             <option value="" className="bg-slate-900 text-slate-400">Select Duration</option>
                             <option value="1 Day" className="bg-slate-900 text-white">1 Day</option>
@@ -772,7 +772,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'customDuration', e.target.value)
                                 handleUpdateMedicine(idx, 'duration', e.target.value || '__custom__')
                               }}
-                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
+                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
                               autoFocus
                             />
                           )}
@@ -780,7 +780,7 @@ export default function DoctorTeleconsultWorkstation({
 
                         {/* Instructions Dropdown */}
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-300 block mb-1">Instructions</label>
+                          <label className="text-xs font-semibold text-slate-300 block mb-1">Instructions</label>
                           <select
                             value={INSTRUCTION_PRESETS.includes(med.instructions) ? med.instructions : (med.instructions ? '__custom__' : '')}
                             onChange={(e) => {
@@ -791,7 +791,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'instructions', val)
                               }
                             }}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer shadow-inner"
                           >
                             <option value="" className="bg-slate-900 text-slate-400">Select Instructions</option>
                             <option value="After food" className="bg-slate-900 text-white">After food</option>
@@ -812,7 +812,7 @@ export default function DoctorTeleconsultWorkstation({
                                 handleUpdateMedicine(idx, 'customInstructions', e.target.value)
                                 handleUpdateMedicine(idx, 'instructions', e.target.value || '__custom__')
                               }}
-                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
+                              className="mt-1.5 w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-inner"
                               autoFocus
                             />
                           )}
@@ -826,15 +826,15 @@ export default function DoctorTeleconsultWorkstation({
               {/* General Advice */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-slate-200 text-xs">Dietary & General Advice</label>
-                  <span className="text-[10px] text-slate-400">Optional</span>
+                  <label className="font-bold text-slate-200 text-sm">Dietary & General Advice</label>
+                  <span className="text-xs text-slate-400">Optional</span>
                 </div>
                 <textarea 
                   rows={2}
                   value={generalAdvice}
                   onChange={(e) => setGeneralAdvice(e.target.value)}
                   placeholder="e.g. Drink warm water, avoid oily food, complete antibiotic course..."
-                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl p-3 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs placeholder-slate-400 leading-relaxed shadow-inner"
+                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl p-3 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm placeholder-slate-400 leading-relaxed shadow-inner"
                 />
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {[
@@ -850,7 +850,7 @@ export default function DoctorTeleconsultWorkstation({
                       onClick={() => {
                         setGeneralAdvice(prev => prev ? (prev.includes(tip) ? prev : `${prev}. ${tip}`) : tip)
                       }}
-                      className="text-[10px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-emerald-400 border border-slate-700/60 transition-all cursor-pointer"
+                      className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-emerald-400 border border-slate-700/60 transition-all cursor-pointer"
                     >
                       + {tip}
                     </button>
@@ -860,12 +860,12 @@ export default function DoctorTeleconsultWorkstation({
 
               {/* Follow Up Date */}
               <div>
-                <label className="font-bold text-slate-200 text-xs block mb-1.5">Recommended Follow-up (Optional)</label>
+                <label className="font-bold text-slate-200 text-sm block mb-1.5">Recommended Follow-up (Optional)</label>
                 <input 
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs cursor-pointer shadow-inner"
+                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm cursor-pointer shadow-inner"
                 />
               </div>
 
@@ -873,16 +873,16 @@ export default function DoctorTeleconsultWorkstation({
               <button
                 type="submit"
                 disabled={isSubmittingRx}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
               >
                 {isSubmittingRx ? (
                   <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     <span>Signing & Sending Digital Rx...</span>
                   </>
                 ) : (
                   <>
-                    <FileText size={14} />
+                    <FileText size={16} />
                     <span>Generate & Send Digital Rx</span>
                   </>
                 )}
@@ -892,10 +892,10 @@ export default function DoctorTeleconsultWorkstation({
 
           {/* TAB 3: CLINICAL NOTES */}
           {activeSideTab === 'notes' && (
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
               <div>
-                <h4 className="font-bold text-white text-sm">Private Clinical Notes</h4>
-                <p className="text-[11px] text-slate-400">Doctor internal remarks for this case.</p>
+                <h4 className="font-bold text-white text-base">Private Clinical Notes</h4>
+                <p className="text-xs sm:text-sm text-slate-400">Doctor internal remarks for this case.</p>
               </div>
 
               <textarea 
@@ -903,13 +903,13 @@ export default function DoctorTeleconsultWorkstation({
                 value={clinicalNotes}
                 onChange={(e) => setClinicalNotes(e.target.value)}
                 placeholder="Note blood pressure readings, temperature observations, allergies, or chronic conditions here..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs leading-relaxed"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm leading-relaxed"
               />
 
               <button
                 type="button"
                 onClick={() => toast.success('Clinical notes saved locally')}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs"
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm"
               >
                 Save Notes
               </button>
@@ -1016,10 +1016,10 @@ export default function DoctorTeleconsultWorkstation({
                 </div>
 
                 {/* Title & Prompt */}
-                <h3 className="text-lg font-bold text-white font-display mb-1.5">
+                <h3 className="text-xl font-bold text-white font-display mb-1.5">
                   Conclude Video Consultation?
                 </h3>
-                <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                <p className="text-sm text-slate-300 leading-relaxed mb-4">
                   Are you sure you want to conclude this video consultation with{' '}
                   <span className="font-semibold text-white">
                     {appointment?.patient_name || 'the patient'}
@@ -1029,29 +1029,29 @@ export default function DoctorTeleconsultWorkstation({
 
                 {/* Session Snapshot Card */}
                 <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/90 mb-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-400">Consultation Duration:</span>
                     <span className="font-mono font-bold text-emerald-400">
                       {connectionState === 'connected' ? formattedDuration : 'Active Session'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-400">Prescription Status:</span>
                     {rxIssuedSuccess ? (
-                      <span className="font-semibold text-emerald-400 flex items-center gap-1 text-[11px]">
-                        <CheckCircle2 size={13} /> Digital Rx Issued
+                      <span className="font-semibold text-emerald-400 flex items-center gap-1 text-xs sm:text-sm">
+                        <CheckCircle2 size={14} /> Digital Rx Issued
                       </span>
                     ) : (
-                      <span className="text-amber-400 font-medium text-[11px] flex items-center gap-1">
-                        <AlertCircle size={13} /> Not yet issued
+                      <span className="text-amber-400 font-medium text-xs sm:text-sm flex items-center gap-1">
+                        <AlertCircle size={14} /> Not yet issued
                       </span>
                     )}
                   </div>
                 </div>
 
                 {!rxIssuedSuccess && (
-                  <div className="text-[11px] text-amber-200/90 mb-5 flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl leading-relaxed">
-                    <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                  <div className="text-xs sm:text-sm text-amber-200/90 mb-5 flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl leading-relaxed">
+                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-400" />
                     <span>
                       You have not generated a prescription yet. You can keep the call open to write and send digital Rx in the right panel.
                     </span>
@@ -1063,7 +1063,7 @@ export default function DoctorTeleconsultWorkstation({
                   <button
                     type="button"
                     onClick={() => setShowEndCallModal(false)}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700/60 transition-all cursor-pointer text-center"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-sm border border-slate-700/60 transition-all cursor-pointer text-center"
                   >
                     Cancel
                   </button>
@@ -1074,7 +1074,7 @@ export default function DoctorTeleconsultWorkstation({
                       endCall()
                       onClose()
                     }}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer"
                   >
                     <PhoneOff size={15} />
                     <span>Conclude Call</span>

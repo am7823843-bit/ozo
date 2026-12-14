@@ -28,7 +28,7 @@ export default function WriteRxModal({
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <FileText className="w-4 h-4" />
             </div>
-            <h3 className="font-black text-gray-900 dark:text-white text-sm">
+            <h3 className="font-black text-gray-900 dark:text-white text-base sm:text-lg">
               Write Digital Prescription • Token #{appointment.token_number}
             </h3>
           </div>
@@ -42,14 +42,14 @@ export default function WriteRxModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs">
+        <form onSubmit={onSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm">
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 flex justify-between items-center gap-3">
             <div>
-              <span className="text-gray-400 block text-[10px] uppercase font-bold">Patient</span>
-              <span className="font-black text-gray-900 dark:text-white text-sm">{appointment.patient_name}</span>
+              <span className="text-gray-400 block text-xs uppercase font-bold">Patient</span>
+              <span className="font-black text-gray-900 dark:text-white text-base">{appointment.patient_name}</span>
             </div>
             <div className="text-right">
-              <span className="text-gray-400 block text-[10px] uppercase font-bold">Symptoms Reported</span>
+              <span className="text-gray-400 block text-xs uppercase font-bold">Symptoms Reported</span>
               <span className="text-gray-700 dark:text-gray-300 font-semibold">{appointment.symptoms || 'General Checkup'}</span>
             </div>
           </div>
@@ -62,7 +62,7 @@ export default function WriteRxModal({
               placeholder="e.g. Acute Pharyngitis, Upper Respiratory Infection"
               value={rxDiagnosis}
               onChange={(e) => setRxDiagnosis(e.target.value)}
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               required
             />
           </div>
@@ -78,7 +78,7 @@ export default function WriteRxModal({
                 onClick={onAddMedicineRow}
                 className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Medicine
+                <Plus className="w-4 h-4" /> Add Medicine
               </button>
             </div>
 
@@ -91,7 +91,7 @@ export default function WriteRxModal({
                       placeholder="Medicine Name & Strength"
                       value={med.name}
                       onChange={(e) => onMedicineChange(idx, 'name', e.target.value)}
-                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-2 text-gray-900 dark:text-white text-[11px] font-semibold"
+                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-2 text-gray-900 dark:text-white text-xs sm:text-sm font-semibold"
                       required
                     />
                   </div>
@@ -101,7 +101,7 @@ export default function WriteRxModal({
                       placeholder="Dosage (1-0-1)"
                       value={med.dosage}
                       onChange={(e) => onMedicineChange(idx, 'dosage', e.target.value)}
-                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-2 text-emerald-600 dark:text-emerald-400 font-mono font-bold text-[11px]"
+                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-2 text-emerald-600 dark:text-emerald-400 font-mono font-bold text-xs sm:text-sm"
                     />
                   </div>
                   <div className="col-span-3 sm:col-span-2">
@@ -110,7 +110,7 @@ export default function WriteRxModal({
                       placeholder="Duration"
                       value={med.duration}
                       onChange={(e) => onMedicineChange(idx, 'duration', e.target.value)}
-                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2 py-2 text-gray-900 dark:text-white text-[11px]"
+                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2 py-2 text-gray-900 dark:text-white text-xs sm:text-sm"
                     />
                   </div>
                   <div className="col-span-4 sm:col-span-2">
@@ -119,7 +119,7 @@ export default function WriteRxModal({
                       placeholder="Instructions"
                       value={med.instructions}
                       onChange={(e) => onMedicineChange(idx, 'instructions', e.target.value)}
-                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2 py-2 text-gray-600 dark:text-gray-300 text-[11px]"
+                      className="w-full bg-white dark:bg-[#0d0d0d] border border-gray-200 dark:border-white/10 rounded-lg px-2 py-2 text-gray-600 dark:text-gray-300 text-xs sm:text-sm"
                     />
                   </div>
                   <div className="col-span-1 text-right">
@@ -128,7 +128,7 @@ export default function WriteRxModal({
                       onClick={() => onRemoveMedicineRow(idx)}
                       className="text-gray-400 hover:text-rose-500 p-1 cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -144,7 +144,7 @@ export default function WriteRxModal({
               placeholder="e.g. Steam inhalation, drink plenty of warm water, avoid cold beverages"
               value={rxAdvice}
               onChange={(e) => setRxAdvice(e.target.value)}
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
 
@@ -156,7 +156,7 @@ export default function WriteRxModal({
               value={rxFollowUpDate}
               min={new Date().toISOString().split('T')[0]}
               onChange={(e) => setRxFollowUpDate(e.target.value)}
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
 
