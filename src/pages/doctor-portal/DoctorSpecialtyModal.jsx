@@ -105,10 +105,10 @@ export default function DoctorSpecialtyModal({
         {/* Modal Header without bulky icon */}
         <div className="p-5 sm:p-6 pb-4 border-b border-gray-100 dark:border-white/5 flex items-center justify-between gap-4 bg-white dark:bg-[#0c0c16]">
           <div>
-            <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white font-display tracking-tight">
+            <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white font-display tracking-tight">
               Select Medical Specialty
             </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+            <p className="text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5">
               Choose your primary area of clinical practice
             </p>
           </div>
@@ -133,7 +133,7 @@ export default function DoctorSpecialtyModal({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search specialty (e.g. Heart, Skin, Fever, MBBS)..."
-              className="w-full bg-white dark:bg-[#141426] border border-gray-200 dark:border-white/10 rounded-2xl py-3 pl-10 pr-9 text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium transition-all shadow-sm"
+              className="w-full bg-white dark:bg-[#141426] border border-gray-200 dark:border-white/10 rounded-2xl py-3 pl-10 pr-9 text-sm sm:text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium transition-all shadow-sm"
             />
             {searchQuery && (
               <button
@@ -154,7 +154,7 @@ export default function DoctorSpecialtyModal({
                 key={c.label}
                 type="button"
                 onClick={() => setActiveCategory(c.label)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border cursor-pointer ${
                   activeCategory === c.label
                     ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm shadow-emerald-500/20'
                     : 'bg-white dark:bg-[#141426] text-gray-600 dark:text-gray-400 border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20 hover:text-gray-900 dark:hover:text-white'
@@ -173,10 +173,10 @@ export default function DoctorSpecialtyModal({
               <div className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-[#161626] text-gray-400 flex items-center justify-center mx-auto mb-3">
                 <Search className="w-6 h-6" />
               </div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white">
+              <p className="text-base font-bold text-gray-900 dark:text-white">
                 No specialties found
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                 Try searching for general terms like "doctor", "fever", or "skin"
               </p>
               <button
@@ -185,7 +185,7 @@ export default function DoctorSpecialtyModal({
                   setSearchQuery('')
                   setActiveCategory('All')
                 }}
-                className="mt-3 px-4 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-xs hover:bg-emerald-500/20 transition-all cursor-pointer"
+                className="mt-3 px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-sm hover:bg-emerald-500/20 transition-all cursor-pointer"
               >
                 Reset Search Filters
               </button>
@@ -212,23 +212,23 @@ export default function DoctorSpecialtyModal({
                     <div className="flex-1 min-w-0">
                       {/* Title & Badge */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-sm text-gray-900 dark:text-white font-display">
+                        <span className="font-black text-base text-gray-900 dark:text-white font-display">
                           {specialty.title}
                         </span>
                         {specialty.badge && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-white/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 dark:bg-white/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
                             {specialty.badge}
                           </span>
                         )}
                       </div>
 
                       {/* Subtitle / Clinical Domain */}
-                      <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                      <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
                         {specialty.subtitle}
                       </p>
 
                       {/* Detailed Symptoms & Treatments */}
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
                         {specialty.description}
                       </p>
                     </div>
@@ -254,13 +254,13 @@ export default function DoctorSpecialtyModal({
 
         {/* Modal Footer */}
         <div className="p-4 px-6 border-t border-gray-100 dark:border-white/5 bg-gray-50/80 dark:bg-[#0c0c16]/90 backdrop-blur-md flex items-center justify-between">
-          <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+          <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
             Showing <strong className="text-gray-900 dark:text-white font-bold">{filteredSpecialties.length}</strong> clinical specialties
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-gray-200/80 hover:bg-gray-300 dark:bg-[#1a1a2e] dark:hover:bg-[#252540] text-gray-700 dark:text-gray-200 font-bold text-xs transition-all cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-gray-200/80 hover:bg-gray-300 dark:bg-[#1a1a2e] dark:hover:bg-[#252540] text-gray-700 dark:text-gray-200 font-bold text-sm transition-all cursor-pointer"
           >
             Cancel
           </button>
