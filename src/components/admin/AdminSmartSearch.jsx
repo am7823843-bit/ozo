@@ -35,6 +35,7 @@ const ROUTE_KEYWORDS = {
   '/admin/care/appointments': ['care', 'appointment', 'appointments', 'booking', 'token', 'patient', 'teleconsult', 'rx'],
   '/admin/care/pharmacies': ['care', 'pharmacy', 'pharmacies', 'chemist', 'medicine', 'drug license', 'form 20', 'form 21'],
   '/admin/care/theme': ['care', 'theme', 'color', 'css', 'ui', 'design', 'preset'],
+  '/admin/care/payouts': ['care', 'payout', 'doctor payout', 'settlement', 'utr', 'upi', 'bank', 'commission'],
   '/admin/marts/payouts': ['payout', 'settlement', 'finance', 'mart', 'money', 'earnings'],
   '/admin/profit-optimizer': ['profit', 'margin', 'optimizer', 'finance', 'pricing'],
   '/admin/offers': ['offer', 'coupon', 'discount', 'promo', 'code'],

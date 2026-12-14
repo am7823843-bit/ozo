@@ -1,0 +1,585 @@
+import React, { useState, useEffect } from 'react'
+import {
+  Stethoscope,
+  DollarSign,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+  Search,
+  RefreshCw,
+  ChevronRight,
+  X,
+  CreditCard,
+  Landmark,
+  ShieldCheck,
+  Receipt
+} from 'lucide-react'
+import { supabaseAdmin as supabase } from '../../lib/supabase'
+import toast from 'react-hot-toast'
+
+const maskAccount = (num = '') => {
+  const s = String(num || '').trim()
+  if (s.length <= 4) return s
+  return `${'•'.repeat(Math.max(4, s.length - 4))}${s.slice(-4)}`
+}
+
+export default function CareDoctorPayoutsAdmin() {
+  const [doctors, setDoctors] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [stats, setStats] = useState({
+    totalOnlineGross: 0,
+    totalCommission: 0,
+    settledNet: 0,
+    unpaidNet: 0
+  })
+
+  // Slide-over Drawer for selected doctor
+  const [selectedDoctor, setSelectedDoctor] = useState(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+  const [doctorAppointments, setDoctorAppointments] = useState([])
+  const [doctorPayouts, setDoctorPayouts] = useState([])
+  const [payoutAccount, setPayoutAccount] = useState(null)
+  const [loadingDrawer, setLoadingDrawer] = useState(false)
+  const [selectedAptIds, setSelectedAptIds] = useState([])
+  const [utrRef, setUtrRef] = useState('')
+  const [payoutNotes, setPayoutNotes] = useState('')
+  const [submittingPayout, setSubmittingPayout] = useState(false)
+
+  const fetchPayoutOverview = async (silent = false) => {
+    if (!silent) setLoading(true)
+    try {
+      const [docsRes, aptsRes, acctsRes] = await Promise.all([
+        supabase.from('care_doctors').select('*').order('full_name'),
+        supabase
+          .from('care_appointments')
+          .select('id, doctor_id, fee_amount, consultation_fee, platform_commission_amount, doctor_net_amount, payment_status, payout_status, status')
+          .eq('payment_status', 'paid')
+          .eq('status', 'completed'),
+        supabase.from('care_doctor_payout_accounts').select('*')
+      ])
+
+      if (docsRes.error) throw docsRes.error
+      if (aptsRes.error) throw aptsRes.error
+
+      const acctsByDoc = new Map((acctsRes.data || []).map((a) => [a.doctor_id, a]))
+      let globalGross = 0
+      let globalComm = 0
+      let globalSettled = 0
+      let globalUnpaid = 0
+
+      const processed = (docsRes.data || []).map((doc) => {
+        const docApts = (aptsRes.data || []).filter((a) => a.doctor_id === doc.id)
+        let gross = 0
+        let commission = 0
+        let settled = 0
+        let unpaid = 0
+        let unpaidCount = 0
+
+        docApts.forEach((a) => {
+          const g = Number(a.fee_amount ?? a.consultation_fee ?? 0)
+          const c = Number(a.platform_commission_amount ?? 0)
+          const n = a.doctor_net_amount != null ? Number(a.doctor_net_amount) : Math.max(0, g - c)
+
+          gross += g
+          commission += c
+          if (a.payout_status === 'settled') {
+            settled += n
+            globalSettled += n
+          } else {
+            unpaid += n
+            unpaidCount += 1
+            globalUnpaid += n
+          }
+          globalGross += g
+          globalComm += c
+        })
+
+        return {
+          ...doc,
+          payoutAccount: acctsByDoc.get(doc.id) || null,
+          onlineCompletedCount: docApts.length,
+          onlineGross: gross,
+          onlineCommission: commission,
+          settledNet: settled,
+          unpaidNet: unpaid,
+          unpaidCount
+        }
+      })
+
+      setStats({
+        totalOnlineGross: globalGross,
+        totalCommission: globalComm,
+        settledNet: globalSettled,
+        unpaidNet: globalUnpaid
+      })
+      setDoctors(processed)
+    } catch (err) {
+      console.error('[CareDoctorPayouts] Load error:', err)
+      toast.error('Failed to load doctor payouts')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchPayoutOverview()
+  }, [])
+
+  const openDoctorDrawer = async (doc) => {
+    setSelectedDoctor(doc)
+    setIsDrawerOpen(true)
+    setLoadingDrawer(true)
+    setSelectedAptIds([])
+    setUtrRef('')
+    setPayoutNotes('')
+
+    try {
+      const [aptsRes, payoutsRes, acctRes] = await Promise.all([
+        supabase
+          .from('care_appointments')
+          .select('*')
+          .eq('doctor_id', doc.id)
+          .eq('payment_status', 'paid')
+          .eq('status', 'completed')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('care_doctor_payouts')
+          .select('*')
+          .eq('doctor_id', doc.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('care_doctor_payout_accounts')
+          .select('*')
+          .eq('doctor_id', doc.id)
+          .maybeSingle()
+      ])
+
+      const apts = aptsRes.data || []
+      setDoctorAppointments(apts)
+      setDoctorPayouts(payoutsRes.data || [])
+      setPayoutAccount(acctRes.data || null)
+      setSelectedAptIds(apts.filter((a) => a.payout_status !== 'settled').map((a) => a.id))
+    } catch (err) {
+      toast.error('Failed to load doctor settlement details')
+    } finally {
+      setLoadingDrawer(false)
+    }
+  }
+
+  const handleSettlePayout = async (e) => {
+    e.preventDefault()
+    if (!selectedDoctor || selectedAptIds.length === 0) {
+      toast.error('Select at least one unpaid online consultation')
+      return
+    }
+    if (!utrRef.trim()) {
+      toast.error('Enter UTR / Bank Transfer Reference')
+      return
+    }
+
+    const method = payoutAccount?.preferred_method || 'upi'
+    const destination =
+      method === 'upi'
+        ? (payoutAccount?.upi_id || 'UPI Manual Transfer')
+        : `${payoutAccount?.bank_name || 'Bank'} ${maskAccount(payoutAccount?.account_number || '')}`.trim()
+
+    setSubmittingPayout(true)
+    try {
+      const { error } = await supabase.rpc('settle_doctor_payout', {
+        p_doctor_id: selectedDoctor.id,
+        p_appointment_ids: selectedAptIds,
+        p_payout_method: method,
+        p_payout_destination: destination,
+        p_utr_reference: utrRef.trim(),
+        p_notes: payoutNotes.trim() || null
+      })
+
+      if (error) throw error
+      toast.success('Doctor payout settled & recorded!')
+      setUtrRef('')
+      setPayoutNotes('')
+      await fetchPayoutOverview(true)
+      await openDoctorDrawer(selectedDoctor)
+    } catch (err) {
+      console.error('[CareDoctorPayouts] Settle error:', err)
+      toast.error(err.message || 'Failed to settle payout')
+    } finally {
+      setSubmittingPayout(false)
+    }
+  }
+
+  const filteredDoctors = doctors.filter((d) => {
+    if (!searchQuery.trim()) return true
+    const q = searchQuery.trim().toLowerCase()
+    return (
+      d.full_name?.toLowerCase().includes(q) ||
+      d.council_registration_number?.toLowerCase().includes(q) ||
+      d.city?.toLowerCase().includes(q) ||
+      d.phone?.toLowerCase().includes(q)
+    )
+  })
+
+  const unpaidAptsInDrawer = doctorAppointments.filter((a) => a.payout_status !== 'settled')
+  const selectedTotal = unpaidAptsInDrawer
+    .filter((a) => selectedAptIds.includes(a.id))
+    .reduce((sum, a) => sum + Number(a.doctor_net_amount ?? a.fee_amount ?? a.consultation_fee ?? 0), 0)
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 text-left max-w-7xl mx-auto font-sans">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-sky-500/10 border border-emerald-500/20 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+            OzoCare Financial Settlements
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2">
+            Doctor Payouts &amp; Commission Ledger
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Settle online-collected consultation fees to verified doctors&apos; UPI / Bank accounts with full UTR audit logs.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRefreshing(true)
+            fetchPayoutOverview(true)
+          }}
+          className="px-4 py-2.5 rounded-2xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2 cursor-pointer shrink-0 self-start sm:self-center"
+        >
+          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+          <span>Refresh Ledger</span>
+        </button>
+      </div>
+
+      {/* KPI Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+            <Clock size={20} />
+          </div>
+          <p className="text-xs font-bold uppercase text-gray-400">Pending Doctor Payouts</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+            ₹{stats.unpaidNet.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
+            <CheckCircle2 size={20} />
+          </div>
+          <p className="text-xs font-bold uppercase text-gray-400">Settled to Doctors</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+            ₹{stats.settledNet.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center mb-3">
+            <TrendingUp size={20} />
+          </div>
+          <p className="text-xs font-bold uppercase text-gray-400">Online Gross Volume</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+            ₹{stats.totalOnlineGross.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center mb-3">
+            <DollarSign size={20} />
+          </div>
+          <p className="text-xs font-bold uppercase text-gray-400">Platform Commission</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white mt-1">
+            ₹{stats.totalCommission.toLocaleString('en-IN')}
+          </p>
+        </div>
+      </div>
+
+      {/* Doctors List */}
+      <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+            <Stethoscope className="w-5 h-5 text-emerald-500" />
+            <span>Practitioner Payout Accounts ({filteredDoctors.length})</span>
+          </h3>
+          <div className="relative sm:w-72">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search doctor, reg no, city..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="py-12 text-center text-sm text-gray-400 font-semibold">Loading practitioner ledgers...</p>
+        ) : filteredDoctors.length === 0 ? (
+          <p className="py-12 text-center text-sm text-gray-400 font-semibold">No practitioners found.</p>
+        ) : (
+          <div className="space-y-3">
+            {filteredDoctors.map((doc) => {
+              const acct = doc.payoutAccount
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => openDoctorDrawer(doc)}
+                  className="w-full text-left p-4 rounded-2xl bg-gray-50 dark:bg-white/5 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/[0.06] border border-gray-200/70 dark:border-white/10 hover:border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-black flex items-center justify-center shrink-0">
+                      {(doc.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-black text-gray-900 dark:text-white">{doc.full_name}</span>
+                        <span className="text-[11px] font-mono text-gray-400">
+                          Reg: {doc.council_registration_number}
+                        </span>
+                        {acct ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            {acct.preferred_method === 'upi' ? `UPI: ${acct.upi_id || 'Set'}` : `Bank: ${maskAccount(acct.account_number)}`}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                            No Payout A/C
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        {doc.city} • {doc.onlineCompletedCount} online-paid visits • Settled: ₹{doc.settledNet.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase font-bold text-gray-400 block">Pending Due</span>
+                      <span className={`text-base font-black font-mono ${doc.unpaidNet > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        ₹{doc.unpaidNet.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <ChevronRight size={18} className="text-gray-400 group-hover:text-emerald-500" />
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Settlement Drawer */}
+      {isDrawerOpen && selectedDoctor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
+          onClick={() => setIsDrawerOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white dark:bg-[#14161b] h-full overflow-y-auto p-6 space-y-6 shadow-2xl border-l border-gray-200 dark:border-white/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-white/10">
+              <div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white">
+                  {selectedDoctor.full_name} — Payouts
+                </h3>
+                <p className="text-xs font-mono text-gray-400">
+                  Reg: {selectedDoctor.council_registration_number} • {selectedDoctor.city}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDrawerOpen(false)}
+                className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-500 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {loadingDrawer ? (
+              <p className="py-12 text-center text-sm text-gray-400">Loading appointments &amp; bank details...</p>
+            ) : (
+              <>
+                {/* Bank / UPI Destination Card */}
+                <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
+                    <Landmark size={13} className="text-emerald-500" /> Doctor Payout Destination
+                  </span>
+                  {payoutAccount ? (
+                    <div className="text-sm space-y-1">
+                      <p className="font-bold text-gray-900 dark:text-white">
+                        {payoutAccount.account_holder_name || selectedDoctor.full_name} ({payoutAccount.preferred_method?.toUpperCase()})
+                      </p>
+                      {payoutAccount.upi_id && (
+                        <p className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                          UPI: {payoutAccount.upi_id}
+                        </p>
+                      )}
+                      {payoutAccount.account_number && (
+                        <p className="font-mono text-gray-600 dark:text-gray-300 text-xs">
+                          {payoutAccount.bank_name} • A/C: {payoutAccount.account_number} • IFSC: {payoutAccount.ifsc_code}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                      Doctor has not configured UPI / Bank details in Doctor Portal yet.
+                    </p>
+                  )}
+                </div>
+
+                {/* Unpaid Online Appointments */}
+                <form onSubmit={handleSettlePayout} className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                      <CreditCard size={15} className="text-emerald-500" />
+                      <span>Eligible Unpaid Online Visits ({unpaidAptsInDrawer.length})</span>
+                    </h4>
+                    {unpaidAptsInDrawer.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedAptIds(
+                            selectedAptIds.length === unpaidAptsInDrawer.length
+                              ? []
+                              : unpaidAptsInDrawer.map((a) => a.id)
+                          )
+                        }
+                        className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        {selectedAptIds.length === unpaidAptsInDrawer.length ? 'Deselect All' : 'Select All'}
+                      </button>
+                    )}
+                  </div>
+
+                  {unpaidAptsInDrawer.length === 0 ? (
+                    <div className="p-6 text-center rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-dashed border-gray-200 dark:border-white/10 text-xs text-gray-400 font-semibold">
+                      No unpaid online-settled consultations pending for this doctor.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {unpaidAptsInDrawer.map((apt) => {
+                          const checked = selectedAptIds.includes(apt.id)
+                          const net = Number(apt.doctor_net_amount ?? apt.fee_amount ?? apt.consultation_fee ?? 0)
+                          const gross = Number(apt.fee_amount ?? apt.consultation_fee ?? 0)
+                          return (
+                            <label
+                              key={apt.id}
+                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer text-xs ${
+                                checked
+                                  ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-500/40'
+                                  : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedAptIds((prev) =>
+                                      checked ? prev.filter((id) => id !== apt.id) : [...prev, apt.id]
+                                    )
+                                  }
+                                  className="w-4 h-4 rounded text-emerald-600"
+                                />
+                                <div>
+                                  <p className="font-bold text-gray-900 dark:text-white">
+                                    Token #{apt.token_number} • {apt.patient_name}
+                                  </p>
+                                  <p className="text-[11px] text-gray-500 font-mono">
+                                    {apt.appointment_date} • Payment: {apt.payment_id || apt.payment_gateway}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="font-black text-gray-900 dark:text-white">₹{net}</span>
+                                <span className="block text-[10px] text-gray-400">Gross ₹{gross}</span>
+                              </div>
+                            </label>
+                          )
+                        })}
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 space-y-3">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="font-bold text-gray-700 dark:text-gray-200">
+                            Selected Net Payout ({selectedAptIds.length} visits):
+                          </span>
+                          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                            ₹{selectedTotal.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+
+                        <input
+                          type="text"
+                          required
+                          placeholder="Enter UTR / UPI / IMPS Reference Number *"
+                          value={utrRef}
+                          onChange={(e) => setUtrRef(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Settlement note (optional)"
+                          value={payoutNotes}
+                          onChange={(e) => setPayoutNotes(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                        />
+
+                        <button
+                          type="submit"
+                          disabled={submittingPayout || selectedAptIds.length === 0}
+                          className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50 cursor-pointer"
+                        >
+                          <ShieldCheck size={15} />
+                          <span>{submittingPayout ? 'Recording Settlement...' : `Mark Settled & Record UTR (₹${selectedTotal.toLocaleString('en-IN')})`}</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+
+                {/* Settlement History */}
+                <div className="space-y-3 pt-2 border-t border-gray-200 dark:border-white/10">
+                  <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <Receipt size={15} className="text-purple-500" />
+                    <span>Settlement History ({doctorPayouts.length})</span>
+                  </h4>
+                  {doctorPayouts.length === 0 ? (
+                    <p className="text-xs text-gray-400">No settlements recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {doctorPayouts.map((p) => (
+                        <div key={p.id} className="p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 flex items-center justify-between text-xs">
+                          <div>
+                            <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              UTR: {p.utr_reference}
+                            </p>
+                            <p className="text-gray-500 text-[11px]">
+                              {new Date(p.created_at).toLocaleString('en-IN')} • {p.appointment_ids?.length || 0} visits • {p.payout_destination}
+                            </p>
+                          </div>
+                          <span className="font-black text-sm text-gray-900 dark:text-white">
+                            ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

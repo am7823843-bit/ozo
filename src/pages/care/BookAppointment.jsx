@@ -23,11 +23,15 @@ import {
   Lock,
   Check,
   ExternalLink,
-  Eye
+  Eye,
+  CreditCard,
+  Wallet
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
+import { supabase } from '../../lib/supabase'
+import { loadCashfreeSdk } from '../../utils/loadCashfree'
 import toast from 'react-hot-toast'
 
 export default function BookAppointment() {
@@ -39,7 +43,9 @@ export default function BookAppointment() {
   const { 
     getDoctorById, 
     bookAppointment, 
+    cancelAppointment,
     fetchBookedSlots, 
+    fetchCarePaymentConfig,
     uploadCareDocument, 
     themeConfig, 
     applyThemeVariables 
@@ -66,6 +72,14 @@ export default function BookAppointment() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
 
+  // Payment Gateway Config & Selection
+  const [paymentConfig, setPaymentConfig] = useState({
+    cashfree_enabled: false,
+    razorpay_enabled: false,
+    cod_enabled: true
+  })
+  const [paymentChoice, setPaymentChoice] = useState('pay_at_clinic') // 'online' | 'pay_at_clinic'
+
   // Live Slots Management State
   const [bookedSlots, setBookedSlots] = useState([])
   const [isLoadingSlots, setIsLoadingSlots] = useState(false)
@@ -79,8 +93,15 @@ export default function BookAppointment() {
     applyThemeVariables()
     const loadDoctor = async () => {
       setIsLoading(true)
-      const data = await getDoctorById(id)
+      const [data, payCfg] = await Promise.all([
+        getDoctorById(id),
+        fetchCarePaymentConfig()
+      ])
       setDoctor(data)
+      setPaymentConfig(payCfg)
+      if (payCfg.cashfree_enabled || payCfg.razorpay_enabled) {
+        setPaymentChoice('online')
+      }
       setIsLoading(false)
     }
     if (id) loadDoctor()
@@ -181,6 +202,24 @@ export default function BookAppointment() {
     setAttachments(prev => prev.filter((_, idx) => idx !== idxToRemove))
   }
 
+  const onlineGateway = paymentConfig.cashfree_enabled
+    ? 'cashfree'
+    : paymentConfig.razorpay_enabled
+    ? 'razorpay'
+    : null
+
+  const loadRazorpaySdk = () => {
+    return new Promise((resolve, reject) => {
+      if (window.Razorpay) return resolve(true)
+      const script = document.createElement('script')
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      script.async = true
+      script.onload = () => resolve(true)
+      script.onerror = () => reject(new Error('Failed to load Razorpay SDK'))
+      document.body.appendChild(script)
+    })
+  }
+
   const handleBooking = async (e) => {
     e.preventDefault()
     if (!patientName.trim()) {
@@ -203,9 +242,18 @@ export default function BookAppointment() {
       return
     }
 
+    const useOnline = paymentChoice === 'online' && !!onlineGateway
+
+    if (useOnline && !user) {
+      toast.error('Please sign in first to pay online securely')
+      navigate(`/auth?redirect=/care/book/${doctor.id}`)
+      return
+    }
+
     setIsSubmitting(true)
     const bookingPayload = {
       doctor_id: doctor.id,
+      patient_user_id: user?.id || null,
       patient_name: patientName.trim(),
       patient_phone: patientPhone.trim(),
       patient_age: patientAge ? parseInt(patientAge, 10) : null,
@@ -215,17 +263,132 @@ export default function BookAppointment() {
       time_slot: selectedSlot,
       symptoms: symptoms.trim() || 'General Health Consultation',
       attachments: attachments,
-      consultation_fee: consultationType === 'teleconsult' 
+      consultation_fee: consultationType === 'teleconsult'
         ? (doctor.teleconsult_fee || doctor.consultation_fee || 450)
         : (doctor.consultation_fee || 500),
-      payment_status: 'pay_at_clinic'
+      payment_method: useOnline ? onlineGateway : 'pay_at_clinic'
     }
 
-    const res = await bookAppointment(bookingPayload)
-    setIsSubmitting(false)
+    const apt = await bookAppointment(bookingPayload)
+    if (!apt) {
+      setIsSubmitting(false)
+      return
+    }
 
-    if (res) {
-      setConfirmedBooking(res)
+    if (!useOnline) {
+      setIsSubmitting(false)
+      setConfirmedBooking(apt)
+      return
+    }
+
+    // Online Payment Flow (server-side verified via care-payment Edge Function)
+    try {
+      const { data: orderData, error: orderErr } = await supabase.functions.invoke('care-payment', {
+        body: {
+          action: 'create_care_payment_order',
+          appointmentId: apt.id,
+          gateway: onlineGateway
+        }
+      })
+
+      if (orderErr || !orderData?.success) {
+        await cancelAppointment(apt.id)
+        throw new Error(orderErr?.message || orderData?.error || 'Could not initialize online payment')
+      }
+
+      if (onlineGateway === 'cashfree') {
+        await loadCashfreeSdk()
+        if (!window.Cashfree) throw new Error('Cashfree SDK failed to load')
+
+        const cfMode = import.meta.env.VITE_CASHFREE_MODE || 'sandbox'
+        const cashfree = window.Cashfree({ mode: cfMode })
+        const result = await cashfree.checkout({
+          paymentSessionId: orderData.payment_session_id,
+          redirectTarget: '_modal'
+        })
+
+        if (result?.error || !result?.paymentDetails) {
+          await cancelAppointment(apt.id)
+          toast.error('Payment cancelled. Booking was not confirmed.')
+          setIsSubmitting(false)
+          return
+        }
+
+        const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
+          body: {
+            action: 'verify_care_payment',
+            appointmentId: apt.id,
+            gateway: 'cashfree',
+            cfOrderId: orderData.cf_order_id
+          }
+        })
+
+        if (vErr || !vData?.verified) {
+          await cancelAppointment(apt.id)
+          throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
+        }
+
+        toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
+        setConfirmedBooking(vData.appointment || { ...apt, payment_status: 'paid', payment_id: vData.payment_id })
+        setIsSubmitting(false)
+      } else if (onlineGateway === 'razorpay') {
+        await loadRazorpaySdk()
+        if (!window.Razorpay) throw new Error('Razorpay SDK failed to load')
+
+        const rzp = new window.Razorpay({
+          key: orderData.key_id,
+          amount: Math.round(orderData.amount * 100),
+          currency: 'INR',
+          name: 'OzoCare',
+          description: `Consultation with ${doctor.full_name}`,
+          order_id: orderData.razorpay_order_id,
+          prefill: {
+            name: patientName.trim(),
+            contact: patientPhone.trim(),
+            email: user?.email || ''
+          },
+          theme: { color: themeConfig?.primary || '#059669' },
+          handler: async (resp) => {
+            try {
+              const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
+                body: {
+                  action: 'verify_care_payment',
+                  appointmentId: apt.id,
+                  gateway: 'razorpay',
+                  razorpayOrderId: resp.razorpay_order_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature
+                }
+              })
+              if (vErr || !vData?.verified) {
+                await cancelAppointment(apt.id)
+                toast.error(vErr?.message || vData?.error || 'Payment verification failed')
+                setIsSubmitting(false)
+                return
+              }
+              toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
+              setConfirmedBooking(vData.appointment || { ...apt, payment_status: 'paid', payment_id: vData.payment_id })
+            } catch (err) {
+              await cancelAppointment(apt.id)
+              toast.error(err.message || 'Verification failed')
+            } finally {
+              setIsSubmitting(false)
+            }
+          },
+          modal: {
+            ondismiss: async () => {
+              await cancelAppointment(apt.id)
+              toast.error('Payment cancelled. Slot released.')
+              setIsSubmitting(false)
+            }
+          }
+        })
+        rzp.open()
+      }
+    } catch (err) {
+      await cancelAppointment(apt.id)
+      toast.error(err.message || 'Online payment failed')
+      setIsSubmitting(false)
     }
   }
 
@@ -303,7 +466,9 @@ export default function BookAppointment() {
             Confirm Your Consultation Token
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Zero booking advance required. Pay your doctor directly at the clinic counter.
+            {onlineGateway
+              ? 'Pay securely online via UPI/Cards or pay directly at the clinic counter.'
+              : 'Zero booking advance required. Pay your doctor directly at the clinic counter.'}
           </p>
         </div>
 
@@ -856,7 +1021,80 @@ export default function BookAppointment() {
                   )}
                 </div>
 
-                {/* 5. SUBMIT BUTTON */}
+                {/* 6. PAYMENT METHOD SELECTION */}
+                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
+                  <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
+                    6. Select Payment Method
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      disabled={!onlineGateway}
+                      onClick={() => setPaymentChoice('online')}
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${
+                        !onlineGateway
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
+                          : paymentChoice === 'online'
+                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 cursor-pointer'
+                      }`}
+                    >
+                      <div className={`p-2 rounded-xl shrink-0 ${
+                        paymentChoice === 'online' && onlineGateway
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                      }`}>
+                        <CreditCard size={18} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
+                            Pay Online Now
+                          </span>
+                          {onlineGateway && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
+                              {onlineGateway}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {onlineGateway
+                            ? 'UPI, Cards, Netbanking • Instant verified receipt'
+                            : 'Online gateway currently disabled in Admin Settings'}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice('pay_at_clinic')}
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                        paymentChoice === 'pay_at_clinic' || !onlineGateway
+                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
+                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className={`p-2 rounded-xl shrink-0 ${
+                        paymentChoice === 'pay_at_clinic' || !onlineGateway
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
+                      }`}>
+                        <Wallet size={18} />
+                      </div>
+                      <div>
+                        <span className="font-display font-bold text-xs text-slate-900 dark:text-white block">
+                          Pay at Clinic / Direct
+                        </span>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Pay directly to the doctor at clinic / visit
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 7. SUBMIT BUTTON */}
                 <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-3">
                   <button
                     type="submit"
@@ -870,11 +1108,15 @@ export default function BookAppointment() {
                     {isSubmitting ? (
                       <>
                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Generating Confirmed Token...</span>
+                        <span>{paymentChoice === 'online' && onlineGateway ? 'Processing Secure Payment...' : 'Generating Confirmed Token...'}</span>
                       </>
                     ) : (
                       <>
-                        <span>Confirm Appointment & Get Token (₹{feeAmount})</span>
+                        <span>
+                          {paymentChoice === 'online' && onlineGateway
+                            ? `Pay ₹${feeAmount} & Confirm Token`
+                            : `Confirm Appointment & Get Token (₹${feeAmount})`}
+                        </span>
                         <ChevronRight size={18} />
                       </>
                     )}
@@ -927,9 +1169,20 @@ export default function BookAppointment() {
                 <span className="font-semibold text-slate-700 dark:text-slate-300">{confirmedBooking.patient_name}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
-                <span className="text-slate-400">Fee Payable at Clinic:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">₹{confirmedBooking.consultation_fee}</span>
+                <span className="text-slate-400">
+                  {confirmedBooking.payment_status === 'paid' ? 'Paid Online (Verified):' : 'Fee Payable at Clinic:'}
+                </span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                  ₹{confirmedBooking.consultation_fee || confirmedBooking.fee_amount}
+                  {confirmedBooking.payment_status === 'paid' ? ' ✓' : ''}
+                </span>
               </div>
+              {confirmedBooking.payment_id && (
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-400">Payment Ref:</span>
+                  <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">{confirmedBooking.payment_id}</span>
+                </div>
+              )}
             </div>
 
             <div className="mt-6 flex flex-col gap-2 font-display">

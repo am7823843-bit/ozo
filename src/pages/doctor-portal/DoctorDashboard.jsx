@@ -53,6 +53,13 @@ export default function DoctorDashboard() {
     issuedPrescriptions,
     fetchIssuedPrescriptions,
     updateDoctorProfile,
+    payoutAccount,
+    payoutHistory,
+    isLoadingPayouts,
+    platformCommissionPct,
+    fetchPayoutData,
+    savePayoutAccount,
+    markClinicFeeCollected,
     isLoading
   } = useDoctorStore()
 
@@ -123,6 +130,7 @@ export default function DoctorDashboard() {
     if (doctor) {
       fetchAppointments()
       fetchIssuedPrescriptions()
+      fetchPayoutData()
     }
   }, [doctor])
 
@@ -805,6 +813,12 @@ export default function DoctorDashboard() {
               <DoctorEarningsView
                 doctor={doctor}
                 appointments={appointments}
+                payoutAccount={payoutAccount}
+                payoutHistory={payoutHistory}
+                isLoadingPayouts={isLoadingPayouts}
+                platformCommissionPct={platformCommissionPct}
+                onSavePayoutAccount={savePayoutAccount}
+                onMarkClinicCollected={markClinicFeeCollected}
                 onNavigateProfile={() => setActiveTab('profile')}
               />
             )}

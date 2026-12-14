@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   IndianRupee,
   TrendingUp,
@@ -7,15 +7,63 @@ import {
   CheckCircle2,
   Clock,
   Calendar,
-  Sliders
+  Sliders,
+  Landmark,
+  Wallet,
+  ShieldCheck,
+  Edit2,
+  Save,
+  Receipt
 } from 'lucide-react'
+
+const maskAccountNumber = (num = '') => {
+  const s = String(num || '').trim()
+  if (s.length <= 4) return s
+  return `${'•'.repeat(Math.max(4, s.length - 4))}${s.slice(-4)}`
+}
 
 export default function DoctorEarningsView({
   doctor,
   appointments,
+  payoutAccount,
+  payoutHistory = [],
+  platformCommissionPct = 5,
+  onSavePayoutAccount,
+  onMarkClinicCollected,
   onNavigateProfile
 }) {
   const [filterPeriod, setFilterPeriod] = useState('all') // 'today' | 'month' | 'all'
+  const [ledgerTab, setLedgerTab] = useState('consultations') // 'consultations' | 'payouts'
+  const [isEditingAccount, setIsEditingAccount] = useState(false)
+  const [isSavingAccount, setIsSavingAccount] = useState(false)
+  const [markingId, setMarkingId] = useState(null)
+
+  const [accountForm, setAccountForm] = useState({
+    preferred_method: 'upi',
+    account_holder_name: '',
+    upi_id: '',
+    bank_name: '',
+    account_number: '',
+    ifsc_code: ''
+  })
+
+  useEffect(() => {
+    if (payoutAccount) {
+      setAccountForm({
+        preferred_method: payoutAccount.preferred_method || 'upi',
+        account_holder_name: payoutAccount.account_holder_name || '',
+        upi_id: payoutAccount.upi_id || '',
+        bank_name: payoutAccount.bank_name || '',
+        account_number: payoutAccount.account_number || '',
+        ifsc_code: payoutAccount.ifsc_code || ''
+      })
+    } else if (doctor?.full_name) {
+      setAccountForm((prev) => ({
+        ...prev,
+        account_holder_name: prev.account_holder_name || doctor.full_name
+      }))
+    }
+  }, [payoutAccount, doctor?.full_name])
 
   const getAptFee = (apt) => {
     const raw = apt.consultation_fee ?? apt.fee_amount
@@ -39,6 +87,13 @@ export default function DoctorEarningsView({
     let inClinicCount = 0
     let teleconsultCount = 0
 
+    let onlineGross = 0
+    let onlineCommission = 0
+    let unpaidOnlinePayout = 0
+    let unpaidOnlineCount = 0
+    let settledOnlinePayout = 0
+    let clinicCashTotal = 0
+
     completed.forEach((apt) => {
       const fee = getAptFee(apt)
       const dateStr = (apt.appointment_date || apt.created_at || '').slice(0, 10)
@@ -55,6 +110,21 @@ export default function DoctorEarningsView({
         inClinicRevenue += fee
         inClinicCount += 1
       }
+
+      if (apt.payment_status === 'paid') {
+        const comm = Number(apt.platform_commission_amount || 0)
+        const net = apt.doctor_net_amount != null ? Number(apt.doctor_net_amount) : Math.max(0, fee - comm)
+        onlineGross += fee
+        onlineCommission += comm
+        if (apt.payout_status === 'settled') {
+          settledOnlinePayout += net
+        } else {
+          unpaidOnlinePayout += net
+          unpaidOnlineCount += 1
+        }
+      } else {
+        clinicCashTotal += fee
+      }
     })
 
     const expectedPipeline = pending.reduce((sum, apt) => sum + getAptFee(apt), 0)
@@ -69,7 +139,13 @@ export default function DoctorEarningsView({
       teleconsultRevenue,
       inClinicCount,
       teleconsultCount,
-      expectedPipeline
+      expectedPipeline,
+      onlineGross,
+      onlineCommission,
+      unpaidOnlinePayout,
+      unpaidOnlineCount,
+      settledOnlinePayout,
+      clinicCashTotal
     }
   }, [appointments, doctor, todayStr, monthPrefix])
 
@@ -82,25 +158,48 @@ export default function DoctorEarningsView({
     })
   }, [stats.completed, filterPeriod, todayStr, monthPrefix])
 
+  const handleSaveAccount = async (e) => {
+    e.preventDefault()
+    if (!onSavePayoutAccount) return
+    setIsSavingAccount(true)
+    const ok = await onSavePayoutAccount(accountForm)
+    setIsSavingAccount(false)
+    if (ok) setIsEditingAccount(false)
+  }
+
+  const handleMarkCollected = async (aptId) => {
+    if (!onMarkClinicCollected) return
+    setMarkingId(aptId)
+    await onMarkClinicCollected(aptId)
+    setMarkingId(null)
+  }
+
+  const hasConfiguredAccount = !!(
+    (payoutAccount?.preferred_method === 'upi' && payoutAccount?.upi_id) ||
+    (payoutAccount?.preferred_method === 'bank_transfer' && payoutAccount?.account_number && payoutAccount?.ifsc_code) ||
+    payoutAccount?.upi_id ||
+    payoutAccount?.account_number
+  )
+
   return (
     <div className="space-y-6">
-      {/* Top Revenue Summary Cards */}
+      {/* Top Revenue & Payout Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/5 shadow-sm">
+        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/20 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <IndianRupee size={22} />
+              <Wallet size={22} />
             </div>
             <span className="text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              Completed
+              {stats.unpaidOnlineCount} Due
             </span>
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Earnings</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Pending Online Payout</p>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1.5">
-            ₹{stats.totalRevenue.toLocaleString('en-IN')}
+            ₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            Across {stats.completed.length} completed consultations
+            Settled so far: ₹{stats.settledOnlinePayout.toLocaleString('en-IN')}
           </p>
         </div>
 
@@ -113,12 +212,12 @@ export default function DoctorEarningsView({
               Today
             </span>
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Today&apos;s Revenue</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Lifetime Earnings</p>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1.5">
-            ₹{stats.todayRevenue.toLocaleString('en-IN')}
+            ₹{stats.totalRevenue.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            This month: ₹{stats.monthRevenue.toLocaleString('en-IN')}
+            Today: ₹{stats.todayRevenue.toLocaleString('en-IN')} • Month: ₹{stats.monthRevenue.toLocaleString('en-IN')}
           </p>
         </div>
 
@@ -127,13 +226,16 @@ export default function DoctorEarningsView({
             <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
               <Building2 size={22} />
             </div>
+            <span className="text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              0% Fee
+            </span>
           </div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">In-Clinic OPD</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Clinic Direct Cash</p>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1.5">
-            ₹{stats.inClinicRevenue.toLocaleString('en-IN')}
+            ₹{stats.clinicCashTotal.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            {stats.inClinicCount} visits • ₹{doctor?.consultation_fee ?? 0}/visit
+            {stats.inClinicCount} OPD visits • ₹{doctor?.consultation_fee ?? 0}/visit
           </p>
         </div>
 
@@ -151,9 +253,147 @@ export default function DoctorEarningsView({
             ₹{stats.teleconsultRevenue.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            {stats.teleconsultCount} calls • ₹{doctor?.teleconsult_fee || doctor?.consultation_fee || 0}/call
+            {stats.teleconsultCount} calls • {platformCommissionPct}% platform fee on online
           </p>
         </div>
+      </div>
+
+      {/* Secure Payout Account Setup (UPI / Bank) */}
+      <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Landmark size={22} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-black text-gray-900 dark:text-white">
+                  Payout Bank &amp; UPI Settlement Account
+                </h3>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1 ${
+                  hasConfiguredAccount
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                }`}>
+                  <ShieldCheck size={12} />
+                  {hasConfiguredAccount ? 'Configured & Encrypted' : 'Action Required for Payouts'}
+                </span>
+              </div>
+              {hasConfiguredAccount && !isEditingAccount ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Active Method: <strong className="text-gray-900 dark:text-white uppercase">{payoutAccount.preferred_method?.replace('_', ' ')}</strong>
+                  {payoutAccount.upi_id ? ` • UPI: ${payoutAccount.upi_id}` : ''}
+                  {payoutAccount.account_number ? ` • A/C: ${maskAccountNumber(payoutAccount.account_number)} (${payoutAccount.ifsc_code || ''})` : ''}
+                </p>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Add your UPI ID or Bank Account to receive automated/verified settlements from OzoCare Admin for online-paid consultations.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsEditingAccount(!isEditingAccount)}
+            className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-800 dark:text-white text-sm font-bold flex items-center gap-1.5 self-start sm:self-center cursor-pointer shrink-0"
+          >
+            <Edit2 size={14} /> {isEditingAccount ? 'Cancel' : hasConfiguredAccount ? 'Edit Payout Details' : 'Setup Payout Account'}
+          </button>
+        </div>
+
+        {isEditingAccount && (
+          <form onSubmit={handleSaveAccount} className="pt-4 border-t border-gray-100 dark:border-white/5 space-y-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                  Preferred Payout Method
+                </label>
+                <select
+                  value={accountForm.preferred_method}
+                  onChange={(e) => setAccountForm({ ...accountForm, preferred_method: e.target.value })}
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+                >
+                  <option value="upi">UPI Instant Transfer</option>
+                  <option value="bank_transfer">Bank Account (IMPS / NEFT)</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                  Account Holder Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={accountForm.account_holder_name}
+                  onChange={(e) => setAccountForm({ ...accountForm, account_holder_name: e.target.value })}
+                  placeholder="As per bank / PAN records"
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+                />
+              </div>
+            </div>
+
+            {accountForm.preferred_method === 'upi' ? (
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                  Verified UPI ID *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={accountForm.upi_id}
+                  onChange={(e) => setAccountForm({ ...accountForm, upi_id: e.target.value })}
+                  placeholder="e.g. draashu@oksbi or 9876543210@ybl"
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-mono font-semibold"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">Bank Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={accountForm.bank_name}
+                    onChange={(e) => setAccountForm({ ...accountForm, bank_name: e.target.value })}
+                    placeholder="e.g. State Bank of India"
+                    className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">Account Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={accountForm.account_number}
+                    onChange={(e) => setAccountForm({ ...accountForm, account_number: e.target.value })}
+                    placeholder="Bank A/C Number"
+                    className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-mono font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">IFSC Code *</label>
+                  <input
+                    type="text"
+                    required
+                    value={accountForm.ifsc_code}
+                    onChange={(e) => setAccountForm({ ...accountForm, ifsc_code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. SBIN0001234"
+                    className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-mono font-semibold uppercase"
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSavingAccount}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-105 text-white font-bold text-sm flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Save size={15} /> {isSavingAccount ? 'Saving...' : 'Save Payout Account'}
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Fee Schedule Banner */}
@@ -165,7 +405,7 @@ export default function DoctorEarningsView({
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             In-Clinic OPD: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.consultation_fee ?? 0}</strong> •
             Video Teleconsult: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.teleconsult_fee || doctor?.consultation_fee || 0}</strong> •
-            Upcoming Queue Value: <strong className="text-emerald-600 dark:text-emerald-400">₹{stats.expectedPipeline.toLocaleString('en-IN')}</strong>
+            Platform Commission (Online): <strong className="text-emerald-600 dark:text-emerald-400">{platformCommissionPct}%</strong>
           </p>
         </div>
         <button
@@ -177,85 +417,204 @@ export default function DoctorEarningsView({
         </button>
       </div>
 
-      {/* Consultation Revenue Ledger */}
+      {/* Ledger Tabs: Consultations vs Payout Settlements */}
       <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/5">
-          <div>
-            <h3 className="text-lg font-black text-gray-900 dark:text-white">Consultation Earnings Ledger</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Itemized fee history from completed consultations</p>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLedgerTab('consultations')}
+              className={`px-4 py-2 rounded-xl text-sm font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                ledgerTab === 'consultations'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+              }`}
+            >
+              <IndianRupee size={15} /> Consultation Ledger ({ledgerItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLedgerTab('payouts')}
+              className={`px-4 py-2 rounded-xl text-sm font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                ledgerTab === 'payouts'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+              }`}
+            >
+              <Receipt size={15} /> Payout Settlements ({payoutHistory.length})
+            </button>
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            {[
-              { id: 'all', label: 'All Time' },
-              { id: 'month', label: 'This Month' },
-              { id: 'today', label: 'Today' }
-            ].map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setFilterPeriod(p.id)}
-                className={`px-3.5 py-2 rounded-xl font-bold transition-colors cursor-pointer ${
-                  filterPeriod === p.id
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+
+          {ledgerTab === 'consultations' && (
+            <div className="flex items-center gap-2 text-sm">
+              {[
+                { id: 'all', label: 'All Time' },
+                { id: 'month', label: 'This Month' },
+                { id: 'today', label: 'Today' }
+              ].map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setFilterPeriod(p.id)}
+                  className={`px-3.5 py-2 rounded-xl font-bold transition-colors cursor-pointer ${
+                    filterPeriod === p.id
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {ledgerItems.length === 0 ? (
+        {ledgerTab === 'consultations' ? (
+          ledgerItems.length === 0 ? (
+            <div className="py-12 text-center">
+              <Clock className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+              <p className="text-base font-bold text-gray-700 dark:text-gray-300">No completed consultations in this period</p>
+              <p className="text-sm text-gray-400 mt-1">Completed patient tokens and video consultations appear here automatically.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 dark:border-white/5 text-xs uppercase tracking-wider text-gray-400">
+                    <th className="py-3 pr-4">Token</th>
+                    <th className="py-3 pr-4">Patient</th>
+                    <th className="py-3 pr-4">Date</th>
+                    <th className="py-3 pr-4">Payment</th>
+                    <th className="py-3 pr-4">Payout</th>
+                    <th className="py-3 text-right">Net Earning</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {ledgerItems.map((apt) => {
+                    const fee = getAptFee(apt)
+                    const isOnlinePaid = apt.payment_status === 'paid'
+                    const comm = isOnlinePaid ? Number(apt.platform_commission_amount || 0) : 0
+                    const net = isOnlinePaid
+                      ? (apt.doctor_net_amount != null ? Number(apt.doctor_net_amount) : Math.max(0, fee - comm))
+                      : fee
+
+                    return (
+                      <tr key={apt.id} className="hover:bg-gray-50/70 dark:hover:bg-white/[0.02]">
+                        <td className="py-3.5 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          #{apt.token_number || '-'}
+                        </td>
+                        <td className="py-3.5 pr-4 font-bold text-gray-900 dark:text-white">
+                          {apt.patient_name}
+                        </td>
+                        <td className="py-3.5 pr-4 text-gray-500 dark:text-gray-400">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Calendar size={13} /> {apt.appointment_date || new Date(apt.created_at).toLocaleDateString('en-IN')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          {isOnlinePaid ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold text-xs">
+                              <CheckCircle2 size={12} /> Online Paid
+                            </span>
+                          ) : apt.payment_status === 'collected_at_clinic' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 font-bold text-xs">
+                              <CheckCircle2 size={12} /> Clinic Cash Collected
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold text-xs">
+                                Pay at Clinic
+                              </span>
+                              {onMarkClinicCollected && (
+                                <button
+                                  type="button"
+                                  disabled={markingId === apt.id}
+                                  onClick={() => handleMarkCollected(apt.id)}
+                                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                  {markingId === apt.id ? 'Saving...' : 'Mark Collected'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          {isOnlinePaid ? (
+                            apt.payout_status === 'settled' ? (
+                              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                                Settled • {apt.payout_reference || 'UTR'}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                Pending Settlement
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-xs text-gray-400">Direct at Clinic</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 text-right">
+                          <span className="font-black text-gray-900 dark:text-white">
+                            ₹{net.toLocaleString('en-IN')}
+                          </span>
+                          {comm > 0 && (
+                            <span className="block text-xs text-gray-400">
+                              Gross ₹{fee} − ₹{comm} fee
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : payoutHistory.length === 0 ? (
           <div className="py-12 text-center">
-            <Clock className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
-            <p className="text-base font-bold text-gray-700 dark:text-gray-300">No completed consultations in this period</p>
-            <p className="text-sm text-gray-400 mt-1">Completed patient tokens and video consultations appear here automatically.</p>
+            <Receipt className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+            <p className="text-base font-bold text-gray-700 dark:text-gray-300">No payouts settled yet</p>
+            <p className="text-sm text-gray-400 mt-1">
+              When OzoCare Admin transfers online-collected consultation fees to your UPI/Bank, UTR receipts appear here.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-100 dark:border-white/5 text-xs uppercase tracking-wider text-gray-400">
-                  <th className="py-3 pr-4">Token</th>
-                  <th className="py-3 pr-4">Patient</th>
-                  <th className="py-3 pr-4">Mode</th>
-                  <th className="py-3 pr-4">Date &amp; Slot</th>
-                  <th className="py-3 pr-4">Payment</th>
-                  <th className="py-3 text-right">Fee</th>
+                  <th className="py-3 pr-4">Settled Date</th>
+                  <th className="py-3 pr-4">Consultations</th>
+                  <th className="py-3 pr-4">Method &amp; Destination</th>
+                  <th className="py-3 pr-4">UTR Reference</th>
+                  <th className="py-3 text-right">Net Settled</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                {ledgerItems.map((apt) => {
-                  const isTele = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
-                  const fee = getAptFee(apt)
-                  return (
-                    <tr key={apt.id} className="hover:bg-gray-50/70 dark:hover:bg-white/[0.02]">
-                      <td className="py-3 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        #{apt.token_number || '-'}
-                      </td>
-                      <td className="py-3 pr-4 font-bold text-gray-900 dark:text-white">
-                        {apt.patient_name}
-                      </td>
-                      <td className="py-3 pr-4 text-gray-600 dark:text-gray-300">
-                        {isTele ? '📹 Video Call' : '🏥 In-Clinic OPD'}
-                      </td>
-                      <td className="py-3.5 pr-4 text-gray-500 dark:text-gray-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar size={13} /> {apt.appointment_date || new Date(apt.created_at).toLocaleDateString('en-IN')}
+                {payoutHistory.map((p) => (
+                  <tr key={p.id}>
+                    <td className="py-3.5 pr-4 text-gray-600 dark:text-gray-300">
+                      {new Date(p.created_at).toLocaleDateString('en-IN')}
+                    </td>
+                    <td className="py-3.5 pr-4 font-bold text-gray-900 dark:text-white">
+                      {p.appointment_ids?.length || 0} visits
+                    </td>
+                    <td className="py-3.5 pr-4 text-gray-500 dark:text-gray-400 uppercase text-xs font-bold">
+                      {p.payout_method?.replace('_', ' ')} • {p.payout_destination || 'Account'}
+                    </td>
+                    <td className="py-3.5 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {p.utr_reference}
+                    </td>
+                    <td className="py-3.5 text-right font-black text-gray-900 dark:text-white">
+                      ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                      {p.commission_amount > 0 && (
+                        <span className="block text-xs font-normal text-gray-400">
+                          Gross ₹{p.gross_amount} − ₹{p.commission_amount} fee
                         </span>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold text-xs">
-                          <CheckCircle2 size={12} /> {(apt.payment_status || 'pay_at_clinic').replace(/_/g, ' ')}
-                        </span>
-                      </td>
-                      <td className="py-3.5 text-right font-black text-gray-900 dark:text-white">
-                        ₹{fee.toLocaleString('en-IN')}
-                      </td>
-                    </tr>
-                  )
-                })}
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

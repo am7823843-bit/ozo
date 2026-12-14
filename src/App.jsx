@@ -117,6 +117,7 @@ const PatientConsultationRoom = lazyWithRetry(() => import('./pages/care/Patient
 
 // OZO Care Admin & Partner Portals
 const AdminCareManage = lazyWithRetry(() => import('./pages/admin/CareManageAdmin'))
+const AdminCarePayouts = lazyWithRetry(() => import('./pages/admin/CareDoctorPayoutsAdmin'))
 const DoctorDashboard = lazyWithRetry(() => import('./pages/doctor-portal/DoctorDashboard'))
 const PharmacyDashboard = lazyWithRetry(() => import('./pages/pharmacy-portal/PharmacyDashboard'))
 
@@ -693,6 +694,7 @@ function App() {
             <Route path="services" element={<AdminServicesManage />} />
             <Route path="ads" element={<AdminAdPortal />} />
             <Route path="care" element={<AdminCareManage />} />
+            <Route path="care/payouts" element={<AdminCarePayouts />} />
             <Route path="care/:section" element={<AdminCareManage />} />
           </Route>
 

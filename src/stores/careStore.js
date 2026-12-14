@@ -260,17 +260,47 @@ export const useCareStore = create((set, get) => ({
     try {
       const { data, error } = await supabase
         .from('care_appointments')
-        .select('time_slot, slot_time, status')
+        .select('time_slot, slot_time, status, payment_status, created_at')
         .eq('doctor_id', doctorId)
         .eq('appointment_date', date)
         .in('status', ['booked', 'in_consultation', 'completed'])
 
       if (error) throw error
-      const booked = (data || []).map(item => item.time_slot || item.slot_time).filter(Boolean)
+      const fifteenMinsAgo = Date.now() - 15 * 60 * 1000
+      const booked = (data || [])
+        .filter((item) => {
+          if (item.payment_status === 'pending' && item.created_at) {
+            return new Date(item.created_at).getTime() > fifteenMinsAgo
+          }
+          return true
+        })
+        .map(item => item.time_slot || item.slot_time)
+        .filter(Boolean)
       return booked
     } catch (err) {
       console.warn('[OzoCare] Error fetching booked slots:', err)
       return []
+    }
+  },
+
+  fetchCarePaymentConfig: async () => {
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('key, value')
+        .in('key', ['payment_config', 'platform_config'])
+
+      const paymentCfg = data?.find((r) => r.key === 'payment_config')?.value || {}
+      const platformCfg = data?.find((r) => r.key === 'platform_config')?.value || {}
+      return {
+        cashfree_enabled: !!paymentCfg.cashfree_enabled,
+        razorpay_enabled: !!paymentCfg.razorpay_enabled,
+        cod_enabled: paymentCfg.cod_enabled !== false,
+        commission_pct: Number(platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5)
+      }
+    } catch (err) {
+      console.warn('[OzoCare] Failed to load payment config:', err)
+      return { cashfree_enabled: false, razorpay_enabled: false, cod_enabled: true, commission_pct: 5 }
     }
   },
 
@@ -312,6 +342,8 @@ export const useCareStore = create((set, get) => ({
       const tokenNumber = Math.floor(1 + Math.random() * 25)
       const meetingRoomId = `care-room-${appointmentNumber.toLowerCase()}`
 
+      const isOnlineIntent = appointmentPayload.payment_method === 'cashfree' || appointmentPayload.payment_method === 'razorpay'
+
       const payload = {
         ...appointmentPayload,
         slot_time: appointmentPayload.time_slot || appointmentPayload.slot_time,
@@ -322,6 +354,7 @@ export const useCareStore = create((set, get) => ({
         consultation_fee: appointmentPayload.consultation_fee || appointmentPayload.fee_amount || 500,
         symptoms_description: appointmentPayload.symptoms || appointmentPayload.symptoms_description || 'General Health Consultation',
         symptoms: appointmentPayload.symptoms || appointmentPayload.symptoms_description || 'General Health Consultation',
+        payment_method: appointmentPayload.payment_method || 'pay_at_clinic',
         appointment_number: appointmentNumber,
         token_number: tokenNumber,
         meeting_room_id: meetingRoomId,
@@ -339,7 +372,9 @@ export const useCareStore = create((set, get) => ({
 
       if (error) throw error
 
-      toast.success(`Token #${tokenNumber} confirmed with Dr. ${data.care_doctors?.full_name || 'Specialist'}!`)
+      if (!isOnlineIntent) {
+        toast.success(`Token #${tokenNumber} confirmed with Dr. ${data.care_doctors?.full_name || 'Specialist'}!`)
+      }
       return data
     } catch (err) {
       console.error('[OzoCare] Error booking appointment:', err)

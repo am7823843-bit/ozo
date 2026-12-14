@@ -17,6 +17,12 @@ export const useDoctorStore = create((set, get) => ({
   issuedPrescriptions: [],
   isLoadingPrescriptions: false,
 
+  // Doctor Payout Account & Settlements
+  payoutAccount: null,
+  payoutHistory: [],
+  isLoadingPayouts: false,
+  platformCommissionPct: 5,
+
   
   // 1. DOCTOR PROFILE & REGISTRATION
   
@@ -279,6 +285,105 @@ export const useDoctorStore = create((set, get) => ({
       return []
     } finally {
       set({ isLoadingPrescriptions: false })
+    }
+  },
+
+  // 4. PAYOUT ACCOUNT & SETTLEMENTS LEDGER
+
+  fetchPayoutData: async () => {
+    const { doctor } = get()
+    if (!doctor) return
+    set({ isLoadingPayouts: true })
+    try {
+      const [accountRes, historyRes, settingsRes] = await Promise.all([
+        supabase
+          .from('care_doctor_payout_accounts')
+          .select('*')
+          .eq('doctor_id', doctor.id)
+          .maybeSingle(),
+        supabase
+          .from('care_doctor_payouts')
+          .select('*')
+          .eq('doctor_id', doctor.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'platform_config')
+          .maybeSingle()
+      ])
+
+      const platformCfg = settingsRes.data?.value || {}
+      const effectiveCommission = Number(
+        doctor.commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
+      )
+
+      set({
+        payoutAccount: accountRes.data || null,
+        payoutHistory: historyRes.data || [],
+        platformCommissionPct: effectiveCommission
+      })
+    } catch (err) {
+      console.error('[DoctorStore] Payout data fetch error:', err)
+    } finally {
+      set({ isLoadingPayouts: false })
+    }
+  },
+
+  savePayoutAccount: async (accountFields) => {
+    const { doctor } = get()
+    if (!doctor) return false
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      const payload = {
+        doctor_id: doctor.id,
+        user_id: user?.id || doctor.user_id || null,
+        preferred_method: accountFields.preferred_method || 'upi',
+        account_holder_name: accountFields.account_holder_name?.trim() || null,
+        upi_id: accountFields.upi_id?.trim() || null,
+        bank_name: accountFields.bank_name?.trim() || null,
+        account_number: accountFields.account_number?.trim() || null,
+        ifsc_code: accountFields.ifsc_code?.trim()?.toUpperCase() || null,
+        updated_at: new Date().toISOString()
+      }
+
+      const { data, error } = await supabase
+        .from('care_doctor_payout_accounts')
+        .upsert(payload, { onConflict: 'doctor_id' })
+        .select()
+        .single()
+
+      if (error) throw error
+      set({ payoutAccount: data })
+      toast.success('Payout bank / UPI details saved securely!')
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Save payout account error:', err)
+      toast.error('Failed to save payout account: ' + (err.message || 'Error'))
+      return false
+    }
+  },
+
+  markClinicFeeCollected: async (appointmentId) => {
+    try {
+      const { error } = await supabase.rpc('mark_clinic_fee_collected', {
+        p_appointment_id: appointmentId
+      })
+      if (error) throw error
+
+      set((state) => ({
+        appointments: state.appointments.map((a) =>
+          a.id === appointmentId
+            ? { ...a, payment_status: 'collected_at_clinic', paid_at: new Date().toISOString() }
+            : a
+        )
+      }))
+      toast.success('Marked as collected at clinic!')
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Mark clinic fee collected error:', err)
+      toast.error(err.message || 'Failed to mark fee collected')
+      return false
     }
   }
 }))

@@ -186,6 +186,13 @@ const AdminLayout = () => {
           color: 'text-teal-600 dark:text-teal-400',
           bgColor: 'bg-teal-100 dark:bg-teal-950/30',
         },
+        {
+          icon: DollarSign,
+          label: 'Care Payouts',
+          path: '/admin/care/payouts',
+          color: 'text-amber-600 dark:text-amber-400',
+          bgColor: 'bg-amber-100 dark:bg-amber-950/30',
+        },
       ]
     },
     {
