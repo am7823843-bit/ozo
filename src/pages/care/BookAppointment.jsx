@@ -33,9 +33,10 @@ import { useLocationStore } from '../../stores/locationStore'
 import { supabase } from '../../lib/supabase'
 import { loadCashfreeSdk } from '../../utils/loadCashfree'
 import {
-  buildBookableSlotsForDoctor,
+  buildSessionsForDoctor,
   getWeekdayShortForDate,
-  isDateAvailableForDoctor
+  isDateAvailableForDoctor,
+  isSessionEndedToday
 } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
@@ -49,7 +50,7 @@ export default function BookAppointment() {
     getDoctorById, 
     bookAppointment, 
     cancelAppointment,
-    fetchBookedSlots, 
+    fetchSessionQueueStats, 
     fetchCarePaymentConfig,
     uploadCareDocument, 
     themeConfig, 
@@ -68,7 +69,7 @@ export default function BookAppointment() {
   const dayAfterDate = new Date(Date.now() + 172800000).toISOString().split('T')[0]
 
   const [selectedDate, setSelectedDate] = useState(today)
-  const [selectedSlot, setSelectedSlot] = useState('10:00 AM - 10:30 AM')
+  const [selectedSlot, setSelectedSlot] = useState('')
   const [patientName, setPatientName] = useState(user?.user_metadata?.full_name || '')
   const [patientAge, setPatientAge] = useState('')
   const [patientGender, setPatientGender] = useState('Male')
@@ -87,8 +88,12 @@ export default function BookAppointment() {
   })
   const [paymentChoice, setPaymentChoice] = useState('pay_at_clinic') // 'online' | 'pay_at_clinic'
 
-  // Live Slots Management State
-  const [bookedSlots, setBookedSlots] = useState([])
+  // Live Queue Stats State
+  const [queueStats, setQueueStats] = useState({
+    morningBooked: 0,
+    eveningBooked: 0,
+    nextTokenNumber: 1
+  })
   const [isLoadingSlots, setIsLoadingSlots] = useState(false)
 
   // Attachments State (Images & PDFs)
@@ -116,13 +121,13 @@ export default function BookAppointment() {
     if (id) loadDoctor()
   }, [id])
 
-  // Fetch booked slots whenever doctor or selectedDate changes
+  // Fetch live OPD queue stats whenever doctor or selectedDate changes
   useEffect(() => {
     if (doctor?.id && selectedDate) {
       setIsLoadingSlots(true)
-      fetchBookedSlots(doctor.id, selectedDate)
-        .then((booked) => {
-          setBookedSlots(booked || [])
+      fetchSessionQueueStats(doctor.id, selectedDate)
+        .then((stats) => {
+          setQueueStats(stats || { morningBooked: 0, eveningBooked: 0, nextTokenNumber: 1 })
         })
         .finally(() => {
           setIsLoadingSlots(false)
@@ -130,53 +135,35 @@ export default function BookAppointment() {
     }
   }, [doctor?.id, selectedDate])
 
-  const doctorSchedule = buildBookableSlotsForDoctor(doctor)
-  const morningSlots = doctorSchedule.morningSlots
-  const eveningSlots = doctorSchedule.eveningSlots
-  const allDoctorSlots = [...morningSlots, ...eveningSlots]
+  const doctorSchedule = buildSessionsForDoctor(doctor)
+  const sessionsList = doctorSchedule.sessions
   const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor)
   const selectedWeekday = getWeekdayShortForDate(selectedDate)
 
-  // Slot validity helpers
-  const isSlotPast = (slotStr) => {
-    if (selectedDate !== today) return false
-    try {
-      const startTimeStr = slotStr.split('-')[0].trim()
-      const parts = startTimeStr.split(' ')
-      const [hStr, mStr] = parts[0].split(':')
-      const modifier = parts[1]
-      let hours = parseInt(hStr, 10)
-      const minutes = parseInt(mStr, 10)
-      if (modifier === 'PM' && hours < 12) hours += 12
-      if (modifier === 'AM' && hours === 12) hours = 0
-
-      const slotTime = new Date()
-      slotTime.setHours(hours, minutes, 0, 0)
-      return new Date() > slotTime
-    } catch {
-      return false
+  const getSessionStatus = (session) => {
+    const bookedCount = session.key === 'evening' ? queueStats.eveningBooked : queueStats.morningBooked
+    const full = session.maxTokens > 0 && bookedCount >= session.maxTokens
+    const endedToday = isSessionEndedToday(session.end24, selectedDate, today)
+    return {
+      bookedCount,
+      full,
+      endedToday,
+      disabled: full || endedToday
     }
-  }
-
-  const isSlotBooked = (slotStr) => {
-    return bookedSlots.includes(slotStr)
-  }
-
-  const isSlotAvailable = (slotStr) => {
-    return !isSlotBooked(slotStr) && !isSlotPast(slotStr)
   }
 
   useEffect(() => {
     if (!doctor) return
-    const validAndFree = allDoctorSlots.filter((s) => !bookedSlots.includes(s) && !isSlotPast(s))
-    if (!allDoctorSlots.includes(selectedSlot) || !isSlotAvailable(selectedSlot)) {
-      if (validAndFree.length > 0) {
-        setSelectedSlot(validAndFree[0])
-      } else if (allDoctorSlots.length > 0 && !allDoctorSlots.includes(selectedSlot)) {
-        setSelectedSlot(allDoctorSlots[0])
+    const availableSessions = sessionsList.filter((s) => !getSessionStatus(s).disabled)
+    const currentlySelected = sessionsList.find((s) => s.slotValue === selectedSlot)
+    if (!currentlySelected || getSessionStatus(currentlySelected).disabled) {
+      if (availableSessions.length > 0) {
+        setSelectedSlot(availableSessions[0].slotValue)
+      } else if (sessionsList.length > 0 && !currentlySelected) {
+        setSelectedSlot(sessionsList[0].slotValue)
       }
     }
-  }, [doctor, selectedDate, bookedSlots])
+  }, [doctor, selectedDate, queueStats])
 
   // Handle Multi-file Upload (Images & PDFs)
   const handleFileUpload = async (e) => {
@@ -261,19 +248,20 @@ export default function BookAppointment() {
       return
     }
 
-    // Verify selected slot isn't already booked
-    if (!selectedSlot || !allDoctorSlots.includes(selectedSlot)) {
-      toast.error('Please select an active consultation time slot.')
+    const chosenSession = sessionsList.find((s) => s.slotValue === selectedSlot)
+    if (!chosenSession) {
+      toast.error('Please select an OPD consultation session.')
       return
     }
 
-    if (isSlotBooked(selectedSlot)) {
-      toast.error('This slot was just booked by another patient! Please pick an available slot.')
+    const chosenStatus = getSessionStatus(chosenSession)
+    if (chosenStatus.full) {
+      toast.error('This OPD session is full for the selected date. Please pick the other session or another day.')
       return
     }
 
-    if (isSlotPast(selectedSlot)) {
-      toast.error('This slot time has already passed today. Please select an upcoming slot.')
+    if (chosenStatus.endedToday) {
+      toast.error('This OPD session has already ended for today. Please pick Evening Session or tomorrow.')
       return
     }
 
@@ -767,125 +755,82 @@ export default function BookAppointment() {
                   )}
                 </div>
 
-                {/* 3. SELECT TIME SLOT */}
+                {/* 3. SELECT CONSULTATION SESSION (QUEUE TOKEN) */}
                 <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                      3. Choose Preferred Time Slot
+                      3. Choose Consultation Session (Queue Token)
                     </label>
-                    {isLoadingSlots && (
-                      <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking live slot availability...</span>
+                    {isLoadingSlots ? (
+                      <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking live queue...</span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        Next Token: #{queueStats.nextTokenNumber}
+                      </span>
                     )}
                   </div>
 
-                  {/* Slots Legend */}
-                  <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Available
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-rose-500"></span> Booked
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-slate-400"></span> Passed
-                    </span>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Booking includes <strong>1 complete Consultation &amp; Digital Prescription (Rx)</strong> in serial Queue Token order — no rigid minute timer.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {sessionsList.map((session) => {
+                      const status = getSessionStatus(session)
+                      const isSelected = selectedSlot === session.slotValue
+
+                      return (
+                        <button
+                          key={session.key}
+                          type="button"
+                          disabled={status.disabled}
+                          onClick={() => setSelectedSlot(session.slotValue)}
+                          className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${
+                            status.disabled
+                              ? 'opacity-50 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed'
+                              : isSelected
+                              ? 'bg-emerald-600 text-white border-transparent shadow-md ring-2 ring-emerald-500/20 cursor-pointer'
+                              : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 hover:bg-emerald-50/20 cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-display font-black">{session.title}</span>
+                            {status.endedToday ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500">
+                                Ended Today
+                              </span>
+                            ) : status.full ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                                Session Full
+                              </span>
+                            ) : isSelected ? (
+                              <span className="text-[10px] font-bold flex items-center gap-0.5 text-emerald-100">
+                                <Check size={11} /> Selected
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                Open
+                              </span>
+                            )}
+                          </div>
+
+                          <div className={`text-xs font-bold flex items-center gap-1.5 ${
+                            isSelected && !status.disabled ? 'text-emerald-50' : 'text-slate-600 dark:text-slate-300'
+                          }`}>
+                            <Clock size={13} />
+                            <span>{session.timeRange}</span>
+                          </div>
+
+                          <div className={`text-[11px] font-semibold ${
+                            isSelected && !status.disabled ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
+                          }`}>
+                            {status.bookedCount} in Queue
+                            {session.maxTokens > 0 ? ` • Limit ${session.maxTokens} tokens` : ' • Open queue'}
+                          </div>
+                        </button>
+                      )
+                    })}
                   </div>
-
-                  {/* Morning Slots */}
-                  {morningSlots.length > 0 && (
-                  <div>
-                    <span className="text-[11px] font-semibold text-slate-400 mb-1.5 block">
-                      Morning Sessions ({doctorSchedule.morningLabel})
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {morningSlots.map((slot) => {
-                        const booked = isSlotBooked(slot)
-                        const past = isSlotPast(slot)
-                        const isSelected = selectedSlot === slot
-                        const disabled = booked || past
-
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`text-[11px] font-semibold py-2 px-2.5 rounded-xl border text-center transition-all relative flex flex-col items-center justify-center gap-0.5 ${
-                              disabled
-                                ? 'opacity-40 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed'
-                                : isSelected
-                                ? 'bg-emerald-600 text-white border-transparent font-bold shadow-md ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-emerald-500/50 hover:bg-emerald-50/20'
-                            }`}
-                          >
-                            <span>{slot}</span>
-                            {booked && (
-                              <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider flex items-center gap-0.5">
-                                <Lock size={9} /> Booked
-                              </span>
-                            )}
-                            {past && !booked && (
-                              <span className="text-[9px] font-medium text-slate-400">Passed</span>
-                            )}
-                            {!disabled && isSelected && (
-                              <span className="text-[9px] font-bold text-emerald-100 flex items-center gap-0.5">
-                                <Check size={10} /> Selected
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                  )}
-
-                  {/* Evening Slots */}
-                  {eveningSlots.length > 0 && (
-                  <div className="pt-2">
-                    <span className="text-[11px] font-semibold text-slate-400 mb-1.5 block">
-                      Evening Sessions ({doctorSchedule.eveningLabel})
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {eveningSlots.map((slot) => {
-                        const booked = isSlotBooked(slot)
-                        const past = isSlotPast(slot)
-                        const isSelected = selectedSlot === slot
-                        const disabled = booked || past
-
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`text-[11px] font-semibold py-2 px-2.5 rounded-xl border text-center transition-all relative flex flex-col items-center justify-center gap-0.5 ${
-                              disabled
-                                ? 'opacity-40 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed'
-                                : isSelected
-                                ? 'bg-emerald-600 text-white border-transparent font-bold shadow-md ring-2 ring-emerald-500/20'
-                                : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-emerald-500/50 hover:bg-emerald-50/20'
-                            }`}
-                          >
-                            <span>{slot}</span>
-                            {booked && (
-                              <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider flex items-center gap-0.5">
-                                <Lock size={9} /> Booked
-                              </span>
-                            )}
-                            {past && !booked && (
-                              <span className="text-[9px] font-medium text-slate-400">Passed</span>
-                            )}
-                            {!disabled && isSelected && (
-                              <span className="text-[9px] font-bold text-emerald-100 flex items-center gap-0.5">
-                                <Check size={10} /> Selected
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                  )}
                 </div>
 
                 {/* 4. PATIENT INFORMATION */}

@@ -255,6 +255,52 @@ export const useCareStore = create((set, get) => ({
   // 3. APPOINTMENTS & PATIENT BOOKINGS
   // =============================================
 
+  fetchSessionQueueStats: async (doctorId, date) => {
+    if (!doctorId || !date) {
+      return { morningBooked: 0, eveningBooked: 0, nextTokenNumber: 1, bookedSlots: [] }
+    }
+    try {
+      const { data, error } = await supabase
+        .from('care_appointments')
+        .select('time_slot, slot_time, token_number, status, payment_status, created_at')
+        .eq('doctor_id', doctorId)
+        .eq('appointment_date', date)
+        .in('status', ['booked', 'in_consultation', 'completed'])
+
+      if (error) throw error
+      const fifteenMinsAgo = Date.now() - 15 * 60 * 1000
+      const activeRows = (data || []).filter((item) => {
+        if (item.payment_status === 'pending' && item.created_at) {
+          return new Date(item.created_at).getTime() > fifteenMinsAgo
+        }
+        return true
+      })
+
+      let morningBooked = 0
+      let eveningBooked = 0
+      let maxToken = 0
+      const bookedSlots = []
+
+      activeRows.forEach((item) => {
+        const slot = item.time_slot || item.slot_time || ''
+        if (slot) bookedSlots.push(slot)
+        if (/evening/i.test(slot)) eveningBooked += 1
+        else morningBooked += 1
+        if (Number(item.token_number) > maxToken) maxToken = Number(item.token_number)
+      })
+
+      return {
+        morningBooked,
+        eveningBooked,
+        nextTokenNumber: maxToken + 1,
+        bookedSlots
+      }
+    } catch (err) {
+      console.warn('[OzoCare] Error fetching session queue stats:', err)
+      return { morningBooked: 0, eveningBooked: 0, nextTokenNumber: 1, bookedSlots: [] }
+    }
+  },
+
   fetchBookedSlots: async (doctorId, date) => {
     if (!doctorId || !date) return []
     try {
@@ -383,7 +429,8 @@ export const useCareStore = create((set, get) => ({
       if (error) throw error
 
       if (!isOnlineIntent) {
-        toast.success(`Token #${tokenNumber} confirmed with Dr. ${data.care_doctors?.full_name || 'Specialist'}!`)
+        const assignedToken = data?.token_number || tokenNumber
+        toast.success(`Queue Token #${assignedToken} confirmed with Dr. ${data.care_doctors?.full_name || 'Specialist'}!`)
       }
       return data
     } catch (err) {

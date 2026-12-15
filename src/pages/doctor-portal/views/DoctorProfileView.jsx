@@ -201,10 +201,10 @@ export default function DoctorProfileView({
 
           <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
             <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
-              <Clock size={16} className="text-emerald-500" /> OPD Weekly Schedule &amp; Time Slots
+              <Clock size={16} className="text-emerald-500" /> OPD Weekly Schedule &amp; Token Capacity
             </label>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Select your clinic working days, morning/evening sessions, and slot duration. Patients will see these exact slots when booking.
+              Set your clinic days, Morning/Evening OPD session hours, and max patient tokens per session. Patients book Consultation &amp; Rx Tokens (no fixed minute lock).
             </p>
             <DoctorScheduleEditor
               schedule={editSchedule || parseScheduleFromDoctor(doctor)}

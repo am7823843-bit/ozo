@@ -17,7 +17,7 @@ const FULL_TO_SHORT_DAY = {
   sun: 'Sun'
 }
 
-export const SLOT_DURATIONS = [15, 20, 30, 45, 60]
+export const SESSION_TOKEN_LIMITS = [15, 25, 40, 60, 0] // 0 = Unlimited
 
 export function normalizeAvailableDays(rawDays) {
   if (!Array.isArray(rawDays) || rawDays.length === 0) {
@@ -113,27 +113,24 @@ export function parseScheduleFromDoctor(doc) {
   const morningRange = parseTimeRange(morningRaw, '10:00', '13:00')
   const eveningRange = parseTimeRange(eveningRaw, '17:00', '20:30')
 
-  const duration = Number(slots.slot_duration_mins)
-  const slotDurationMins = SLOT_DURATIONS.includes(duration) ? duration : 30
+  const morningMaxTokens = slots.morning_max_tokens !== undefined ? Math.max(0, Number(slots.morning_max_tokens) || 0) : 25
+  const eveningMaxTokens = slots.evening_max_tokens !== undefined ? Math.max(0, Number(slots.evening_max_tokens) || 0) : 25
 
   return {
     days: normalizeAvailableDays(doc?.available_days),
     morningEnabled,
     morningStart: morningRange.start,
     morningEnd: morningRange.end,
+    morningMaxTokens,
     eveningEnabled,
     eveningStart: eveningRange.start,
     eveningEnd: eveningRange.end,
-    slotDurationMins
+    eveningMaxTokens
   }
 }
 
 export function serializeScheduleForDb(schedule) {
   const days = normalizeAvailableDays(schedule?.days)
-  const duration = SLOT_DURATIONS.includes(Number(schedule?.slotDurationMins))
-    ? Number(schedule.slotDurationMins)
-    : 30
-
   const morningValid = schedule?.morningEnabled && toMinutes(schedule.morningEnd) > toMinutes(schedule.morningStart)
   const eveningValid = schedule?.eveningEnabled && toMinutes(schedule.eveningEnd) > toMinutes(schedule.eveningStart)
 
@@ -144,43 +141,61 @@ export function serializeScheduleForDb(schedule) {
       evening: eveningValid ? `${to12Hour(schedule.eveningStart)} - ${to12Hour(schedule.eveningEnd)}` : null,
       morning_enabled: Boolean(morningValid),
       evening_enabled: Boolean(eveningValid),
-      slot_duration_mins: duration
+      morning_max_tokens: Math.max(0, Number(schedule?.morningMaxTokens ?? 25) || 0),
+      evening_max_tokens: Math.max(0, Number(schedule?.eveningMaxTokens ?? 25) || 0)
     }
   }
 }
 
-export function generateTimeSlotsFrom24Range(start24, end24, durationMins = 30) {
-  const startM = toMinutes(start24)
-  const endM = toMinutes(end24)
-  const step = Math.max(10, Number(durationMins) || 30)
-  if (endM <= startM) return []
-
-  const slots = []
-  for (let cur = startM; cur + step <= endM; cur += step) {
-    slots.push(`${to12Hour(minutesTo24Hour(cur))} - ${to12Hour(minutesTo24Hour(cur + step))}`)
-  }
-  return slots
-}
-
-export function buildBookableSlotsForDoctor(doc) {
+export function buildSessionsForDoctor(doc) {
   const parsed = parseScheduleFromDoctor(doc)
-  const morningSlots = parsed.morningEnabled
-    ? generateTimeSlotsFrom24Range(parsed.morningStart, parsed.morningEnd, parsed.slotDurationMins)
-    : []
-  const eveningSlots = parsed.eveningEnabled
-    ? generateTimeSlotsFrom24Range(parsed.eveningStart, parsed.eveningEnd, parsed.slotDurationMins)
-    : []
+  const sessions = []
+
+  if (parsed.morningEnabled) {
+    const timeRange = `${to12Hour(parsed.morningStart)} - ${to12Hour(parsed.morningEnd)}`
+    sessions.push({
+      key: 'morning',
+      title: 'Morning OPD Session',
+      timeRange,
+      slotValue: `Morning Session (${timeRange})`,
+      start24: parsed.morningStart,
+      end24: parsed.morningEnd,
+      maxTokens: parsed.morningMaxTokens
+    })
+  }
+
+  if (parsed.eveningEnabled) {
+    const timeRange = `${to12Hour(parsed.eveningStart)} - ${to12Hour(parsed.eveningEnd)}`
+    sessions.push({
+      key: 'evening',
+      title: 'Evening OPD Session',
+      timeRange,
+      slotValue: `Evening Session (${timeRange})`,
+      start24: parsed.eveningStart,
+      end24: parsed.eveningEnd,
+      maxTokens: parsed.eveningMaxTokens
+    })
+  }
 
   return {
     activeDays: parsed.days,
-    slotDurationMins: parsed.slotDurationMins,
     morningEnabled: parsed.morningEnabled,
     eveningEnabled: parsed.eveningEnabled,
     morningLabel: parsed.morningEnabled ? `${to12Hour(parsed.morningStart)} – ${to12Hour(parsed.morningEnd)}` : 'Closed',
     eveningLabel: parsed.eveningEnabled ? `${to12Hour(parsed.eveningStart)} – ${to12Hour(parsed.eveningEnd)}` : 'Closed',
-    morningSlots,
-    eveningSlots
+    morningMaxTokens: parsed.morningMaxTokens,
+    eveningMaxTokens: parsed.eveningMaxTokens,
+    sessions
   }
+}
+
+export const buildBookableSlotsForDoctor = buildSessionsForDoctor
+
+export function isSessionEndedToday(end24, selectedDate, todayStr) {
+  if (!selectedDate || !todayStr || selectedDate !== todayStr || !end24) return false
+  const now = new Date()
+  const currentMins = now.getHours() * 60 + now.getMinutes()
+  return currentMins >= toMinutes(end24)
 }
 
 export function getWeekdayShortForDate(dateStr) {
@@ -188,7 +203,7 @@ export function getWeekdayShortForDate(dateStr) {
   const [y, m, d] = String(dateStr).split('-').map((n) => parseInt(n, 10))
   if (!y || !m || !d) return 'Mon'
   const dt = new Date(y, m - 1, d)
-  const jsDay = dt.getDay() // 0 = Sun, 1 = Mon...
+  const jsDay = dt.getDay()
   const map = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   return map[jsDay] || 'Mon'
 }

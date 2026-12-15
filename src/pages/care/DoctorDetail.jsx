@@ -7,6 +7,7 @@ import {
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
+import { buildSessionsForDoctor } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorDetail() {
@@ -25,7 +26,7 @@ export default function DoctorDetail() {
     const today = new Date()
     return today.toISOString().split('T')[0]
   })
-  const [selectedSlot, setSelectedSlot] = useState('10:00 AM - 10:30 AM')
+  const [selectedSlot, setSelectedSlot] = useState('')
   const [consultationType, setConsultationType] = useState('clinic_visit') // 'clinic_visit' | 'teleconsult'
   const [patientName, setPatientName] = useState(user?.user_metadata?.full_name || '')
   const [patientAge, setPatientAge] = useState('')
@@ -41,21 +42,16 @@ export default function DoctorDetail() {
       setIsLoading(true)
       const data = await getDoctorById(id)
       setDoctor(data)
+      if (data) {
+        const s = buildSessionsForDoctor(data)
+        if (s.sessions.length > 0) setSelectedSlot(s.sessions[0].slotValue)
+      }
       setIsLoading(false)
     }
     if (id) loadDoctor()
   }, [id])
 
-  const timeSlots = [
-    '09:30 AM - 10:00 AM',
-    '10:00 AM - 10:30 AM',
-    '10:30 AM - 11:00 AM',
-    '11:30 AM - 12:00 PM',
-    '05:00 PM - 05:30 PM',
-    '05:30 PM - 06:00 PM',
-    '06:30 PM - 07:00 PM',
-    '07:30 PM - 08:00 PM'
-  ]
+  const doctorSchedule = buildSessionsForDoctor(doctor)
 
   const handleBooking = async (e) => {
     e.preventDefault()
@@ -316,24 +312,25 @@ export default function DoctorDetail() {
                   </div>
                 </div>
 
-                {/* Time Slots */}
+                {/* Consultation Sessions (Queue Token) */}
                 <div>
                   <label className="text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1.5">
-                    Available Slots
+                    Select Consultation Session (Queue Token)
                   </label>
-                  <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
-                    {timeSlots.map((slot) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {doctorSchedule.sessions.map((session) => (
                       <button
-                        key={slot}
+                        key={session.key}
                         type="button"
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`text-[11px] font-semibold py-2 px-2.5 rounded-lg border text-center transition-all ${
-                          selectedSlot === slot
+                        onClick={() => setSelectedSlot(session.slotValue)}
+                        className={`text-[11px] font-semibold py-2.5 px-3 rounded-xl border text-left transition-all ${
+                          selectedSlot === session.slotValue
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold shadow-sm'
                             : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-white/20'
                         }`}
                       >
-                        {slot}
+                        <span className="block font-black">{session.title}</span>
+                        <span className="block opacity-85 mt-0.5">{session.timeRange}</span>
                       </button>
                     ))}
                   </div>

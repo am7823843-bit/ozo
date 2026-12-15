@@ -676,7 +676,7 @@ export default function MyAppointments() {
             </div>
 
             <div>
-              <span className="text-gray-500 block uppercase font-bold text-[10px]">Scheduled Slot</span>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Consultation Session</span>
               <strong className="text-emerald-800 text-sm">{printingTokenApt.appointment_date}</strong>
               <p className="text-emerald-700 font-bold">{printingTokenApt.time_slot}</p>
             </div>
@@ -697,9 +697,9 @@ export default function MyAppointments() {
           <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-4 mb-6 text-xs text-gray-700">
             <h4 className="font-bold text-emerald-900 mb-1.5 uppercase text-[11px]">OPD Instructions for Patient:</h4>
             <ul className="list-disc list-inside space-y-1 text-gray-600">
-              <li>Please arrive at the clinic 10 minutes prior to your time slot: <strong>{printingTokenApt.time_slot}</strong>.</li>
-              <li>Present this token slip or show SMS token <strong>#{printingTokenApt.token_number}</strong> at the clinic reception desk.</li>
-              <li>Digital prescription will be available in your OzoCare account immediately after consultation.</li>
+              <li>Please be ready during your chosen OPD session: <strong>{printingTokenApt.time_slot}</strong> (patients are seen in serial Queue Token order).</li>
+              <li>Present this token slip or show Queue Token <strong>#{printingTokenApt.token_number}</strong> at the clinic reception / video call.</li>
+              <li>Digital prescription (Rx) will be available in your OzoCare account immediately after consultation.</li>
             </ul>
           </div>
 
