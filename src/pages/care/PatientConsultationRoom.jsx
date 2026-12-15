@@ -178,6 +178,13 @@ export default function PatientConsultationRoom() {
 
         {/* Status & Timer & Actions */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-bold"
+            title="Consultation audio is securely archived by OzoCare for clinical quality & safety"
+          >
+            <ShieldCheck size={12} />
+            <span>Audio Protected</span>
+          </div>
           <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-xl bg-slate-800/80 border border-slate-700/80 shadow-inner">
             <div className={`w-2 h-2 rounded-full shrink-0 ${
               connectionState === 'connected' 

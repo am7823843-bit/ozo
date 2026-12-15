@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWebRTC } from '../../hooks/useWebRTC'
+import { useCareAudioRecorder } from '../../hooks/useCareAudioRecorder'
 import { useDoctorStore } from '../../stores/doctorStore'
 import toast from 'react-hot-toast'
 
@@ -125,6 +126,30 @@ export default function DoctorTeleconsultWorkstation({
     isInitiator: true, // Doctor creates the SDP offer
     userName: `Dr. ${doctor?.full_name || 'Practitioner'}`
   })
+
+  const {
+    isRecording,
+    isUploading: isSavingRecording,
+    recordingStatus,
+    stopAndUploadRecording
+  } = useCareAudioRecorder({
+    appointmentId: appointment?.id,
+    localStream,
+    remoteStream,
+    isConnected: connectionState === 'connected'
+  })
+
+  const handleConcludeAndArchive = async () => {
+    setShowEndCallModal(false)
+    if (isRecording || recordingStatus === 'recording') {
+      const saved = await stopAndUploadRecording()
+      if (saved) {
+        toast.success('Consultation audio archived securely in OzoCare Vault')
+      }
+    }
+    endCall()
+    onClose()
+  }
 
   const copyRoomId = () => {
     navigator.clipboard.writeText(roomId)
@@ -269,6 +294,21 @@ export default function DoctorTeleconsultWorkstation({
 
         {/* Call Timer & Status Indicator */}
         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {isRecording && (
+            <div
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold"
+              title="Audio is auto-recorded & compressed (~180KB/min) for clinical safety"
+            >
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              <span>REC Audio</span>
+            </div>
+          )}
+          {isSavingRecording && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
+              <RefreshCw size={12} className="animate-spin" />
+              <span>Saving Audio...</span>
+            </div>
+          )}
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/80 shadow-inner">
             <div className={`w-2 h-2 rounded-full shrink-0 ${
               connectionState === 'connected' 
@@ -292,14 +332,15 @@ export default function DoctorTeleconsultWorkstation({
 
           <button
             type="button"
+            disabled={isSavingRecording}
             onClick={() => {
               if (connectionState === 'connected') {
                 setShowEndCallModal(true)
               } else {
-                onClose()
+                handleConcludeAndArchive()
               }
             }}
-            className="p-2 rounded-xl bg-slate-800/60 hover:bg-rose-500/20 hover:border-rose-500/40 border border-slate-700/50 text-slate-300 hover:text-rose-400 transition-all cursor-pointer"
+            className="p-2 rounded-xl bg-slate-800/60 hover:bg-rose-500/20 hover:border-rose-500/40 border border-slate-700/50 text-slate-300 hover:text-rose-400 transition-all cursor-pointer disabled:opacity-50"
             title="Close Desk"
           >
             <X size={18} />
@@ -1069,15 +1110,12 @@ export default function DoctorTeleconsultWorkstation({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowEndCallModal(false)
-                      endCall()
-                      onClose()
-                    }}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer"
+                    disabled={isSavingRecording}
+                    onClick={handleConcludeAndArchive}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-950/60 active:scale-95 transition-all cursor-pointer disabled:opacity-60"
                   >
                     <PhoneOff size={15} />
-                    <span>Conclude Call</span>
+                    <span>{isSavingRecording ? 'Saving Audio...' : 'Conclude Call'}</span>
                   </button>
                 </div>
               </div>

@@ -30,9 +30,12 @@ import {
   Video,
   Paperclip,
   ChevronRight,
-  IndianRupee
+  IndianRupee,
+  Mic,
+  Download,
+  Trash2
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, supabaseAdmin } from '../../lib/supabase'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
@@ -135,6 +138,9 @@ export default function CareManageAdmin() {
   const [appointmentFilter, setAppointmentFilter] = useState('all')
   const [appointmentSearch, setAppointmentSearch] = useState('')
   const [isUpdatingAptStatus, setIsUpdatingAptStatus] = useState(false)
+  const [recordingPlaybackUrl, setRecordingPlaybackUrl] = useState(null)
+  const [loadingRecordingUrl, setLoadingRecordingUrl] = useState(false)
+  const [deletingRecording, setDeletingRecording] = useState(false)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -329,7 +335,11 @@ export default function CareManageAdmin() {
   }
 
   const filteredAppointments = appointments.filter((apt) => {
-    if (appointmentFilter !== 'all' && apt.status !== appointmentFilter) return false
+    if (appointmentFilter === 'recorded') {
+      if (!apt.recording_path) return false
+    } else if (appointmentFilter !== 'all' && apt.status !== appointmentFilter) {
+      return false
+    }
     if (!appointmentSearch.trim()) return true
     const q = appointmentSearch.trim().toLowerCase()
     return (
@@ -340,6 +350,57 @@ export default function CareManageAdmin() {
       apt.care_doctors?.full_name?.toLowerCase().includes(q)
     )
   })
+
+  useEffect(() => {
+    setRecordingPlaybackUrl(null)
+  }, [selectedAppointment?.id])
+
+  const handleLoadRecordingUrl = async (aptId) => {
+    setLoadingRecordingUrl(true)
+    try {
+      const { data, error } = await supabaseAdmin.functions.invoke('care-recording', {
+        body: { action: 'get_playback_url', appointmentId: aptId }
+      })
+      if (error || !data?.success || !data?.signedUrl) {
+        throw new Error(error?.message || data?.error || 'Could not load audio recording')
+      }
+      setRecordingPlaybackUrl(data.signedUrl)
+    } catch (err) {
+      toast.error(err.message || 'Failed to load audio recording')
+    } finally {
+      setLoadingRecordingUrl(false)
+    }
+  }
+
+  const handleDeleteRecording = async (aptId) => {
+    setDeletingRecording(true)
+    try {
+      const { data, error } = await supabaseAdmin.functions.invoke('care-recording', {
+        body: { action: 'delete_recording', appointmentId: aptId }
+      })
+      if (error || !data?.success) {
+        throw new Error(error?.message || data?.error || 'Failed to delete recording')
+      }
+      setRecordingPlaybackUrl(null)
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a.id === aptId
+            ? { ...a, recording_path: null, recording_duration_sec: 0, recording_size_bytes: 0, recorded_at: null }
+            : a
+        )
+      )
+      setSelectedAppointment((prev) =>
+        prev && prev.id === aptId
+          ? { ...prev, recording_path: null, recording_duration_sec: 0, recording_size_bytes: 0, recorded_at: null }
+          : prev
+      )
+      toast.success('Recording removed from storage')
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete recording')
+    } finally {
+      setDeletingRecording(false)
+    }
+  }
 
   const handleAddDoctor = async (e) => {
     e.preventDefault()
@@ -1038,6 +1099,7 @@ export default function CareManageAdmin() {
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: 'all', label: 'All' },
+                  { id: 'recorded', label: `Audio Recorded (${appointments.filter((a) => !!a.recording_path).length})` },
                   { id: 'booked', label: 'Booked' },
                   { id: 'in_consultation', label: 'In Consult' },
                   { id: 'completed', label: 'Completed' },
@@ -1100,6 +1162,11 @@ export default function CareManageAdmin() {
                         {apt.appointment_number && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
                             {apt.appointment_number}
+                          </span>
+                        )}
+                        {apt.recording_path && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
+                            <Mic size={10} /> Audio ({Math.floor((apt.recording_duration_sec || 0) / 60)}:{String((apt.recording_duration_sec || 0) % 60).padStart(2, '0')})
                           </span>
                         )}
                       </div>
@@ -1721,6 +1788,65 @@ export default function CareManageAdmin() {
                         </a>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Consultation Audio Recording Vault (Admin Only) */}
+                {apt.recording_path && (
+                  <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-500/[0.07] border border-rose-200 dark:border-rose-500/25 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                        <Mic size={13} /> Saved Consultation Audio Recording
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-gray-600 dark:text-gray-300">
+                        Duration: {Math.floor((apt.recording_duration_sec || 0) / 60)}m {(apt.recording_duration_sec || 0) % 60}s •{' '}
+                        {((apt.recording_size_bytes || 0) / 1024).toFixed(0)} KB
+                      </span>
+                    </div>
+
+                    {recordingPlaybackUrl ? (
+                      <div className="space-y-2.5">
+                        <audio
+                          src={recordingPlaybackUrl}
+                          controls
+                          autoPlay
+                          className="w-full h-10"
+                        />
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <a
+                            href={recordingPlaybackUrl}
+                            download={`${apt.appointment_number || apt.id}-audio.webm`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white inline-flex items-center gap-1.5"
+                          >
+                            <Download size={13} /> Download Audio
+                          </a>
+                          <button
+                            type="button"
+                            disabled={deletingRecording}
+                            onClick={() => handleDeleteRecording(apt.id)}
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 size={13} /> {deletingRecording ? 'Deleting...' : 'Delete Audio File'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span className="text-xs text-gray-600 dark:text-gray-300">
+                          {apt.recorded_at ? `Saved on ${new Date(apt.recorded_at).toLocaleString('en-IN')}` : 'Stored privately in Supabase Care Vault'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={loadingRecordingUrl}
+                          onClick={() => handleLoadRecordingUrl(apt.id)}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                        >
+                          <Mic size={13} /> {loadingRecordingUrl ? 'Loading Audio...' : 'Play Audio Recording'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
