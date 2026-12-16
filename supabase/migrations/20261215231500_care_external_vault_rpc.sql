@@ -123,3 +123,31 @@ END;
 $fn$;
 
 GRANT EXECUTE ON FUNCTION public.clear_care_appointment_recording(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_primary_storage_usage()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, storage
+AS $fn$
+DECLARE
+  v_total_bytes bigint := 0;
+  v_care_bytes bigint := 0;
+  v_limit_bytes bigint := 209715200; -- 200 MB cap on primary Supabase
+BEGIN
+  SELECT
+    COALESCE(SUM(COALESCE(NULLIF((metadata->>'size'), '')::bigint, 0)), 0),
+    COALESCE(SUM(CASE WHEN bucket_id IN ('care-recordings', 'care-documents') THEN COALESCE(NULLIF((metadata->>'size'), '')::bigint, 0) ELSE 0 END), 0)
+  INTO v_total_bytes, v_care_bytes
+  FROM storage.objects;
+
+  RETURN jsonb_build_object(
+    'total_bytes', v_total_bytes,
+    'care_bytes', v_care_bytes,
+    'limit_bytes', v_limit_bytes,
+    'is_primary_full', (v_total_bytes >= v_limit_bytes)
+  );
+END;
+$fn$;
+
+GRANT EXECUTE ON FUNCTION public.get_primary_storage_usage() TO authenticated, anon;

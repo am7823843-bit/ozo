@@ -90,6 +90,23 @@ Deno.serve(async (req: Request) => {
         )
       }
 
+      const incomingBytes = Math.max(0, Math.round(Number(body.sizeBytes) || 0))
+      const { data: usageData } = await supabaseAdmin.rpc('get_primary_storage_usage')
+      const totalBytes = Number(usageData?.total_bytes ?? 0)
+      const limitBytes = Number(usageData?.limit_bytes ?? 209715200) // 200 MB
+
+      if (totalBytes + incomingBytes >= limitBytes) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            overflowRequired: true,
+            primaryUsageBytes: totalBytes,
+            limitBytes
+          }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
       const rawMime = String(body.mimeType || 'audio/webm').split(';')[0].trim().toLowerCase()
       const cleanMime = MIME_TO_EXT[rawMime] ? rawMime : 'audio/webm'
       const ext = MIME_TO_EXT[cleanMime]
@@ -144,6 +161,7 @@ Deno.serve(async (req: Request) => {
       const { data: updated, error: updErr } = await supabaseAdmin
         .from('care_appointments')
         .update({
+          recording_storage_project: 'primary',
           recording_path: objectPath,
           recording_mime_type: cleanMime,
           recording_duration_sec: durationSec,

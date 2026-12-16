@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { uploadCareAssetWithOverflow } from './careVault'
 
 export const NMC_IMR_URL = 'https://nmc.org.in/information-desk/indian-medical-register'
 export const NMC_NMR_URL = 'https://nmr-nmc.abdm.gov.in/nmr/v3'
@@ -79,24 +79,18 @@ export async function uploadDoctorCertificate(file) {
 
   const safeExt = isAllowedExt ? ext : (file.type === 'application/pdf' ? 'pdf' : 'jpg')
   const filePath = `doctor-certificates/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
+  const contentType = file.type || (safeExt === 'pdf' ? 'application/pdf' : 'image/jpeg')
 
-  const { error } = await supabase.storage
-    .from('care-documents')
-    .upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: file.type || (safeExt === 'pdf' ? 'application/pdf' : 'image/jpeg')
-    })
+  const { publicUrl } = await uploadCareAssetWithOverflow({
+    folder: 'doctor-certificates',
+    file,
+    filePath,
+    contentType
+  })
 
-  if (error) throw error
-
-  const { data } = supabase.storage
-    .from('care-documents')
-    .getPublicUrl(filePath)
-
-  if (!data?.publicUrl) {
+  if (!publicUrl) {
     throw new Error('Failed to generate certificate public URL')
   }
 
-  return data.publicUrl
+  return publicUrl
 }

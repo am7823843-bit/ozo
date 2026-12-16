@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { uploadConsultationRecording } from '../utils/careVault'
 
 const PREFERRED_MIMES = [
   'audio/webm;codecs=opus',
@@ -189,41 +189,12 @@ export function useCareAudioRecorder({ appointmentId, localStream, remoteStream,
 
     try {
       const cleanMime = String(mimeTypeRef.current || 'audio/webm').split(';')[0].trim()
-
-      const { data: urlData, error: urlErr } = await supabase.functions.invoke('care-recording', {
-        body: {
-          action: 'get_upload_url',
-          appointmentId,
-          mimeType: cleanMime
-        }
+      await uploadConsultationRecording({
+        appointmentId,
+        blob,
+        mimeType: cleanMime,
+        durationSec: elapsedSec
       })
-
-      if (urlErr || !urlData?.success || !urlData?.token || !urlData?.path) {
-        throw new Error(urlErr?.message || urlData?.error || 'Could not obtain upload URL')
-      }
-
-      const { error: uploadErr } = await supabase.storage
-        .from('care-recordings')
-        .uploadToSignedUrl(urlData.path, urlData.token, blob, {
-          contentType: cleanMime
-        })
-
-      if (uploadErr) throw uploadErr
-
-      const { data: confirmData, error: confirmErr } = await supabase.functions.invoke('care-recording', {
-        body: {
-          action: 'confirm_recording',
-          appointmentId,
-          path: urlData.path,
-          mimeType: cleanMime,
-          durationSec: elapsedSec,
-          sizeBytes: blob.size
-        }
-      })
-
-      if (confirmErr || !confirmData?.success) {
-        throw new Error(confirmErr?.message || confirmData?.error || 'Could not confirm recording')
-      }
 
       setRecordingStatus('saved')
       return true

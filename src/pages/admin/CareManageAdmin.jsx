@@ -35,7 +35,8 @@ import {
   Download,
   Trash2
 } from 'lucide-react'
-import { supabase, supabaseAdmin } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
+import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecording } from '../../utils/careVault'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
@@ -141,6 +142,7 @@ export default function CareManageAdmin() {
   const [recordingPlaybackUrl, setRecordingPlaybackUrl] = useState(null)
   const [loadingRecordingUrl, setLoadingRecordingUrl] = useState(false)
   const [deletingRecording, setDeletingRecording] = useState(false)
+  const [storageUsage, setStorageUsage] = useState(null)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -194,15 +196,17 @@ export default function CareManageAdmin() {
   const loadAdminData = async () => {
     setIsLoadingData(true)
     try {
-      const [docsRes, pharmsRes, apptsRes] = await Promise.all([
+      const [docsRes, pharmsRes, apptsRes, usage] = await Promise.all([
         supabase.from('care_doctors').select('*').order('created_at', { ascending: false }),
         supabase.from('care_pharmacies').select('*').order('created_at', { ascending: false }),
-        supabase.from('care_appointments').select('*, care_doctors(*), care_prescriptions(*)').order('created_at', { ascending: false }).limit(50)
+        supabase.from('care_appointments').select('*, care_doctors(*), care_prescriptions(*)').order('created_at', { ascending: false }).limit(50),
+        fetchPrimaryStorageUsage()
       ])
 
       setDoctors(docsRes.data || [])
       setPharmacies(pharmsRes.data || [])
       setAppointments(apptsRes.data || [])
+      setStorageUsage(usage)
     } catch (err) {
       console.error('[AdminCare] Error loading data:', err)
     } finally {
@@ -355,16 +359,11 @@ export default function CareManageAdmin() {
     setRecordingPlaybackUrl(null)
   }, [selectedAppointment?.id])
 
-  const handleLoadRecordingUrl = async (aptId) => {
+  const handleLoadRecordingUrl = async (aptObj) => {
     setLoadingRecordingUrl(true)
     try {
-      const { data, error } = await supabaseAdmin.functions.invoke('care-recording', {
-        body: { action: 'get_playback_url', appointmentId: aptId }
-      })
-      if (error || !data?.success || !data?.signedUrl) {
-        throw new Error(error?.message || data?.error || 'Could not load audio recording')
-      }
-      setRecordingPlaybackUrl(data.signedUrl)
+      const signedUrl = await getRecordingPlaybackUrl(aptObj)
+      setRecordingPlaybackUrl(signedUrl)
     } catch (err) {
       toast.error(err.message || 'Failed to load audio recording')
     } finally {
@@ -372,28 +371,24 @@ export default function CareManageAdmin() {
     }
   }
 
-  const handleDeleteRecording = async (aptId) => {
+  const handleDeleteRecording = async (aptObj) => {
     setDeletingRecording(true)
     try {
-      const { data, error } = await supabaseAdmin.functions.invoke('care-recording', {
-        body: { action: 'delete_recording', appointmentId: aptId }
-      })
-      if (error || !data?.success) {
-        throw new Error(error?.message || data?.error || 'Failed to delete recording')
-      }
+      await deleteStoredRecording(aptObj)
       setRecordingPlaybackUrl(null)
       setAppointments((prev) =>
         prev.map((a) =>
-          a.id === aptId
+          a.id === aptObj.id
             ? { ...a, recording_path: null, recording_duration_sec: 0, recording_size_bytes: 0, recorded_at: null }
             : a
         )
       )
       setSelectedAppointment((prev) =>
-        prev && prev.id === aptId
+        prev && prev.id === aptObj.id
           ? { ...prev, recording_path: null, recording_duration_sec: 0, recording_size_bytes: 0, recorded_at: null }
           : prev
       )
+      fetchPrimaryStorageUsage().then(setStorageUsage)
       toast.success('Recording removed from storage')
     } catch (err) {
       toast.error(err.message || 'Failed to delete recording')
@@ -1091,8 +1086,22 @@ export default function CareManageAdmin() {
                 Recent Patient Bookings &amp; Tokens Stream ({filteredAppointments.length})
               </h3>
               <p className="text-xs text-gray-400 mt-0.5">
-                Click any booking row to inspect full patient, doctor, symptoms, reports &amp; Rx details.
+                Click any booking row to inspect patient, doctor, reports, Rx &amp; consultation audio.
               </p>
+              {storageUsage && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                  <span>
+                    Primary Storage: <strong className="font-mono text-gray-900 dark:text-white">{(storageUsage.totalBytes / (1024 * 1024)).toFixed(1)} MB / {(storageUsage.limitBytes / (1024 * 1024)).toFixed(0)} MB</strong>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    storageUsage.isPrimaryFull
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                      : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                  }`}>
+                    {storageUsage.isPrimaryFull ? 'Overflow Vault Active (kxc)' : 'Overflow Ready after 200 MB'}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
@@ -1825,7 +1834,7 @@ export default function CareManageAdmin() {
                           <button
                             type="button"
                             disabled={deletingRecording}
-                            onClick={() => handleDeleteRecording(apt.id)}
+                            onClick={() => handleDeleteRecording(apt)}
                             className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <Trash2 size={13} /> {deletingRecording ? 'Deleting...' : 'Delete Audio File'}
@@ -1835,12 +1844,13 @@ export default function CareManageAdmin() {
                     ) : (
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <span className="text-xs text-gray-600 dark:text-gray-300">
-                          {apt.recorded_at ? `Saved on ${new Date(apt.recorded_at).toLocaleString('en-IN')}` : 'Stored privately in Supabase Care Vault'}
+                          {apt.recorded_at ? `Saved on ${new Date(apt.recorded_at).toLocaleString('en-IN')}` : 'Stored privately'}{' '}
+                          ({apt.recording_storage_project === 'external_kxc' ? 'Overflow Vault' : 'Primary Storage'})
                         </span>
                         <button
                           type="button"
                           disabled={loadingRecordingUrl}
-                          onClick={() => handleLoadRecordingUrl(apt.id)}
+                          onClick={() => handleLoadRecordingUrl(apt)}
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
                         >
                           <Mic size={13} /> {loadingRecordingUrl ? 'Loading Audio...' : 'Play Audio Recording'}

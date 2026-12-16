@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
+import { uploadCareAssetWithOverflow } from '../utils/careVault'
 import toast from 'react-hot-toast'
 import { CARE_SPECIALTIES } from '../utils/careIcons'
 
@@ -365,24 +366,19 @@ export const useCareStore = create((set, get) => ({
       const cleanName = (file.name || 'document').replace(/[^a-zA-Z0-9.-]/g, '_')
       const ext = cleanName.split('.').pop()
       const filePath = `patient-docs/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`
+      const contentType = file.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg')
 
-      const { data, error } = await supabase.storage
-        .from('care-documents')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        })
-
-      if (error) throw error
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('care-documents')
-        .getPublicUrl(filePath)
+      const { publicUrl } = await uploadCareAssetWithOverflow({
+        folder: 'patient-docs',
+        file,
+        filePath,
+        contentType
+      })
 
       return {
         name: file.name,
         url: publicUrl,
-        file_type: file.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg'),
+        file_type: contentType,
         size_bytes: file.size,
         uploaded_at: new Date().toISOString()
       }
