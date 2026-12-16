@@ -657,6 +657,35 @@ export const useDoctorStore = create((set, get) => ({
     }
   },
 
+  verifyCashfreeSubscriptionRedirect: async (subscriptionId, cfOrderId) => {
+    if (!subscriptionId && !cfOrderId) return false
+    try {
+      const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
+        body: {
+          action: 'verify_doctor_subscription_payment',
+          subscriptionId: subscriptionId || undefined,
+          gateway: 'cashfree',
+          cfOrderId: cfOrderId || undefined
+        }
+      })
+      if (vErr || !vData?.verified) {
+        throw new Error(vErr?.message || vData?.error || 'Could not verify Cashfree subscription')
+      }
+      set((state) => ({
+        doctor: vData.doctor || state.doctor,
+        subscriptionHistory: vData.subscription
+          ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
+          : state.subscriptionHistory
+      }))
+      toast.success('Reception Desk subscription verified & activated!')
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Cashfree redirect verify error:', err)
+      toast.error(err.message || 'Subscription redirect verification failed')
+      return false
+    }
+  },
+
   savePayoutAccount: async (accountFields) => {
     const { doctor } = get()
     if (!doctor) return false

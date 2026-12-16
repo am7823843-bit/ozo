@@ -45,6 +45,7 @@ import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecordin
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
+import { hasActiveReceptionSubscription, getReceptionDaysRemaining } from '../../utils/receptionSubscription'
 import {
   NMC_IMR_URL,
   NMC_NMR_URL,
@@ -640,6 +641,7 @@ export default function CareManageAdmin() {
       verified_at: doc.verified_at || null,
       reception_desk_plan_id: doc.reception_desk_plan_id || null,
       reception_desk_expires_at: doc.reception_desk_expires_at || '',
+      original_reception_expires_at: doc.reception_desk_expires_at || '',
       show_reception_contact: Boolean(doc.show_reception_contact)
     })
   }
@@ -699,6 +701,30 @@ export default function CareManageAdmin() {
         .single()
 
       if (error) throw error
+
+      // Audit manual admin grant/extension in care_doctor_subscriptions ledger
+      const prevExpMs = editingDoctor.original_reception_expires_at
+        ? new Date(editingDoctor.original_reception_expires_at).getTime()
+        : 0
+      const nextExpMs = payload.reception_desk_expires_at
+        ? new Date(payload.reception_desk_expires_at).getTime()
+        : 0
+      if (nextExpMs > Math.max(Date.now(), prevExpMs)) {
+        const addedDays = Math.max(1, Math.round((nextExpMs - Math.max(Date.now(), prevExpMs)) / 86400000))
+        await supabase.from('care_doctor_subscriptions').insert([{
+          doctor_id: editingDoctor.id,
+          plan_id: payload.reception_desk_plan_id || 'admin_grant',
+          plan_name: `Admin Grant (+${addedDays}d)`,
+          duration_days: addedDays,
+          amount: 0,
+          gateway: 'admin_grant',
+          payment_id: `ADM-${Date.now().toString(36).toUpperCase()}`,
+          payment_status: 'paid',
+          starts_at: new Date().toISOString(),
+          expires_at: payload.reception_desk_expires_at,
+          paid_at: new Date().toISOString()
+        }])
+      }
 
       setDoctors((prev) => prev.map((d) => (d.id === editingDoctor.id ? { ...d, ...data } : d)))
       toast.success(`Updated ${payload.full_name} successfully`)
@@ -1255,11 +1281,19 @@ export default function CareManageAdmin() {
                       className="w-full px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-[11px] font-medium text-gray-800 dark:text-gray-200 outline-none focus:border-emerald-500"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-gray-400">
-                        {doc.verified_at
-                          ? `Verified ${new Date(doc.verified_at).toLocaleDateString('en-IN')}`
-                          : 'Verification Status'}
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold text-gray-400">
+                          {doc.verified_at
+                            ? `Verified ${new Date(doc.verified_at).toLocaleDateString('en-IN')}`
+                            : 'Verification Status'}
+                        </span>
+                        {hasActiveReceptionSubscription(doc) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/25 text-[10px] font-black">
+                            <Phone size={10} />
+                            <span>Desk {getReceptionDaysRemaining(doc.reception_desk_expires_at)}d</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"

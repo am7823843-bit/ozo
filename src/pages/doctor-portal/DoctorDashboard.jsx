@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Stethoscope,
@@ -41,6 +41,7 @@ import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, signOut } = useAuthStore()
   const { theme, toggleTheme } = useThemeStore()
   const {
@@ -72,6 +73,7 @@ export default function DoctorDashboard() {
     subscriptionHistory,
     fetchReceptionSubscriptionData,
     subscribeReceptionDesk,
+    verifyCashfreeSubscriptionRedirect,
     toggleShowReceptionContact,
     isLoading,
     isSavingProfile
@@ -172,6 +174,18 @@ export default function DoctorDashboard() {
       fetchIssuedPrescriptions()
       fetchPayoutData()
       fetchReceptionSubscriptionData()
+
+      const subCfOrder = searchParams.get('sub_cf_order')
+      const subIdParam = searchParams.get('sub_id')
+      if (subCfOrder || subIdParam) {
+        verifyCashfreeSubscriptionRedirect(subIdParam, subCfOrder).finally(() => {
+          const nextParams = new URLSearchParams(searchParams)
+          nextParams.delete('sub_cf_order')
+          nextParams.delete('sub_id')
+          setSearchParams(nextParams, { replace: true })
+          setActiveTab('profile')
+        })
+      }
     }
   }, [doctor?.id])
 

@@ -29,7 +29,12 @@ import {
   Phone
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
-import { DEFAULT_RECEPTION_DESK_PLANS, normalizeReceptionConfig } from '../../utils/receptionSubscription'
+import {
+  DEFAULT_RECEPTION_DESK_PLANS,
+  normalizeReceptionConfig,
+  hasActiveReceptionSubscription,
+  getReceptionDaysRemaining
+} from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 const maskAccount = (num = '') => {
@@ -78,6 +83,7 @@ export default function CareDoctorPayoutsAdmin() {
   const [doctors, setDoctors] = useState([])
   const [allRequests, setAllRequests] = useState([])
   const [allSettlements, setAllSettlements] = useState([])
+  const [allSubscriptions, setAllSubscriptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -248,11 +254,13 @@ export default function CareDoctorPayoutsAdmin() {
           .limit(100),
         supabase
           .from('care_doctor_subscriptions')
-          .select('amount, payment_status, gateway')
-          .eq('payment_status', 'paid')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(150)
       ])
 
-      const paidSubs = subsRes?.data || []
+      const rawSubs = subsRes?.data || []
+      const paidSubs = rawSubs.filter((s) => s.payment_status === 'paid')
       const subRev = paidSubs.reduce((acc, s) => acc + (Number(s.amount) || 0), 0)
       setSubRevenueStats({
         totalRevenue: subRev,
@@ -265,6 +273,13 @@ export default function CareDoctorPayoutsAdmin() {
       const docsList = docsRes.data || []
       const docsById = new Map(docsList.map((d) => [d.id, d]))
       const acctsByDoc = new Map((acctsRes.data || []).map((a) => [a.doctor_id, a]))
+
+      setAllSubscriptions(
+        rawSubs.map((s) => ({
+          ...s,
+          doctor: docsById.get(s.doctor_id) || null
+        }))
+      )
 
       const requestsEnriched = (reqsRes.data || []).map((r) => ({
         ...r,
@@ -692,7 +707,12 @@ export default function CareDoctorPayoutsAdmin() {
         {[
           { id: 'overview', label: 'Controls & Doctor Balances', icon: Sliders },
           { id: 'requests', label: `Withdrawal Requests (${allRequests.length})`, badge: stats.pendingRequestsCount, icon: Bell },
-          { id: 'ledger', label: `UTR Settlement Ledger (${allSettlements.length})`, icon: Receipt }
+          { id: 'ledger', label: `UTR Settlement Ledger (${allSettlements.length})`, icon: Receipt },
+          {
+            id: 'subscriptions',
+            label: `Reception Subscribers (${doctors.filter((d) => hasActiveReceptionSubscription(d)).length})`,
+            icon: Phone
+          }
         ].map((tab) => {
           const Icon = tab.icon
           const active = activeViewTab === tab.id
@@ -1200,8 +1220,15 @@ export default function CareDoctorPayoutsAdmin() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        Control pricing doctors pay to unlock direct <strong>Call Clinic</strong> &amp; <strong>WhatsApp</strong> buttons on their public profile. Click <strong>Save All Payout Settings</strong> above after editing.
+          <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                        Control pricing doctors pay to unlock direct <strong>Call Clinic</strong> &amp; <strong>WhatsApp</strong> buttons on their public profile. Click <strong>Save All Payout Settings</strong> above after editing.{' '}
+                        <button
+                          type="button"
+                          onClick={() => setActiveViewTab('subscriptions')}
+                          className="text-teal-600 dark:text-teal-400 font-black hover:underline cursor-pointer"
+                        >
+                          View Active Subscribers &amp; Billing History →
+                        </button>
                       </p>
                     </div>
                   </div>
@@ -1645,6 +1672,154 @@ export default function CareDoctorPayoutsAdmin() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {activeViewTab === 'subscriptions' && (
+        <div className="space-y-6">
+          {/* Active Reception Desk Subscribers */}
+          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Phone size={18} className="text-teal-500" />
+                  <span>Active Reception Desk Subscribers</span>
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Doctors with an active subscription unlocking direct Call Clinic &amp; WhatsApp buttons on their public profile.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                ₹{subRevenueStats.totalRevenue.toLocaleString('en-IN')} Total Earned ({subRevenueStats.paidCount} Paid Orders)
+              </span>
+            </div>
+
+            {doctors.filter((d) => hasActiveReceptionSubscription(d)).length === 0 ? (
+              <p className="py-10 text-center text-sm text-gray-400">
+                No doctors currently hold an active Reception Desk subscription.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-white/10 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      <th className="pb-3 pr-4">Doctor</th>
+                      <th className="pb-3 pr-4">Plan</th>
+                      <th className="pb-3 pr-4">Profile Visibility</th>
+                      <th className="pb-3 pr-4">Days Left</th>
+                      <th className="pb-3">Expires On</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {doctors
+                      .filter((d) => hasActiveReceptionSubscription(d))
+                      .sort((a, b) => new Date(a.reception_desk_expires_at) - new Date(b.reception_desk_expires_at))
+                      .map((doc) => (
+                        <tr key={doc.id}>
+                          <td className="py-3 pr-4 font-bold text-gray-900 dark:text-white">
+                            {doc.full_name}
+                            <span className="block text-[11px] font-mono text-gray-400">
+                              {doc.phone || 'No Phone'} • {doc.city}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                              {doc.reception_desk_plan_id || 'active'}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                              doc.show_reception_contact
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                            }`}>
+                              {doc.show_reception_contact ? 'Visible on Profile' : 'Hidden by Doctor'}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {getReceptionDaysRemaining(doc.reception_desk_expires_at)} days
+                          </td>
+                          <td className="py-3 text-gray-600 dark:text-gray-300 font-semibold">
+                            {new Date(doc.reception_desk_expires_at).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Complete Subscription Payment & Admin Grant Ledger */}
+          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+            <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+              <Receipt size={18} className="text-purple-500" />
+              <span>Subscription Payments &amp; Admin Grant Audit Ledger ({allSubscriptions.length})</span>
+            </h3>
+
+            {allSubscriptions.length === 0 ? (
+              <p className="py-10 text-center text-sm text-gray-400">No subscription transactions or admin grants recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-white/10 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      <th className="pb-3 pr-4">Date</th>
+                      <th className="pb-3 pr-4">Doctor</th>
+                      <th className="pb-3 pr-4">Plan</th>
+                      <th className="pb-3 pr-4">Gateway</th>
+                      <th className="pb-3 pr-4">Ref / Payment ID</th>
+                      <th className="pb-3 pr-4">Status</th>
+                      <th className="pb-3 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {allSubscriptions.map((sub) => (
+                      <tr key={sub.id}>
+                        <td className="py-3 pr-4 text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                          {new Date(sub.paid_at || sub.created_at).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric'
+                          })}
+                        </td>
+                        <td className="py-3 pr-4 font-bold text-gray-900 dark:text-white">
+                          {sub.doctor?.full_name || 'Doctor'}
+                        </td>
+                        <td className="py-3 pr-4 text-gray-700 dark:text-gray-300 font-semibold">
+                          {sub.plan_name} ({sub.duration_days}d)
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-[11px] uppercase text-gray-500 dark:text-gray-400">
+                          {sub.gateway}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs text-emerald-600 dark:text-emerald-400">
+                          {sub.payment_id || sub.payment_order_id || '—'}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            sub.payment_status === 'paid'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                              : sub.payment_status === 'failed'
+                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                          }`}>
+                            {sub.payment_status}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right font-mono font-black text-gray-900 dark:text-white">
+                          {Number(sub.amount) > 0 ? `₹${Number(sub.amount).toLocaleString('en-IN')}` : '₹0 (Grant)'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

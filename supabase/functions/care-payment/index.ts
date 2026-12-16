@@ -446,7 +446,7 @@ Deno.serve(async (req: Request) => {
           name: doctor.full_name || 'OzoCare Doctor',
           email: doctor.email || user.email || 'care@ozomart.store'
         },
-        returnUrl: `https://ozomart.store/doctor?sub_cf_order=${newCfOrderId}`,
+        returnUrl: `https://ozomart.store/doctor?sub_cf_order=${newCfOrderId}&sub_id=${subRow.id}`,
         notes: {
           type: 'reception_desk_subscription',
           subscription_id: subRow.id,
@@ -479,15 +479,17 @@ Deno.serve(async (req: Request) => {
 
     // ── ACTION: verify_doctor_subscription_payment ───────────────────
     if (action === 'verify_doctor_subscription_payment') {
-      if (!subscriptionId) {
-        return jsonRes({ verified: false, error: 'subscriptionId is required' }, 400)
+      const cfOrderLookup = body.cfOrderId || ''
+      if (!subscriptionId && !cfOrderLookup) {
+        return jsonRes({ verified: false, error: 'subscriptionId or cfOrderId is required' }, 400)
       }
 
-      const { data: subRow, error: subErr } = await supabaseAdmin
+      const subQuery = supabaseAdmin
         .from('care_doctor_subscriptions')
         .select('*, care_doctors(*)')
-        .eq('id', subscriptionId)
-        .maybeSingle()
+      const { data: subRow, error: subErr } = await (subscriptionId
+        ? subQuery.eq('id', subscriptionId).maybeSingle()
+        : subQuery.eq('payment_order_id', cfOrderLookup).maybeSingle())
 
       if (subErr || !subRow || !subRow.care_doctors) {
         return jsonRes({ verified: false, error: 'Subscription order or doctor record not found' }, 404)

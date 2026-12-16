@@ -129,7 +129,7 @@ export const useCareStore = create((set, get) => ({
     set({ isLoadingDoctors: true })
     try {
       let query = supabase
-        .from('care_doctors')
+        .from('care_doctors_public')
         .select('*')
         .eq('is_verified', true)
         .order('rating', { ascending: false })
@@ -183,7 +183,7 @@ export const useCareStore = create((set, get) => ({
   getDoctorById: async (id) => {
     try {
       const { data, error } = await supabase
-        .from('care_doctors')
+        .from('care_doctors_public')
         .select('*')
         .eq('id', id)
         .single()
