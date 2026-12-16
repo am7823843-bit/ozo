@@ -131,7 +131,7 @@ export default function CareHeader() {
         </div>
       </div>
 
-      <header className={`sticky top-0 ${isProfileOpen ? 'z-[70]' : 'z-50'} bg-white/95 dark:bg-[#0c1015]/95 backdrop-blur-md border-b border-gray-200/90 dark:border-white/10 transition-colors py-3 md:py-4 pt-[env(safe-area-inset-top,0px)] shadow-xs`}>
+      <header className={`sticky top-0 ${isProfileOpen ? 'z-[70]' : 'z-50'} bg-white/95 dark:bg-[#0c1015]/95 backdrop-blur-md border-b border-gray-200/90 dark:border-white/10 transition-colors pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 md:pt-[calc(1rem+env(safe-area-inset-top,0px))] md:pb-4 shadow-xs`}>
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between gap-1.5 xs:gap-3 md:gap-4">
             
