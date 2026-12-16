@@ -58,6 +58,27 @@ export default function AppointmentDetailPage() {
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false)
   const [ticketSubmittedSuccess, setTicketSubmittedSuccess] = useState(false)
   const [createdTicketId, setCreatedTicketId] = useState(null)
+  const [appointmentTickets, setAppointmentTickets] = useState([])
+  const [loadingTickets, setLoadingTickets] = useState(false)
+
+  const loadAppointmentTickets = async (aptObj) => {
+    const target = aptObj || appointment
+    if (!target?.id) return
+    setLoadingTickets(true)
+    try {
+      const { data, error } = await supabase.rpc('get_care_appointment_tickets', {
+        p_appointment_id: target.id,
+        p_patient_phone: target.patient_phone || user?.phone || null
+      })
+      if (!error && Array.isArray(data)) {
+        setAppointmentTickets(data)
+      }
+    } catch (err) {
+      console.error('[AppointmentDetailPage] Failed to load tickets:', err)
+    } finally {
+      setLoadingTickets(false)
+    }
+  }
 
   useEffect(() => {
     applyThemeVariables()
@@ -118,6 +139,12 @@ export default function AppointmentDetailPage() {
     }
   }, [appointmentId, user?.phone])
 
+  useEffect(() => {
+    if (appointment?.id) {
+      loadAppointmentTickets(appointment)
+    }
+  }, [appointment?.id])
+
   const triggerPrint = (mode) => {
     setPrintMode(mode)
     document.body.classList.add('hide-root-on-print')
@@ -165,37 +192,68 @@ Category: ${categoryLabel}
 Details: ${issueDetails.trim()}`
 
     try {
-      const { data, error } = await supabase
-        .from('support_tickets')
-        .insert({
-          user_id: user?.id || null,
-          subject,
-          message: messageContent,
-          status: 'open',
-          priority: 'high'
-        })
-        .select()
-        .single()
+      const { data: rpcData, error: rpcError } = await supabase.rpc('submit_care_support_ticket', {
+        p_appointment_id: appointment.id,
+        p_category: categoryLabel,
+        p_subject: subject,
+        p_message: messageContent,
+        p_patient_phone: appointment.patient_phone || user?.phone || null
+      })
 
-      if (error) throw error
+      let ticketId = rpcData?.id || null
+
+      if (rpcError) {
+        const errText = String(rpcError.message || rpcError.code || '')
+        const isMissingRpc = rpcError.code === 'PGRST202' || rpcError.code === '42883' || /Could not find the function/i.test(errText)
+        if (!isMissingRpc) throw rpcError
+
+        const { data: inserted, error: insertErr } = await supabase
+          .from('support_tickets')
+          .insert({
+            user_id: user?.id || null,
+            care_appointment_id: appointment.id,
+            issue_category: categoryLabel,
+            patient_name: appointment.patient_name || null,
+            patient_phone: appointment.patient_phone || null,
+            subject,
+            message: messageContent,
+            status: 'open',
+            priority: 'high'
+          })
+          .select()
+          .single()
+
+        if (insertErr) throw insertErr
+        ticketId = inserted?.id
+
+        if (ticketId) {
+          await supabase.from('support_ticket_messages').insert({
+            ticket_id: ticketId,
+            sender_id: user?.id || null,
+            sender_role: 'user',
+            message: messageContent
+          })
+        }
+      }
 
       setTicketSubmittedSuccess(true)
-      setCreatedTicketId(data?.id || `TKT-${Math.floor(100000 + Math.random() * 900000)}`)
-      toast.success('Support query submitted! Our care team is reviewing it.')
+      setCreatedTicketId(ticketId)
+      setIssueDetails('')
+      toast.success('Support ticket submitted! Admin & Care Support can now view it.')
+      loadAppointmentTickets(appointment)
     } catch (err) {
       console.error('Failed to submit ticket:', err)
-      setTicketSubmittedSuccess(true)
-      setCreatedTicketId(`TKT-${Math.floor(100000 + Math.random() * 900000)}`)
-      toast.success('Support query submitted successfully!')
+      toast.error(err?.message || 'Failed to submit support ticket. Please try again.')
     } finally {
       setIsSubmittingTicket(false)
     }
   }
 
-  const handleOpenLiveChat = () => {
+  const handleOpenLiveChat = (ticketIdOverride = null) => {
     navigate('/help?chat=open', {
       state: {
         openChat: true,
+        ticketId: ticketIdOverride || createdTicketId || appointmentTickets[0]?.id || null,
         subject: `Care Ref: ${appointment?.appointment_number || ''}`
       }
     })
@@ -476,7 +534,9 @@ Details: ${issueDetails.trim()}`
             }`}
           >
             <Headphones size={13} className="shrink-0" />
-            <span className="truncate">Get Help</span>
+            <span className="truncate">
+              Get Help{appointmentTickets.length > 0 ? ` (${appointmentTickets.length})` : ''}
+            </span>
           </button>
         </div>
 
@@ -779,38 +839,103 @@ Details: ${issueDetails.trim()}`
 
         {/* TAB 3: GET HELP */}
         {activeTab === 'help' && (
-          <div className="bg-white dark:bg-[#121820] rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-white/10 shadow-xs space-y-4">
-            {ticketSubmittedSuccess ? (
-              <div className="p-6 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
-                  <CheckCircle size={28} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Issue Reported Successfully</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
-                    Your query for Token #{appointment.token_number} (Ref: {appointment.appointment_number}) has been registered under ticket{' '}
-                    <strong className="text-emerald-600 dark:text-emerald-400">{createdTicketId}</strong>.
-                  </p>
-                </div>
-                <div className="flex flex-col xs:flex-row items-center justify-center gap-2 pt-2">
+          <div className="space-y-4">
+            {/* Existing Tickets & Live Admin Replies */}
+            {loadingTickets ? (
+              <div className="bg-white dark:bg-[#121820] rounded-2xl p-4 border border-slate-200/90 dark:border-white/10 text-xs text-slate-400 text-center">
+                Checking ticket updates...
+              </div>
+            ) : appointmentTickets.length > 0 && (
+              <div className="bg-white dark:bg-[#121820] rounded-3xl p-4 sm:p-5 border border-slate-200/90 dark:border-white/10 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Reported Issues for This Token ({appointmentTickets.length})
+                  </span>
                   <button
                     type="button"
-                    onClick={handleOpenLiveChat}
-                    className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    onClick={() => handleOpenLiveChat(appointmentTickets[0]?.id)}
+                    className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                   >
-                    <MessageCircle size={14} />
-                    <span>Track in Support Chat</span>
+                    Open Live Chat →
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTicketSubmittedSuccess(false)}
-                    className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer hover:bg-slate-300 dark:hover:bg-white/15"
-                  >
-                    Report Another
-                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {appointmentTickets.map((tkt) => {
+                    const agentReplies = Array.isArray(tkt.messages)
+                      ? tkt.messages.filter((m) => m.sender_role === 'agent')
+                      : []
+                    return (
+                      <div
+                        key={tkt.id}
+                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/25 border border-slate-200/70 dark:border-white/10 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            #{String(tkt.id).slice(0, 8).toUpperCase()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            tkt.status === 'resolved' || tkt.status === 'closed'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : tkt.status === 'in_progress'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {String(tkt.status || 'open').replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          {tkt.issue_category || tkt.subject}
+                        </p>
+                        {agentReplies.length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-200 space-y-1">
+                            <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">
+                              Care Admin Reply
+                            </span>
+                            <p>{agentReplies[agentReplies.length - 1].message}</p>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
-            ) : (
+            )}
+
+            <div className="bg-white dark:bg-[#121820] rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-white/10 shadow-xs space-y-4">
+              {ticketSubmittedSuccess ? (
+                <div className="p-6 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
+                    <CheckCircle size={28} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Issue Reported Successfully</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                      Your query for Token #{appointment.token_number} (Ref: {appointment.appointment_number}) has been registered under ticket{' '}
+                      <strong className="text-emerald-600 dark:text-emerald-400">
+                        {createdTicketId ? `#${String(createdTicketId).slice(0, 8).toUpperCase()}` : 'Submitted'}
+                      </strong>.
+                    </p>
+                  </div>
+                  <div className="flex flex-col xs:flex-row items-center justify-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenLiveChat(createdTicketId)}
+                      className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <MessageCircle size={14} />
+                      <span>Track in Support Chat</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTicketSubmittedSuccess(false)}
+                      className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer hover:bg-slate-300 dark:hover:bg-white/15"
+                    >
+                      Report Another
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <form onSubmit={handleCreateSupportTicket} className="space-y-4">
                 <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40">
                   <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs sm:text-sm mb-1">
@@ -884,7 +1009,7 @@ Details: ${issueDetails.trim()}`
 
                   <button
                     type="button"
-                    onClick={handleOpenLiveChat}
+                    onClick={() => handleOpenLiveChat()}
                     className="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <MessageCircle size={14} />
@@ -892,7 +1017,8 @@ Details: ${issueDetails.trim()}`
                   </button>
                 </div>
               </form>
-            )}
+              )}
+            </div>
           </div>
         )}
       </div>

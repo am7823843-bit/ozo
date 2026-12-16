@@ -52,9 +52,31 @@ const Help = () => {
         navigate('/auth?redirect=/help?chat=open')
         return
       }
+      const targetTicketId = location.state?.ticketId || null
+      const stateSubject = location.state?.subject || ''
       setIsChatOpen(true)
-      setChatState('general_query_input')
-      
+
+      if (targetTicketId && user?.id) {
+        supabase
+          .from('support_tickets')
+          .select('id, subject, status, priority, created_at, order_id, care_appointment_id')
+          .eq('id', targetTicketId)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (data) {
+              loadTicketMessages(data)
+            } else {
+              fetchTickets()
+              setChatState('view_tickets')
+            }
+          })
+      } else if (stateSubject.startsWith('Care Ref:')) {
+        fetchTickets()
+        setChatState('view_tickets')
+      } else {
+        setChatState('general_query_input')
+      }
+
       // Clear URL search params/state so refreshing or history navigation doesn't force re-opening
       navigate('/help', { replace: true, state: {} })
     }
@@ -225,7 +247,7 @@ const Help = () => {
     try {
       const { data, error } = await supabase
         .from('support_tickets')
-        .select('id, subject, status, priority, created_at, updated_at, order_id')
+        .select('id, subject, status, priority, created_at, order_id, care_appointment_id')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
 
