@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom'
+import QRCode from 'react-qr-code'
+import { hasActiveReceptionSubscription } from '../../utils/receptionSubscription'
 import {
   ArrowLeft, Calendar, Clock, MapPin, Stethoscope, FileText,
   CheckCircle, ShoppingBag, Phone, Printer, Video, Paperclip,
@@ -1000,15 +1002,24 @@ Details: ${issueDetails.trim()}`
               </p>
             </div>
 
-            <div className="text-right">
-              <h3 className="text-sm font-extrabold text-gray-900 uppercase">
-                {doctor?.clinic_name || 'OzoCare Health Partner Clinic'}
-              </h3>
-              <p className="text-[11px] text-gray-600 max-w-[240px] leading-tight mt-0.5">
-                {doctor?.clinic_address || 'Aurangabad, Bihar'}
-              </p>
-              <div className="mt-2 inline-block px-2.5 py-1 bg-emerald-50 border border-emerald-300 rounded text-[10px] font-bold text-emerald-900">
-                DIGITAL PRESCRIPTION (e-Rx)
+            <div className="text-right flex items-start gap-3 justify-end">
+              {doctor?.clinic_logo_url && hasActiveReceptionSubscription(doctor) && (
+                <img
+                  src={doctor.clinic_logo_url}
+                  alt={doctor.clinic_name || 'Clinic Logo'}
+                  className="h-12 w-12 object-contain rounded border border-gray-200 p-1"
+                />
+              )}
+              <div>
+                <h3 className="text-sm font-extrabold text-gray-900 uppercase">
+                  {doctor?.clinic_name || 'OzoCare Health Partner Clinic'}
+                </h3>
+                <p className="text-[11px] text-gray-600 max-w-[240px] leading-tight mt-0.5">
+                  {doctor?.clinic_address || doctor?.city || 'Aurangabad, Bihar'}
+                </p>
+                <div className="mt-2 inline-block px-2.5 py-1 bg-emerald-50 border border-emerald-300 rounded text-[10px] font-bold text-emerald-900">
+                  DIGITAL PRESCRIPTION (e-Rx)
+                </div>
               </div>
             </div>
           </div>
@@ -1118,12 +1129,25 @@ Details: ${issueDetails.trim()}`
               <p>This is a valid e-Prescription under Indian Telemedicine Practice Guidelines 2020 &amp; IT Act 2000.</p>
             </div>
 
-            <div className="text-right">
-              <div className="inline-block border-b-2 border-gray-900 pb-1 mb-1 min-w-[160px] text-center">
-                <span className="text-xs font-bold text-emerald-800 italic">{formatDoctorName(doctor?.full_name)}</span>
+            <div className="flex items-end gap-4">
+              {doctor?.id && hasActiveReceptionSubscription(doctor) && (
+                <div className="text-center border border-gray-200 rounded p-1.5 bg-white">
+                  <QRCode
+                    value={`https://ozomart.store/care/doctor/${doctor.id}`}
+                    size={54}
+                  />
+                  <span className="block text-[8px] font-bold text-gray-500 mt-0.5 uppercase">
+                    Scan to Re-Book
+                  </span>
+                </div>
+              )}
+              <div className="text-right">
+                <div className="inline-block border-b-2 border-gray-900 pb-1 mb-1 min-w-[160px] text-center">
+                  <span className="text-xs font-bold text-emerald-800 italic">{formatDoctorName(doctor?.full_name)}</span>
+                </div>
+                <p className="text-[11px] font-bold text-gray-900">Authorized Digital Signature</p>
+                <p className="text-[9px] text-gray-500">Reg: {doctor?.council_registration_number || 'Registered Medical Practitioner'}</p>
               </div>
-              <p className="text-[11px] font-bold text-gray-900">Authorized Digital Signature</p>
-              <p className="text-[9px] text-gray-500">Reg: {doctor?.council_registration_number || 'Registered Medical Practitioner'}</p>
             </div>
           </div>
 

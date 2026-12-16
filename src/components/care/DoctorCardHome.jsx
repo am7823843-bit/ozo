@@ -9,20 +9,33 @@ import {
   ShieldCheck, 
   Clock, 
   Calendar,
-  Sparkles
+  Sparkles,
+  Video
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
-import { hasActiveReceptionSubscription, shouldShowPublicClinicAddress } from '../../utils/receptionSubscription'
+import {
+  hasActiveReceptionSubscription,
+  shouldShowPublicClinicAddress,
+  isInClinicAllowedForDoctor
+} from '../../utils/receptionSubscription'
 
 export default function DoctorCardHome({ doctor }) {
   const navigate = useNavigate()
-  const { themeConfig } = useCareStore()
+  const { themeConfig, clinicProFeatures } = useCareStore()
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
   const [imgError, setImgError] = useState(false)
 
   if (!doctor) return null
+
+  const isPro = hasActiveReceptionSubscription(doctor)
+  const inClinicAllowed = isInClinicAllowedForDoctor(doctor, clinicProFeatures)
+  const showPriorityBadge = isPro && clinicProFeatures?.pro_priority_listing_enabled !== false
+  const showAddress = shouldShowPublicClinicAddress(doctor, clinicProFeatures)
+  const displayFee = inClinicAllowed
+    ? (doctor.consultation_fee || 500)
+    : (doctor.teleconsult_fee || doctor.consultation_fee || 450)
 
   const handleCardClick = () => {
     navigate(`/care/doctor/${doctor.id}`)
@@ -102,7 +115,7 @@ export default function DoctorCardHome({ doctor }) {
 
               {/* Rating & Pro Clinic Badge */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {hasActiveReceptionSubscription(doctor) && (
+                {showPriorityBadge && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/30 font-display font-black text-[10px]">
                     <Sparkles size={10} /> Pro
                   </span>
@@ -137,12 +150,23 @@ export default function DoctorCardHome({ doctor }) {
           </div>
 
           <div className="flex items-start gap-2 text-slate-500 dark:text-slate-400">
-            <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
-            <span className="truncate leading-snug">
-              {shouldShowPublicClinicAddress(doctor)
-                ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
-                : `${doctor.city || activeCityName} • Full address on booking`}
-            </span>
+            {inClinicAllowed ? (
+              <>
+                <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
+                <span className="truncate leading-snug">
+                  {showAddress
+                    ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
+                    : `${doctor.city || activeCityName} • Street address on booking`}
+                </span>
+              </>
+            ) : (
+              <>
+                <Video size={14} className="text-sky-500 shrink-0 mt-0.5" />
+                <span className="truncate leading-snug font-semibold text-sky-600 dark:text-sky-400">
+                  Online Video Consultation Only
+                </span>
+              </>
+            )}
           </div>
 
           {/* Council & Availability Row */}
@@ -164,13 +188,15 @@ export default function DoctorCardHome({ doctor }) {
       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2 sm:gap-3">
         <div>
           <span className="text-[9px] xs:text-[10px] font-display font-bold uppercase tracking-wider text-slate-400 block leading-none">
-            Consultation Fee
+            {inClinicAllowed ? 'Consultation Fee' : 'Video Consult Fee'}
           </span>
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-lg xs:text-xl sm:text-2xl font-display font-black text-slate-900 dark:text-white leading-none">
-              ₹{doctor.consultation_fee || 500}
+              ₹{displayFee}
             </span>
-            <span className="text-[10px] xs:text-[11px] text-slate-400 font-medium">/ OPD</span>
+            <span className="text-[10px] xs:text-[11px] text-slate-400 font-medium">
+              {inClinicAllowed ? '/ OPD' : '/ Video'}
+            </span>
           </div>
         </div>
 
@@ -178,7 +204,7 @@ export default function DoctorCardHome({ doctor }) {
           type="button"
           onClick={(e) => {
             e.stopPropagation()
-            navigate(`/care/book-appointment/${doctor.id}`)
+            navigate(`/care/book-appointment/${doctor.id}?mode=${inClinicAllowed ? 'opd' : 'video'}`)
           }}
           style={{ 
             backgroundColor: themeConfig?.primary || '#059669',

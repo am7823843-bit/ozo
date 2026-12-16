@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
+import QRCode from 'react-qr-code'
 import { FileText, Search, Calendar, Pill, Printer, Edit2, Share2, Activity, FlaskConical } from 'lucide-react'
+import { hasActiveReceptionSubscription } from '../../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 export default function PrescriptionsVaultView({
@@ -190,11 +192,20 @@ export default function PrescriptionsVaultView({
       {/* A4 Printable Letterhead Portal */}
       {printingRx && typeof document !== 'undefined' && createPortal(
         <div id="print-doctor-rx-container" className="hidden print:block bg-white text-gray-900 p-8 font-sans max-w-[820px] mx-auto">
-          <div className="border-b-2 border-emerald-600 pb-4 mb-6 flex justify-between items-start">
-            <div>
-              <h1 className="text-2xl font-black text-emerald-700">{doctor?.clinic_name || 'OzoCare Medical Clinic'}</h1>
-              <p className="text-sm text-gray-600 mt-0.5">{doctor?.clinic_address || doctor?.city || ''}</p>
-              {doctor?.phone && <p className="text-xs text-gray-500 mt-0.5">Ph: {doctor.phone}</p>}
+          <div className="border-b-2 border-emerald-600 pb-4 mb-6 flex justify-between items-start gap-4">
+            <div className="flex items-start gap-3">
+              {doctor?.clinic_logo_url && hasActiveReceptionSubscription(doctor) && (
+                <img
+                  src={doctor.clinic_logo_url}
+                  alt={doctor.clinic_name || 'Clinic Logo'}
+                  className="h-14 w-14 object-contain rounded border border-gray-200 p-1"
+                />
+              )}
+              <div>
+                <h1 className="text-2xl font-black text-emerald-700">{doctor?.clinic_name || 'OzoCare Medical Clinic'}</h1>
+                <p className="text-sm text-gray-600 mt-0.5">{doctor?.clinic_address || doctor?.city || ''}</p>
+                {doctor?.phone && <p className="text-xs text-gray-500 mt-0.5">Ph: {doctor.phone}</p>}
+              </div>
             </div>
             <div className="text-right">
               <p className="text-lg font-black text-gray-900">{doctorDisplayName}</p>
@@ -276,16 +287,24 @@ export default function PrescriptionsVaultView({
 
           <div className="flex justify-between items-end pt-6 border-t border-gray-300">
             <p className="text-xs text-gray-500">Generated via OzoCare Clinical Workstation • ozomart.store/care</p>
-            <div className="text-right">
-              {(printingRx.doctor_signature_url || doctor?.signature_url) && (
-                <img
-                  src={printingRx.doctor_signature_url || doctor.signature_url}
-                  alt="Signature"
-                  className="h-12 ml-auto mb-1 object-contain"
-                />
+            <div className="flex items-end gap-4">
+              {doctor?.id && hasActiveReceptionSubscription(doctor) && (
+                <div className="text-center border border-gray-200 rounded p-1.5 bg-white">
+                  <QRCode value={`https://ozomart.store/care/doctor/${doctor.id}`} size={52} />
+                  <span className="block text-[8px] font-bold text-gray-500 mt-0.5 uppercase">Re-Book</span>
+                </div>
               )}
-              <p className="font-bold text-sm">{doctorDisplayName}</p>
-              <p className="text-xs text-gray-500">Authorized Digital Signature</p>
+              <div className="text-right">
+                {(printingRx.doctor_signature_url || doctor?.signature_url) && (
+                  <img
+                    src={printingRx.doctor_signature_url || doctor.signature_url}
+                    alt="Signature"
+                    className="h-12 ml-auto mb-1 object-contain"
+                  />
+                )}
+                <p className="font-bold text-sm">{doctorDisplayName}</p>
+                <p className="text-xs text-gray-500">Authorized Digital Signature</p>
+              </div>
             </div>
           </div>
         </div>,

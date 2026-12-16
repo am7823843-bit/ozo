@@ -38,6 +38,11 @@ import {
   isDateAvailableForDoctor,
   isSessionEndedToday
 } from '../../utils/doctorSchedule'
+import {
+  DEFAULT_CLINIC_PRO_FEATURES,
+  isInClinicAllowedForDoctor,
+  shouldShowPublicClinicAddress
+} from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 export default function BookAppointment() {
@@ -88,7 +93,8 @@ export default function BookAppointment() {
     cashfree_enabled: false,
     razorpay_enabled: false,
     pay_at_clinic_enabled: true,
-    teleconsult_prepaid_only: true
+    teleconsult_prepaid_only: true,
+    clinic_pro_features: DEFAULT_CLINIC_PRO_FEATURES
   })
   const [paymentChoice, setPaymentChoice] = useState('pay_at_clinic') // 'online' | 'pay_at_clinic'
 
@@ -143,12 +149,20 @@ export default function BookAppointment() {
   const sessionsList = doctorSchedule.sessions
   const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor)
   const selectedWeekday = getWeekdayShortForDate(selectedDate)
+  const inClinicAllowed = !doctor || isInClinicAllowedForDoctor(doctor, paymentConfig?.clinic_pro_features)
+  const showPreBookingAddress = doctor && shouldShowPublicClinicAddress(doctor, paymentConfig?.clinic_pro_features)
 
   useEffect(() => {
-    if (doctor && !doctorSchedule.videoEnabled && consultationType === 'teleconsult') {
+    if (doctor && !inClinicAllowed && consultationType === 'clinic_visit') {
+      setConsultationType('teleconsult')
+    }
+  }, [doctor, inClinicAllowed, consultationType])
+
+  useEffect(() => {
+    if (doctor && inClinicAllowed && !doctorSchedule.videoEnabled && consultationType === 'teleconsult') {
       setConsultationType('clinic_visit')
     }
-  }, [doctor, doctorSchedule.videoEnabled, consultationType])
+  }, [doctor, inClinicAllowed, doctorSchedule.videoEnabled, consultationType])
 
   const getSessionStatus = (session) => {
     let bookedCount = 0
@@ -569,18 +583,29 @@ export default function BookAppointment() {
                   <span className="font-semibold">{doctor.clinic_name}</span>
                 </div>
 
-                <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
-                  <MapPin size={15} className="text-slate-400 shrink-0 mt-0.5" />
-                  <span className="leading-snug">
-                    {doctor.clinic_address
-                      ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
-                      : `${doctor.city || activeCityName} (Full street address & map unlocked after booking)`}
-                  </span>
-                </div>
+                {inClinicAllowed ? (
+                  <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
+                    <MapPin size={15} className="text-slate-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">
+                      {showPreBookingAddress
+                        ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
+                        : `${doctor.city || activeCityName} (Full street address unlocked after booking)`}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 text-sky-600 dark:text-sky-400">
+                    <Video size={15} className="shrink-0 mt-0.5" />
+                    <span className="leading-snug font-semibold">Online Video Consultation Only</span>
+                  </div>
+                )}
 
                 <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
                   <Clock size={15} className="text-slate-400 shrink-0 mt-0.5" />
-                  <span>OPD Hours: 10:00 AM – 08:30 PM (Mon – Sat)</span>
+                  <span>
+                    {inClinicAllowed
+                      ? `Hours: ${doctorSchedule.activeDays.join(', ')}`
+                      : `Video Hours: ${doctorSchedule.activeDays.join(', ')}`}
+                  </span>
                 </div>
               </div>
 
@@ -654,31 +679,36 @@ export default function BookAppointment() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
-                      onClick={() => setConsultationType('clinic_visit')}
+                      disabled={!inClinicAllowed}
+                      onClick={() => inClinicAllowed && setConsultationType('clinic_visit')}
                       className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                        consultationType === 'clinic_visit'
-                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+                        !inClinicAllowed
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
+                          : consultationType === 'clinic_visit'
+                            ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm ring-2 ring-emerald-500/20'
+                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
                       }`}
                     >
                       <div className={`p-2.5 rounded-xl shrink-0 ${
-                        consultationType === 'clinic_visit'
+                        consultationType === 'clinic_visit' && inClinicAllowed
                           ? 'bg-emerald-600 text-white'
                           : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
                       }`}>
                         <Building2 size={20} />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-display font-black text-sm text-slate-900 dark:text-white">
                             Clinic Visit
                           </span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                            ₹{doctor.consultation_fee || 500}
+                            {inClinicAllowed ? `₹${doctor.consultation_fee || 500}` : 'Video Only'}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                          Meet doctor at {doctor.clinic_name || 'clinic'}.
+                          {inClinicAllowed
+                            ? `Meet doctor at ${doctor.clinic_name || 'clinic'}.`
+                            : 'In-clinic visits unavailable; book Video Call.'}
                         </p>
                       </div>
                     </button>

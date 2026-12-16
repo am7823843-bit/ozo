@@ -9,12 +9,15 @@ import {
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
+import { supabase } from '../../lib/supabase'
 import DoctorReviewsComponent from '../../components/care/DoctorReviewsComponent'
 import { buildBookableSlotsForDoctor } from '../../utils/doctorSchedule'
 import {
+  DEFAULT_CLINIC_PRO_FEATURES,
   shouldShowReceptionDesk,
   shouldShowPublicClinicAddress,
-  hasActiveReceptionSubscription
+  hasActiveReceptionSubscription,
+  isInClinicAllowedForDoctor
 } from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
@@ -22,11 +25,12 @@ export default function DoctorProfilePage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { user } = useAuthStore()
-  const { getDoctorById, themeConfig, applyThemeVariables } = useCareStore()
+  const { getDoctorById, fetchCarePaymentConfig, themeConfig, applyThemeVariables } = useCareStore()
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
 
   const [doctor, setDoctor] = useState(null)
+  const [proFeatures, setProFeatures] = useState(DEFAULT_CLINIC_PRO_FEATURES)
   const [isLoading, setIsLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('about') // 'about' | 'clinic' | 'pricing' | 'reviews'
   const [selectedConsultMode, setSelectedConsultMode] = useState('opd') // 'opd' | 'video'
@@ -37,12 +41,34 @@ export default function DoctorProfilePage() {
     applyThemeVariables()
     const loadDoctor = async () => {
       setIsLoading(true)
-      const data = await getDoctorById(id)
+      const [data, payCfg] = await Promise.all([
+        getDoctorById(id),
+        fetchCarePaymentConfig()
+      ])
+      const feat = payCfg?.clinic_pro_features || DEFAULT_CLINIC_PRO_FEATURES
+      setProFeatures(feat)
       setDoctor(data)
+      if (data && !isInClinicAllowedForDoctor(data, feat)) {
+        setSelectedConsultMode('video')
+      }
+      if (data?.id) {
+        supabase.rpc('track_care_doctor_event', {
+          p_doctor_id: data.id,
+          p_event: 'profile_view'
+        }).catch(() => {})
+      }
       setIsLoading(false)
     }
     if (id) loadDoctor()
   }, [id])
+
+  const trackClickEvent = (eventType) => {
+    if (!doctor?.id) return
+    supabase.rpc('track_care_doctor_event', {
+      p_doctor_id: doctor.id,
+      p_event: eventType
+    }).catch(() => {})
+  }
 
   const handleShare = () => {
     const docTitle = doctor?.full_name?.startsWith('Dr.') ? doctor?.full_name : `Dr. ${doctor?.full_name}`
@@ -132,14 +158,24 @@ export default function DoctorProfilePage() {
 
   const focusAreas = getSpecialtyFocusAreas(doctor.specialty_slug)
 
-  // Real timings from database
+  // Real timings & Pro feature gates
   const scheduleMeta = buildBookableSlotsForDoctor(doctor)
   const morningTiming = scheduleMeta.morningLabel
   const eveningTiming = scheduleMeta.eveningLabel
   const availableDays = scheduleMeta.activeDays.join(', ')
+  const isProDoctor = hasActiveReceptionSubscription(doctor)
+  const inClinicAllowed = isInClinicAllowedForDoctor(doctor, proFeatures)
+  const showPriorityBadge = isProDoctor && proFeatures?.pro_priority_listing_enabled !== false
+  const showContactBtns = shouldShowReceptionDesk(doctor, proFeatures)
+  const showPublicAddress = shouldShowPublicClinicAddress(doctor, proFeatures)
+  const effectiveConsultMode = inClinicAllowed ? selectedConsultMode : 'video'
+  const clinicPhotos = Array.isArray(doctor.clinic_photos) ? doctor.clinic_photos : []
+  const mapsDirectionsUrl = doctor.clinic_lat && doctor.clinic_lng
+    ? `https://maps.google.com/?q=${doctor.clinic_lat},${doctor.clinic_lng}`
+    : `https://maps.google.com/?q=${encodeURIComponent(`${doctor.clinic_name || ''} ${doctor.clinic_address || ''} ${doctor?.city || activeCityName}`)}`
 
   // Fee calculation based on selected mode
-  const currentFee = selectedConsultMode === 'opd' 
+  const currentFee = effectiveConsultMode === 'opd'
     ? (doctor.consultation_fee || 500)
     : (doctor.teleconsult_fee || doctor.consultation_fee || 450)
 
@@ -244,7 +280,7 @@ export default function DoctorProfilePage() {
                     <CheckCircle2 size={17} className="text-emerald-500 shrink-0" title="Medical Council Verified" />
                   </h1>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {hasActiveReceptionSubscription(doctor) && (
+                    {showPriorityBadge && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-display font-black text-teal-600 dark:text-teal-300 bg-teal-500/15 px-2 py-0.5 rounded-full border border-teal-500/30 shrink-0">
                         Pro Clinic
                       </span>
@@ -292,9 +328,11 @@ export default function DoctorProfilePage() {
             <div className="w-full md:w-auto shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-white/5">
               <div className="grid grid-cols-3 md:grid-cols-3 gap-2">
                 <div className="px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-center md:text-left">
-                  <span className="text-[9px] sm:text-[10px] uppercase font-display font-bold text-slate-400 block tracking-wider">Clinic Fee</span>
+                  <span className="text-[9px] sm:text-[10px] uppercase font-display font-bold text-slate-400 block tracking-wider">
+                    {inClinicAllowed ? 'Clinic Fee' : 'Video Fee'}
+                  </span>
                   <div className="text-sm sm:text-base font-display font-black text-slate-900 dark:text-white leading-tight mt-0.5">
-                    ₹{doctor.consultation_fee || 500}
+                    ₹{inClinicAllowed ? (doctor.consultation_fee || 500) : (doctor.teleconsult_fee || doctor.consultation_fee || 450)}
                   </div>
                 </div>
 
@@ -306,7 +344,9 @@ export default function DoctorProfilePage() {
                 </div>
 
                 <div className="px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-center md:text-left">
-                  <span className="text-[9px] sm:text-[10px] uppercase font-display font-bold text-slate-400 block tracking-wider">OPD Today</span>
+                  <span className="text-[9px] sm:text-[10px] uppercase font-display font-bold text-slate-400 block tracking-wider">
+                    {inClinicAllowed ? 'OPD Today' : 'Video Consult'}
+                  </span>
                   <div className="text-sm sm:text-base font-display font-black text-emerald-600 dark:text-emerald-400 flex items-center justify-center md:justify-start gap-1 leading-tight mt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                     <span>Open</span>
@@ -482,18 +522,42 @@ export default function DoctorProfilePage() {
                       <p className="text-xs font-sans text-slate-600 dark:text-slate-300 flex items-start gap-1.5 leading-relaxed">
                         <MapPin size={15} className="text-emerald-500 shrink-0 mt-0.5" />
                         <span>
-                          {shouldShowPublicClinicAddress(doctor)
+                          {showPublicAddress
                             ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
-                            : `${doctor.city || activeCityName} — Exact street address & landmark revealed upon token booking`}
+                            : inClinicAllowed
+                              ? `${doctor.city || activeCityName} — Exact street address revealed upon token booking`
+                              : `${doctor.city || activeCityName} — Online Video Consultations active`}
                         </span>
                       </p>
-                      {shouldShowPublicClinicAddress(doctor) && doctor.landmark && (
+                      {showPublicAddress && doctor.landmark && (
                         <p className="text-[11px] text-slate-400">
                           Landmark: {doctor.landmark}
                         </p>
                       )}
                     </div>
                   </div>
+
+                  {/* Clinic Photo Gallery (Clinic Pro) */}
+                  {clinicPhotos.length > 0 && (
+                    <div className="pt-3 border-t border-slate-200/60 dark:border-white/5 space-y-2">
+                      <span className="text-[11px] font-display font-bold uppercase tracking-wider text-slate-400 block">
+                        Clinic Photos
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {clinicPhotos.slice(0, 4).map((photoUrl, idx) => (
+                          <a
+                            key={idx}
+                            href={photoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-black/10 hover:opacity-90 transition-opacity"
+                          >
+                            <img src={photoUrl} alt={`${doctor.clinic_name || 'Clinic'} ${idx + 1}`} className="w-full h-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Consultation Timings Grid from Real Database */}
                   <div className="pt-4 border-t border-slate-200/60 dark:border-white/5 space-y-3">
@@ -504,25 +568,31 @@ export default function DoctorProfilePage() {
                       <span className="text-slate-600 dark:text-slate-300 font-semibold">{availableDays}</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
-                        <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
-                          <Clock size={13} className="text-emerald-500" /> Morning Clinic
-                        </span>
-                        <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
-                          {morningTiming}
-                        </p>
-                      </div>
+                    {inClinicAllowed ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
+                          <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
+                            <Clock size={13} className="text-emerald-500" /> Morning Clinic
+                          </span>
+                          <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
+                            {morningTiming}
+                          </p>
+                        </div>
 
-                      <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
-                        <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
-                          <Clock size={13} className="text-emerald-500" /> Evening Clinic
-                        </span>
-                        <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
-                          {eveningTiming}
-                        </p>
+                        <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
+                          <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
+                            <Clock size={13} className="text-emerald-500" /> Evening Clinic
+                          </span>
+                          <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
+                            {eveningTiming}
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 font-semibold">
+                        Only Online Video Consultations are open for this practitioner right now. In-Clinic OPD timings are currently not listed.
+                      </div>
+                    )}
 
                     <div className="p-3 bg-sky-50/70 dark:bg-sky-500/[0.06] rounded-xl border border-sky-200/70 dark:border-sky-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
@@ -541,12 +611,13 @@ export default function DoctorProfilePage() {
                     </div>
                   </div>
 
-                  {/* Contact & Map Directions (Paid Reception Desk Subscription Gate) */}
+                  {/* Contact & Map Directions (Paid Clinic Pro Subscription Gate) */}
                   <div className="pt-3 border-t border-slate-200/60 dark:border-white/5 flex flex-wrap items-center justify-between gap-3">
-                    {shouldShowReceptionDesk(doctor) ? (
+                    {showContactBtns ? (
                       <div className="flex items-center gap-2">
                         <a
                           href={`tel:${doctor.phone}`}
+                          onClick={() => trackClickEvent('call_click')}
                           className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs flex items-center gap-2 transition-all shadow-sm active:scale-95"
                         >
                           <Phone size={14} />
@@ -557,6 +628,7 @@ export default function DoctorProfilePage() {
                           href={`https://wa.me/91${doctor.phone}?text=${encodeURIComponent(`Hi ${doctorDisplayName}, I am inquiring about OPD token availability via OzoCare.`)}`}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={() => trackClickEvent('whatsapp_click')}
                           className="px-4 py-2.5 rounded-xl bg-teal-600/10 hover:bg-teal-600/20 text-teal-700 dark:text-teal-300 font-display font-bold text-xs flex items-center gap-2 transition-all border border-teal-500/20 active:scale-95"
                         >
                           <MessageSquare size={14} />
@@ -570,22 +642,23 @@ export default function DoctorProfilePage() {
                       </div>
                     )}
 
-                    {shouldShowPublicClinicAddress(doctor) ? (
+                    {showPublicAddress ? (
                       <a
-                        href={`https://maps.google.com/?q=${encodeURIComponent(`${doctor.clinic_name || ''} ${doctor.clinic_address || ''} ${doctor?.city || activeCityName}`)}`}
+                        href={mapsDirectionsUrl}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={() => trackClickEvent('directions_click')}
                         className="px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-display font-bold text-xs flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm"
                       >
                         <Navigation size={13} />
                         <span>Directions in Google Maps</span>
                       </a>
-                    ) : (
+                    ) : inClinicAllowed ? (
                       <span className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 text-[11px] font-bold flex items-center gap-1.5 border border-slate-200/70 dark:border-white/10">
                         <Navigation size={12} className="text-emerald-500" />
                         <span>Directions unlocked on booking</span>
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
@@ -733,7 +806,7 @@ export default function DoctorProfilePage() {
                     Book Consultation
                   </h3>
                   <p className="text-[11px] sm:text-xs text-slate-400 font-sans">
-                    {selectedConsultMode === 'video'
+                    {effectiveConsultMode === 'video'
                       ? 'Private Encrypted Video • Rx Included'
                       : 'Guaranteed OPD Token • Live Queue'}
                   </p>
@@ -751,22 +824,27 @@ export default function DoctorProfilePage() {
               <div className="grid grid-cols-2 gap-2 text-xs font-sans">
                 <button
                   type="button"
-                  onClick={() => setSelectedConsultMode('opd')}
-                  className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border cursor-pointer ${
-                    selectedConsultMode === 'opd'
-                      ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm'
-                      : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300'
+                  disabled={!inClinicAllowed}
+                  onClick={() => inClinicAllowed && setSelectedConsultMode('opd')}
+                  className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border ${
+                    !inClinicAllowed
+                      ? 'bg-slate-50/50 dark:bg-white/[0.015] border-slate-200/50 dark:border-white/5 opacity-55 cursor-not-allowed'
+                      : effectiveConsultMode === 'opd'
+                        ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm cursor-pointer'
+                        : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300 cursor-pointer'
                   }`}
                 >
                   <span className={`text-[10px] font-bold flex items-center gap-1 ${
-                    selectedConsultMode === 'opd' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                    effectiveConsultMode === 'opd' && inClinicAllowed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
                   }`}>
                     <Building2 size={12} className="shrink-0" /> In-Clinic OPD
                   </span>
                   <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
                     ₹{doctor.consultation_fee || 500}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-tight">Pay at clinic</p>
+                  <p className="text-[10px] text-slate-400 leading-tight">
+                    {inClinicAllowed ? 'Pay at clinic' : 'Video Only'}
+                  </p>
                 </button>
 
                 <button
@@ -776,13 +854,13 @@ export default function DoctorProfilePage() {
                   className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border ${
                     !scheduleMeta.videoEnabled
                       ? 'bg-slate-50/50 dark:bg-white/[0.015] border-slate-200/50 dark:border-white/5 opacity-55 cursor-not-allowed'
-                      : selectedConsultMode === 'video'
+                      : effectiveConsultMode === 'video'
                         ? 'bg-sky-500/10 border-sky-500/50 shadow-sm cursor-pointer'
                         : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300 cursor-pointer'
                   }`}
                 >
                   <span className={`text-[10px] font-bold flex items-center gap-1 ${
-                    selectedConsultMode === 'video' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400'
+                    effectiveConsultMode === 'video' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400'
                   }`}>
                     <Video size={12} className="shrink-0" /> Video Call
                   </span>
@@ -799,7 +877,7 @@ export default function DoctorProfilePage() {
               <div className="grid grid-cols-2 gap-1.5 sm:hidden text-[11px] text-slate-600 dark:text-slate-300 font-sans">
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
                   <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
-                  <span className="truncate">{selectedConsultMode === 'video' ? 'Instant Confirm' : 'Zero Advance'}</span>
+                  <span className="truncate">{effectiveConsultMode === 'video' ? 'Instant Confirm' : 'Zero Advance'}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
                   <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
@@ -820,7 +898,7 @@ export default function DoctorProfilePage() {
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
                   <span>
-                    {selectedConsultMode === 'video'
+                    {effectiveConsultMode === 'video'
                       ? <><strong>Instant Slot Confirm</strong> — Encrypted video room</>
                       : <><strong>Zero Advance Required</strong> — Pay fee at clinic</>}
                   </span>
@@ -843,10 +921,10 @@ export default function DoctorProfilePage() {
               <div className="pt-0.5">
                 <button
                   type="button"
-                  onClick={() => navigate(`/care/book-appointment/${doctor.id}?mode=${selectedConsultMode}`)}
+                  onClick={() => navigate(`/care/book-appointment/${doctor.id}?mode=${effectiveConsultMode}`)}
                   className="w-full py-3.5 px-5 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-black text-sm shadow-lg shadow-emerald-950/20 transition-all transform active:scale-98 flex items-center justify-center gap-2 hover:brightness-105 cursor-pointer"
                 >
-                  <span>Book Token / Appointment</span>
+                  <span>{effectiveConsultMode === 'video' ? 'Book Video Consultation' : 'Book Token / Appointment'}</span>
                   <ChevronRight size={18} />
                 </button>
                 <p className="hidden sm:block text-center text-[11px] text-slate-400 mt-2">
@@ -854,8 +932,8 @@ export default function DoctorProfilePage() {
                 </p>
               </div>
 
-              {/* Reception / WhatsApp Desk (requires active Reception Desk subscription + doctor opt-in) */}
-              {shouldShowReceptionDesk(doctor) ? (
+              {/* Reception / WhatsApp Desk (requires active Clinic Pro subscription + doctor opt-in) */}
+              {showContactBtns ? (
                 <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-white/5 space-y-2">
                   <span className="text-[10px] sm:text-[11px] font-display font-bold text-slate-400 uppercase tracking-wider block">
                     Clinic Reception Desk
@@ -863,6 +941,7 @@ export default function DoctorProfilePage() {
                   <div className="grid grid-cols-2 gap-2">
                     <a
                       href={`tel:${doctor.phone}`}
+                      onClick={() => trackClickEvent('call_click')}
                       className="py-2 sm:py-2.5 px-3 rounded-xl border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Phone size={13} className="text-emerald-500" />
@@ -873,6 +952,7 @@ export default function DoctorProfilePage() {
                       href={`https://wa.me/91${doctor.phone}?text=${encodeURIComponent(`Hi ${doctorDisplayName}, I want to check OPD consultation token availability.`)}`}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => trackClickEvent('whatsapp_click')}
                       className="py-2 sm:py-2.5 px-3 rounded-xl border border-teal-500/20 bg-teal-500/5 hover:bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <MessageSquare size={13} className="text-teal-500" />
@@ -897,19 +977,23 @@ export default function DoctorProfilePage() {
       {/* 5. MOBILE BOTTOM STICKY BOOKING STRIP */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#121820]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/10 p-3 sm:hidden shadow-2xl flex items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">Consultation Fee</span>
+          <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">
+            {effectiveConsultMode === 'video' ? 'Video Fee' : 'Consultation Fee'}
+          </span>
           <div className="text-xl font-display font-black text-slate-900 dark:text-white">
             ₹{currentFee}
           </div>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">Pay at Clinic</span>
+          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">
+            {effectiveConsultMode === 'video' ? 'Online Video Call' : 'Pay at Clinic'}
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={() => navigate(`/care/book-appointment/${doctor.id}?mode=${selectedConsultMode}`)}
+          onClick={() => navigate(`/care/book-appointment/${doctor.id}?mode=${effectiveConsultMode}`)}
           className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/20 active:scale-95 transition-all"
         >
-          <span>Book OPD Token</span>
+          <span>{effectiveConsultMode === 'video' ? 'Book Video Call' : 'Book OPD Token'}</span>
           <ChevronRight size={16} />
         </button>
       </div>

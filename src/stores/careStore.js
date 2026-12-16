@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { uploadCareAssetWithOverflow } from '../utils/careVault'
+import { DEFAULT_CLINIC_PRO_FEATURES, normalizeReceptionConfig } from '../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 import { CARE_SPECIALTIES } from '../utils/careIcons'
 
@@ -35,6 +36,7 @@ export const useCareStore = create((set, get) => ({
   selectedSpecialty: 'all',
   searchQuery: '',
   isLoadingDoctors: false,
+  clinicProFeatures: DEFAULT_CLINIC_PRO_FEATURES,
 
   // Appointments
   myAppointments: [],
@@ -128,12 +130,23 @@ export const useCareStore = create((set, get) => ({
   fetchDoctors: async (specialtySlug = null, search = '') => {
     set({ isLoadingDoctors: true })
     try {
+      const cfgRes = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'care_payment_config')
+        .maybeSingle()
+
+      const proFeat = normalizeReceptionConfig(cfgRes?.data?.value).features
+
       let query = supabase
         .from('care_doctors_public')
         .select('*')
         .eq('is_verified', true)
-        .order('is_reception_pro', { ascending: false })
-        .order('rating', { ascending: false })
+
+      if (proFeat.pro_priority_listing_enabled !== false) {
+        query = query.order('is_reception_pro', { ascending: false })
+      }
+      query = query.order('rating', { ascending: false })
 
       if (specialtySlug && specialtySlug !== 'all') {
         const spec = CARE_SPECIALTIES.find(s => s.slug === specialtySlug || (s.aliases && s.aliases.includes(specialtySlug)))
@@ -160,7 +173,7 @@ export const useCareStore = create((set, get) => ({
       const { data, error } = await query
 
       if (error) throw error
-      set({ doctors: data || [] })
+      set({ doctors: data || [], clinicProFeatures: proFeat })
       return data || []
     } catch (err) {
       console.error('[OzoCare] Error fetching doctors:', err)
@@ -336,6 +349,8 @@ export const useCareStore = create((set, get) => ({
 
       const carePaymentCfg = data?.find((r) => r.key === 'care_payment_config')?.value || {}
       const platformCfg = data?.find((r) => r.key === 'platform_config')?.value || {}
+      const proFeat = normalizeReceptionConfig(carePaymentCfg).features
+      set({ clinicProFeatures: proFeat })
       const onlineEnabled = !!carePaymentCfg.online_payment_enabled
       return {
         online_payment_enabled: onlineEnabled,
@@ -343,7 +358,8 @@ export const useCareStore = create((set, get) => ({
         razorpay_enabled: onlineEnabled && !!carePaymentCfg.razorpay_enabled,
         pay_at_clinic_enabled: carePaymentCfg.pay_at_clinic_enabled !== false,
         teleconsult_prepaid_only: carePaymentCfg.teleconsult_prepaid_only !== false,
-        commission_pct: Number(carePaymentCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5)
+        commission_pct: Number(carePaymentCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5),
+        clinic_pro_features: proFeat
       }
     } catch (err) {
       console.warn('[OzoCare] Failed to load care payment config:', err)
@@ -353,7 +369,8 @@ export const useCareStore = create((set, get) => ({
         razorpay_enabled: false,
         pay_at_clinic_enabled: true,
         teleconsult_prepaid_only: true,
-        commission_pct: 5
+        commission_pct: 5,
+        clinic_pro_features: DEFAULT_CLINIC_PRO_FEATURES
       }
     }
   },
