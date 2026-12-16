@@ -37,7 +37,8 @@ import {
   Headphones,
   MessageCircle,
   Send,
-  AlertTriangle
+  AlertTriangle,
+  Pencil
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecording } from '../../utils/careVault'
@@ -157,6 +158,11 @@ export default function CareManageAdmin() {
   const [loadingIssueMessages, setLoadingIssueMessages] = useState(false)
   const [adminReplyText, setAdminReplyText] = useState('')
   const [sendingIssueReply, setSendingIssueReply] = useState(false)
+
+  // Edit Existing Doctor Modal State (Admin can edit locked credentials & operational details)
+  const [editingDoctor, setEditingDoctor] = useState(null)
+  const [isSavingEditDoctor, setIsSavingEditDoctor] = useState(false)
+  const [isUploadingEditCert, setIsUploadingEditCert] = useState(false)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -607,6 +613,87 @@ export default function CareManageAdmin() {
       toast.error('Failed to add doctor: ' + (err.message || 'Error'))
     } finally {
       setIsSubmittingDoctor(false)
+    }
+  }
+
+  const openEditDoctorModal = (doc) => {
+    setEditingDoctor({
+      id: doc.id,
+      full_name: doc.full_name || '',
+      qualification: doc.qualification || 'MBBS',
+      specialty_slug: doc.specialty_slug || 'general-physician',
+      experience_years: doc.experience_years ?? 0,
+      council_registration_number: doc.council_registration_number || doc.registration_number || '',
+      council_state: doc.council_state || 'Bihar',
+      hpr_id: doc.hpr_id || '',
+      council_certificate_url: doc.council_certificate_url || '',
+      clinic_name: doc.clinic_name || '',
+      clinic_address: doc.clinic_address || '',
+      city: doc.city || activeCityName,
+      phone: doc.phone || '',
+      email: doc.email || '',
+      consultation_fee: doc.consultation_fee ?? 500,
+      teleconsult_fee: doc.teleconsult_fee ?? doc.consultation_fee ?? 450,
+      bio: doc.bio || '',
+      verification_notes: doc.verification_notes || '',
+      is_verified: Boolean(doc.is_verified),
+      verified_at: doc.verified_at || null
+    })
+  }
+
+  const handleSaveEditedDoctor = async (e) => {
+    e.preventDefault()
+    if (!editingDoctor?.id) return
+    if (!editingDoctor.full_name.trim()) {
+      toast.error('Doctor full name is required')
+      return
+    }
+    setIsSavingEditDoctor(true)
+    try {
+      const nextVerified = Boolean(editingDoctor.is_verified)
+      const nextVerifiedAt = nextVerified
+        ? (editingDoctor.verified_at || new Date().toISOString())
+        : null
+
+      const payload = {
+        full_name: editingDoctor.full_name.trim(),
+        qualification: editingDoctor.qualification.trim() || 'MBBS',
+        specialty_slug: editingDoctor.specialty_slug || 'general-physician',
+        experience_years: Math.max(0, parseInt(editingDoctor.experience_years, 10) || 0),
+        council_registration_number: editingDoctor.council_registration_number.trim() || null,
+        council_state: editingDoctor.council_state || 'Bihar',
+        hpr_id: editingDoctor.hpr_id.trim() || null,
+        council_certificate_url: editingDoctor.council_certificate_url.trim() || null,
+        clinic_name: editingDoctor.clinic_name.trim() || 'OPD Clinic',
+        clinic_address: editingDoctor.clinic_address.trim() || null,
+        city: editingDoctor.city.trim() || activeCityName,
+        phone: editingDoctor.phone.trim() || null,
+        email: editingDoctor.email.trim() || null,
+        consultation_fee: Math.max(0, parseInt(editingDoctor.consultation_fee, 10) || 0),
+        teleconsult_fee: Math.max(0, parseInt(editingDoctor.teleconsult_fee, 10) || 0),
+        bio: editingDoctor.bio.trim() || null,
+        verification_notes: editingDoctor.verification_notes.trim() || null,
+        is_verified: nextVerified,
+        verified_at: nextVerifiedAt
+      }
+
+      const { data, error } = await supabase
+        .from('care_doctors')
+        .update(payload)
+        .eq('id', editingDoctor.id)
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setDoctors((prev) => prev.map((d) => (d.id === editingDoctor.id ? { ...d, ...data } : d)))
+      toast.success(`Updated ${payload.full_name} successfully`)
+      setEditingDoctor(null)
+    } catch (err) {
+      console.error('Error updating doctor:', err)
+      toast.error(err?.message || 'Failed to update doctor')
+    } finally {
+      setIsSavingEditDoctor(false)
     }
   }
 
@@ -1153,23 +1240,33 @@ export default function CareManageAdmin() {
                       }
                       className="w-full px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-[11px] font-medium text-gray-800 dark:text-gray-200 outline-none focus:border-emerald-500"
                     />
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-gray-400">
                         {doc.verified_at
                           ? `Verified ${new Date(doc.verified_at).toLocaleDateString('en-IN')}`
                           : 'Verification Status'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleDoctorVerification(doc)}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                          doc.is_verified
-                            ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-500'
-                            : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm'
-                        }`}
-                      >
-                        {doc.is_verified ? 'Revoke Approval' : 'Approve Doctor'}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditDoctorModal(doc)}
+                          className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Pencil size={12} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleDoctorVerification(doc)}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                            doc.is_verified
+                              ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-500'
+                              : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm'
+                          }`}
+                        >
+                          {doc.is_verified ? 'Revoke Approval' : 'Approve Doctor'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2425,6 +2522,280 @@ export default function CareManageAdmin() {
                 <Send size={14} />
                 <span>{sendingIssueReply ? 'Sending...' : 'Send Reply'}</span>
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADMIN EDIT DOCTOR PROFILE & LOCKED CREDENTIALS */}
+      {editingDoctor && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setEditingDoctor(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#161e27] border border-gray-200 dark:border-white/10 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl my-auto text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between bg-gray-50/70 dark:bg-white/[0.02]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Pencil size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                    Edit Doctor Details (Admin Control)
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Admin can edit verified credentials, registration, fees, and clinic details.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDoctor(null)}
+                className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditedDoctor} className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Doctor Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingDoctor.full_name}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, full_name: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Specialty *</label>
+                  <select
+                    value={editingDoctor.specialty_slug}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, specialty_slug: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  >
+                    {CARE_SPECIALTIES.map((s) => (
+                      <option key={s.slug} value={s.slug}>{s.title}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Qualification</label>
+                  <input
+                    type="text"
+                    value={editingDoctor.qualification}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, qualification: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Experience (Years)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="70"
+                    value={editingDoctor.experience_years}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, experience_years: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Medical Reg Number</label>
+                  <input
+                    type="text"
+                    value={editingDoctor.council_registration_number}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, council_registration_number: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">State Medical Council</label>
+                  <select
+                    value={editingDoctor.council_state}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, council_state: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  >
+                    {STATE_MEDICAL_COUNCILS.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">ABDM HPR ID</label>
+                  <input
+                    type="text"
+                    value={editingDoctor.hpr_id}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, hpr_id: e.target.value })}
+                    placeholder="14-digit HPR ID"
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Council Certificate</label>
+                  <div className="flex items-center gap-2">
+                    <label className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-gray-300 dark:border-white/20 bg-gray-50 dark:bg-black/30 text-xs font-bold text-gray-700 dark:text-gray-200 cursor-pointer hover:border-emerald-500">
+                      {isUploadingEditCert ? <RefreshCw size={13} className="animate-spin text-emerald-500" /> : <Upload size={13} className="text-emerald-500" />}
+                      <span>{isUploadingEditCert ? 'Uploading...' : editingDoctor.council_certificate_url ? 'Replace Certificate' : 'Upload Certificate'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        className="hidden"
+                        disabled={isUploadingEditCert}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          setIsUploadingEditCert(true)
+                          try {
+                            const url = await uploadDoctorCertificate(file)
+                            setEditingDoctor((prev) => ({ ...prev, council_certificate_url: url }))
+                            toast.success('Certificate uploaded!')
+                          } catch (err) {
+                            toast.error(err.message || 'Upload failed')
+                          } finally {
+                            setIsUploadingEditCert(false)
+                            e.target.value = ''
+                          }
+                        }}
+                      />
+                    </label>
+                    {editingDoctor.council_certificate_url && (
+                      <a
+                        href={editingDoctor.council_certificate_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        title="Preview Certificate"
+                      >
+                        <Eye size={14} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">In-Clinic Fee (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingDoctor.consultation_fee}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, consultation_fee: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Video Call Fee (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingDoctor.teleconsult_fee}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, teleconsult_fee: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Clinic / Hospital Name</label>
+                  <input
+                    type="text"
+                    value={editingDoctor.clinic_name}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, clinic_name: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">City</label>
+                  <input
+                    type="text"
+                    value={editingDoctor.city}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, city: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Contact Phone</label>
+                  <input
+                    type="tel"
+                    value={editingDoctor.phone}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, phone: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={editingDoctor.email}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, email: e.target.value })}
+                    className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Clinic Address &amp; Landmark</label>
+                <input
+                  type="text"
+                  value={editingDoctor.clinic_address}
+                  onChange={(e) => setEditingDoctor({ ...editingDoctor, clinic_address: e.target.value })}
+                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">Bio / Notes</label>
+                <textarea
+                  rows={2}
+                  value={editingDoctor.bio}
+                  onChange={(e) => setEditingDoctor({ ...editingDoctor, bio: e.target.value })}
+                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
+                <label className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editingDoctor.is_verified}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, is_verified: e.target.checked })}
+                    className="w-4 h-4 rounded text-emerald-600 cursor-pointer"
+                  />
+                  <span>Verified Doctor (Credentials Locked on Doctor Portal)</span>
+                </label>
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setEditingDoctor(null)}
+                    className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingEditDoctor}
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save size={14} />
+                    <span>{isSavingEditDoctor ? 'Saving...' : 'Save Doctor Changes'}</span>
+                  </button>
+                </div>
+              </div>
             </form>
           </div>
         </div>

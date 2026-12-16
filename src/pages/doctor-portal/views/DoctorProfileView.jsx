@@ -18,7 +18,8 @@ import {
   MapPin,
   Phone,
   Award,
-  Languages
+  Languages,
+  Lock
 } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../../utils/medicalCouncils'
 import { CARE_SPECIALTIES } from '../../../utils/careIcons'
@@ -79,6 +80,7 @@ export default function DoctorProfileView({
   const [newLeaveDate, setNewLeaveDate] = useState('')
   const [isSpecialtyOpen, setIsSpecialtyOpen] = useState(false)
 
+  const isVerifiedLocked = Boolean(doctor?.is_verified)
   const selectedSpec = CARE_SPECIALTIES.find((s) => s.slug === editSpecialtySlug) || CARE_SPECIALTIES[0]
   const languagesArr = Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English']
   const blockedArr = Array.isArray(editBlockedDates) ? editBlockedDates : []
@@ -199,43 +201,73 @@ export default function DoctorProfileView({
             </div>
           </div>
 
+          {/* Verified Credentials Notice */}
+          {isVerifiedLocked && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/[0.08] border border-emerald-500/25 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200 font-semibold">
+              <Lock size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Verified medical credentials (Degree, Specialty, Experience, Council Reg No, State Council, HPR ID &amp; Certificate) are locked. Contact Admin to update them.
+              </span>
+            </div>
+          )}
+
           {/* Qualification, Specialty, Experience */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
                 <Award size={14} className="text-emerald-500" /> Qualification
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
               <input
                 type="text"
                 value={editQualification}
                 onChange={(e) => setEditQualification(e.target.value)}
+                disabled={isVerifiedLocked}
                 placeholder="MBBS, MD"
-                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+                className={`w-full border rounded-xl p-3 text-sm font-semibold ${
+                  isVerifiedLocked
+                    ? 'bg-gray-100 dark:bg-white/[0.03] border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                    : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-900 dark:text-white'
+                }`}
               />
             </div>
 
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
                 <Stethoscope size={14} className="text-emerald-500" /> Specialty
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
               <button
                 type="button"
-                onClick={() => setIsSpecialtyOpen(true)}
-                className="w-full text-left bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:border-emerald-500 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold truncate cursor-pointer"
+                disabled={isVerifiedLocked}
+                onClick={() => !isVerifiedLocked && setIsSpecialtyOpen(true)}
+                className={`w-full text-left border rounded-xl p-3 text-sm font-semibold truncate ${
+                  isVerifiedLocked
+                    ? 'bg-gray-100 dark:bg-white/[0.03] border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                    : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 hover:border-emerald-500 text-gray-900 dark:text-white cursor-pointer'
+                }`}
               >
                 {selectedSpec.title}
               </button>
             </div>
 
             <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">Experience (Years)</label>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <span>Experience (Years)</span>
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
+              </label>
               <input
                 type="number"
                 min="0"
                 max="70"
                 value={editExperienceYears}
                 onChange={(e) => setEditExperienceYears(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-bold"
+                disabled={isVerifiedLocked}
+                className={`w-full border rounded-xl p-3 text-sm font-bold ${
+                  isVerifiedLocked
+                    ? 'bg-gray-100 dark:bg-white/[0.03] border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                    : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-900 dark:text-white'
+                }`}
               />
             </div>
           </div>
@@ -243,17 +275,18 @@ export default function DoctorProfileView({
           {/* Registration & State Council */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-                State / NMC Medical Registration Number
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <span>State / NMC Medical Registration Number</span>
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
               <input
                 type="text"
                 value={editRegNumber}
                 onChange={(e) => setEditRegNumber(e.target.value)}
-                disabled={Boolean(doctor?.is_verified)}
+                disabled={isVerifiedLocked}
                 className={`w-full border rounded-xl p-3 text-sm sm:text-base font-mono font-bold ${
-                  doctor?.is_verified
-                    ? 'bg-gray-100 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400'
+                  isVerifiedLocked
+                    ? 'bg-gray-100 dark:bg-white/[0.03] border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
                     : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-900 dark:text-white'
                 }`}
               />
@@ -268,89 +301,124 @@ export default function DoctorProfileView({
             </div>
 
             <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-                State Medical Council
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <span>State Medical Council</span>
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
-              <PortalSelect
-                value={editCouncilState || 'Bihar'}
-                onChange={(nextState) => setEditCouncilState(nextState)}
-                searchable
-                searchPlaceholder="Search state medical council..."
-                options={STATE_MEDICAL_COUNCILS.map((c) => ({
-                  value: c.value,
-                  label: c.label,
-                  icon: ShieldCheck
-                }))}
-              />
+              {isVerifiedLocked ? (
+                <div className="w-full bg-gray-100 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm font-semibold text-gray-500 dark:text-gray-400 cursor-not-allowed truncate">
+                  {STATE_MEDICAL_COUNCILS.find((c) => c.value === (editCouncilState || 'Bihar'))?.label || editCouncilState || 'Bihar'}
+                </div>
+              ) : (
+                <PortalSelect
+                  value={editCouncilState || 'Bihar'}
+                  onChange={(nextState) => setEditCouncilState(nextState)}
+                  searchable
+                  searchPlaceholder="Search state medical council..."
+                  options={STATE_MEDICAL_COUNCILS.map((c) => ({
+                    value: c.value,
+                    label: c.label,
+                    icon: ShieldCheck
+                  }))}
+                />
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-                ABDM HPR ID (Optional)
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <span>ABDM HPR ID (Optional)</span>
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
               <input
                 type="text"
-                placeholder="14-digit Healthcare Professionals ID"
+                placeholder={isVerifiedLocked ? 'Locked (not set)' : '14-digit Healthcare Professionals ID'}
                 value={editHprId}
                 onChange={(e) => setEditHprId(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                disabled={isVerifiedLocked}
+                className={`w-full border rounded-xl p-3 text-sm sm:text-base font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                  isVerifiedLocked
+                    ? 'bg-gray-100 dark:bg-white/[0.03] border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                    : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-900 dark:text-white'
+                }`}
               />
             </div>
 
             <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-                Council Registration Certificate
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <span>Council Registration Certificate</span>
+                {isVerifiedLocked && <Lock size={12} className="text-gray-400 ml-auto" />}
               </label>
-              <div className="flex items-center gap-2">
-                <label className="flex-1 flex items-center justify-center gap-2 px-3.5 py-3 rounded-xl border border-dashed border-gray-300 dark:border-white/20 bg-gray-50 dark:bg-white/5 hover:border-emerald-500 text-sm font-bold text-gray-700 dark:text-gray-200 cursor-pointer transition-colors">
-                  {isUploadingCert ? (
-                    <>
-                      <RefreshCw size={15} className="animate-spin text-emerald-500" />
-                      <span>Uploading...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Upload size={15} className="text-emerald-500" />
-                      <span>{editCertificateUrl ? 'Replace Certificate' : 'Upload Certificate'}</span>
-                    </>
+              {isVerifiedLocked ? (
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center gap-2 px-3.5 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/[0.03] text-sm font-semibold text-gray-500 dark:text-gray-400 cursor-not-allowed">
+                    <Lock size={14} />
+                    <span>{editCertificateUrl ? 'Certificate Verified & Locked' : 'Locked by Verification'}</span>
+                  </div>
+                  {editCertificateUrl && (
+                    <a
+                      href={editCertificateUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-sm font-bold flex items-center gap-1.5 shrink-0"
+                      title="View verified certificate"
+                    >
+                      <FileText size={15} />
+                      <ExternalLink size={13} />
+                    </a>
                   )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    className="hidden"
-                    disabled={isUploadingCert}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setIsUploadingCert(true)
-                      try {
-                        const url = await uploadDoctorCertificate(file)
-                        setEditCertificateUrl(url)
-                        toast.success('Certificate uploaded! Click Save Clinical Settings to apply.')
-                      } catch (err) {
-                        toast.error(err.message || 'Upload failed')
-                      } finally {
-                        setIsUploadingCert(false)
-                        e.target.value = ''
-                      }
-                    }}
-                  />
-                </label>
-                {editCertificateUrl && (
-                  <a
-                    href={editCertificateUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3.5 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-sm font-bold flex items-center gap-1.5 shrink-0"
-                    title="View uploaded certificate"
-                  >
-                    <FileText size={15} />
-                    <ExternalLink size={13} />
-                  </a>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <label className="flex-1 flex items-center justify-center gap-2 px-3.5 py-3 rounded-xl border border-dashed border-gray-300 dark:border-white/20 bg-gray-50 dark:bg-white/5 hover:border-emerald-500 text-sm font-bold text-gray-700 dark:text-gray-200 cursor-pointer transition-colors">
+                    {isUploadingCert ? (
+                      <>
+                        <RefreshCw size={15} className="animate-spin text-emerald-500" />
+                        <span>Uploading...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={15} className="text-emerald-500" />
+                        <span>{editCertificateUrl ? 'Replace Certificate' : 'Upload Certificate'}</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      disabled={isUploadingCert}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setIsUploadingCert(true)
+                        try {
+                          const url = await uploadDoctorCertificate(file)
+                          setEditCertificateUrl(url)
+                          toast.success('Certificate uploaded! Click Save Clinical Settings to apply.')
+                        } catch (err) {
+                          toast.error(err.message || 'Upload failed')
+                        } finally {
+                          setIsUploadingCert(false)
+                          e.target.value = ''
+                        }
+                      }}
+                    />
+                  </label>
+                  {editCertificateUrl && (
+                    <a
+                      href={editCertificateUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-sm font-bold flex items-center gap-1.5 shrink-0"
+                      title="View uploaded certificate"
+                    >
+                      <FileText size={15} />
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

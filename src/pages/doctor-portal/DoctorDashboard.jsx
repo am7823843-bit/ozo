@@ -347,22 +347,24 @@ export default function DoctorDashboard() {
       clinic_address: editClinicAddress,
       city: editCity.trim() || doctor?.city,
       phone: editPhone.trim() || doctor?.phone,
-      qualification: editQualification.trim() || doctor?.qualification,
-      specialty_slug: editSpecialtySlug || doctor?.specialty_slug,
-      experience_years: Math.max(0, parseInt(editExperienceYears, 10) || 0),
       bio: editBio.trim() || null,
       languages: Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English'],
       avatar_url: editAvatarUrl.trim() || null,
       signature_url: editSignatureUrl.trim() || null,
       blocked_dates: Array.isArray(editBlockedDates) ? editBlockedDates : [],
       available_days,
-      timing_slots,
-      council_state: editCouncilState || 'Bihar',
-      hpr_id: editHprId.trim() || null,
-      council_certificate_url: editCertificateUrl.trim() || null
+      timing_slots
     }
-    if (!doctor?.is_verified && editRegNumber.trim()) {
-      updatePayload.council_registration_number = editRegNumber.trim()
+    if (!doctor?.is_verified) {
+      updatePayload.qualification = editQualification.trim() || doctor?.qualification
+      updatePayload.specialty_slug = editSpecialtySlug || doctor?.specialty_slug
+      updatePayload.experience_years = Math.max(0, parseInt(editExperienceYears, 10) || 0)
+      updatePayload.council_state = editCouncilState || 'Bihar'
+      updatePayload.hpr_id = editHprId.trim() || null
+      updatePayload.council_certificate_url = editCertificateUrl.trim() || null
+      if (editRegNumber.trim()) {
+        updatePayload.council_registration_number = editRegNumber.trim()
+      }
     }
     await updateDoctorProfile(updatePayload)
   }
