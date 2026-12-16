@@ -7,6 +7,19 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+const DEFAULT_RECEPTION_DESK_PLANS = [
+  { id: 'monthly', name: 'Monthly Desk', duration_days: 30, price: 299, badge: 'Starter', enabled: true },
+  { id: 'quarterly', name: 'Quarterly Desk', duration_days: 90, price: 749, badge: 'Popular', enabled: true },
+  { id: 'yearly', name: 'Annual Desk', duration_days: 365, price: 2499, badge: 'Best Value', enabled: true }
+]
+
+function jsonRes(payload: Record<string, any>, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  })
+}
+
 async function verifyRazorpaySignature(
   orderId: string,
   paymentId: string,
@@ -45,6 +58,226 @@ function resolveExpectedDoctorFee(apt: any, doc: any): number {
   return Number(doc?.consultation_fee || 500)
 }
 
+function resolveSubscriptionPlan(carePaymentConfig: any, planId: string) {
+  const configured = Array.isArray(carePaymentConfig?.reception_desk_plans) && carePaymentConfig.reception_desk_plans.length > 0
+    ? carePaymentConfig.reception_desk_plans
+    : DEFAULT_RECEPTION_DESK_PLANS
+  const found = configured.find((p: any) => p.id === planId)
+  if (!found) return null
+  return {
+    id: String(found.id),
+    name: String(found.name || found.id),
+    duration_days: Math.max(1, Math.round(Number(found.duration_days) || 30)),
+    price: Math.max(0, Math.round((Number(found.price) || 0) * 100) / 100),
+    enabled: found.enabled !== false
+  }
+}
+
+interface GatewayEnv {
+  cfAppId?: string
+  cfSecretKey?: string
+  cfMode: string
+  cfApiBase: string
+  cfHeaders: Record<string, string>
+  rzpKeyId?: string
+  rzpKeySecret?: string
+}
+
+async function createGatewayOrder(params: {
+  gateway: string
+  orderId: string
+  amount: number
+  receipt: string
+  customer: { id: string; phone: string; name: string; email: string }
+  returnUrl: string
+  notes: Record<string, string>
+  env: GatewayEnv
+}) {
+  const { gateway, orderId, amount, receipt, customer, returnUrl, notes, env } = params
+
+  if (gateway === 'cashfree') {
+    if (!env.cfAppId || !env.cfSecretKey) {
+      return { ok: false, status: 500, error: 'Cashfree secrets are not configured on server' }
+    }
+    const cfRes = await fetch(`${env.cfApiBase}/orders`, {
+      method: 'POST',
+      headers: env.cfHeaders,
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: amount,
+        order_currency: 'INR',
+        customer_details: {
+          customer_id: customer.id,
+          customer_phone: customer.phone || '9999999999',
+          customer_name: customer.name || 'OzoCare User',
+          customer_email: customer.email || 'care@ozomart.store'
+        },
+        order_meta: { return_url: returnUrl }
+      })
+    })
+    if (!cfRes.ok) {
+      const errText = await cfRes.text()
+      return { ok: false, status: 400, error: `Cashfree error: ${errText}` }
+    }
+    const cfOrder = await cfRes.json()
+    return {
+      ok: true,
+      gateway: 'cashfree',
+      paymentOrderId: cfOrder.order_id,
+      clientPayload: {
+        gateway: 'cashfree',
+        cf_mode: env.cfMode === 'production' ? 'production' : 'sandbox',
+        payment_session_id: cfOrder.payment_session_id,
+        cf_order_id: cfOrder.order_id,
+        amount
+      }
+    }
+  }
+
+  if (gateway === 'razorpay') {
+    if (!env.rzpKeyId || !env.rzpKeySecret) {
+      return { ok: false, status: 500, error: 'Razorpay secrets are not configured on server' }
+    }
+    const authHeaderRzp = 'Basic ' + btoa(`${env.rzpKeyId}:${env.rzpKeySecret}`)
+    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': authHeaderRzp
+      },
+      body: JSON.stringify({
+        amount: Math.round(amount * 100),
+        currency: 'INR',
+        receipt,
+        notes
+      })
+    })
+    if (!rzpRes.ok) {
+      const errText = await rzpRes.text()
+      return { ok: false, status: 400, error: `Razorpay error: ${errText}` }
+    }
+    const rzpOrder = await rzpRes.json()
+    return {
+      ok: true,
+      gateway: 'razorpay',
+      paymentOrderId: rzpOrder.id,
+      clientPayload: {
+        gateway: 'razorpay',
+        razorpay_order_id: rzpOrder.id,
+        key_id: env.rzpKeyId,
+        amount
+      }
+    }
+  }
+
+  return { ok: false, status: 400, error: `Unsupported gateway: ${gateway}` }
+}
+
+async function verifyGatewayOrder(params: {
+  supabaseAdmin: any
+  resolvedGateway: string
+  expectedOrderId: string
+  expectedAmount: number
+  body: any
+  env: GatewayEnv
+}) {
+  const { supabaseAdmin, resolvedGateway, expectedOrderId, expectedAmount, body, env } = params
+
+  if (resolvedGateway === 'cashfree') {
+    const cfOrderId = body.cfOrderId || expectedOrderId
+    if (!cfOrderId || cfOrderId !== expectedOrderId) {
+      return { ok: false, status: 400, error: 'Invalid or mismatched Cashfree order ID' }
+    }
+    if (!env.cfAppId || !env.cfSecretKey) {
+      return { ok: false, status: 500, error: 'Cashfree secrets missing on server' }
+    }
+
+    const { data: existingVerified } = await supabaseAdmin
+      .from('verified_payments')
+      .select('id')
+      .eq('id', cfOrderId)
+      .maybeSingle()
+
+    if (existingVerified) {
+      return { ok: false, status: 400, error: 'This payment order was already redeemed' }
+    }
+
+    const cfStatusRes = await fetch(`${env.cfApiBase}/orders/${cfOrderId}`, {
+      method: 'GET',
+      headers: env.cfHeaders
+    })
+    if (!cfStatusRes.ok) {
+      const errText = await cfStatusRes.text()
+      return { ok: false, status: 400, error: `Cashfree verify error: ${errText}` }
+    }
+
+    const cfOrderData = await cfStatusRes.json()
+    if (cfOrderData.order_status !== 'PAID') {
+      return { ok: false, status: 400, error: `Payment status is "${cfOrderData.order_status}", not PAID` }
+    }
+
+    const paidAmt = parseFloat(cfOrderData.order_amount)
+    if (Math.abs(paidAmt - expectedAmount) > 0.01) {
+      return { ok: false, status: 400, error: `Amount mismatch: expected ₹${expectedAmount}, paid ₹${paidAmt}` }
+    }
+
+    await supabaseAdmin.from('verified_payments').upsert({ id: cfOrderId, amount: paidAmt })
+    return { ok: true, verifiedPaymentId: cfOrderId }
+  }
+
+  if (resolvedGateway === 'razorpay') {
+    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return { ok: false, status: 400, error: 'Missing Razorpay verification fields' }
+    }
+    if (razorpayOrderId !== expectedOrderId) {
+      return { ok: false, status: 400, error: 'Razorpay order ID mismatch' }
+    }
+    if (!env.rzpKeyId || !env.rzpKeySecret) {
+      return { ok: false, status: 500, error: 'Razorpay secrets missing on server' }
+    }
+
+    const sigOk = await verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature, env.rzpKeySecret)
+    if (!sigOk) {
+      return { ok: false, status: 400, error: 'Invalid Razorpay signature' }
+    }
+
+    const { data: existingVerified } = await supabaseAdmin
+      .from('verified_payments')
+      .select('id')
+      .eq('id', razorpayPaymentId)
+      .maybeSingle()
+
+    if (existingVerified) {
+      return { ok: false, status: 400, error: 'This payment was already redeemed' }
+    }
+
+    const authHeaderRzp = 'Basic ' + btoa(`${env.rzpKeyId}:${env.rzpKeySecret}`)
+    const payRes = await fetch(`https://api.razorpay.com/v1/payments/${razorpayPaymentId}`, {
+      method: 'GET',
+      headers: { 'Authorization': authHeaderRzp }
+    })
+    if (!payRes.ok) {
+      return { ok: false, status: 400, error: 'Failed to verify Razorpay payment status' }
+    }
+
+    const payData = await payRes.json()
+    if (payData.order_id !== razorpayOrderId || (payData.status !== 'captured' && payData.status !== 'authorized')) {
+      return { ok: false, status: 400, error: `Payment not captured (status: ${payData.status})` }
+    }
+
+    const paidAmt = (Number(payData.amount) || 0) / 100
+    if (Math.abs(paidAmt - expectedAmount) > 0.01) {
+      return { ok: false, status: 400, error: `Amount mismatch: expected ₹${expectedAmount}, paid ₹${paidAmt}` }
+    }
+
+    await supabaseAdmin.from('verified_payments').upsert({ id: razorpayPaymentId, amount: paidAmt })
+    return { ok: true, verifiedPaymentId: razorpayPaymentId }
+  }
+
+  return { ok: false, status: 400, error: 'Invalid payment gateway' }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -53,10 +286,7 @@ Deno.serve(async (req: Request) => {
   try {
     const authHeader = req.headers.get('Authorization') ?? ''
     if (!authHeader) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Authorization token is missing' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({ success: false, verified: false, error: 'Authorization token is missing' }, 401)
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
@@ -78,10 +308,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
     if (userError || !user) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Unauthorized access. Please sign in to pay online.' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({ success: false, verified: false, error: 'Unauthorized access. Please sign in to pay online.' }, 401)
     }
 
     const cfAppId = Deno.env.get('CASHFREE_APP_ID')
@@ -89,6 +316,21 @@ Deno.serve(async (req: Request) => {
     const cfMode = Deno.env.get('CASHFREE_MODE') || 'sandbox'
     const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID')
     const rzpKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET')
+
+    const env: GatewayEnv = {
+      cfAppId,
+      cfSecretKey,
+      cfMode,
+      cfApiBase: cfMode === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg',
+      cfHeaders: {
+        'Content-Type': 'application/json',
+        'x-client-id': cfAppId ?? '',
+        'x-client-secret': cfSecretKey ?? '',
+        'x-api-version': '2023-08-01'
+      },
+      rzpKeyId,
+      rzpKeySecret
+    }
 
     let clientIp = '127.0.0.1'
     const realIp = req.headers.get('x-real-ip')
@@ -100,77 +342,28 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json()
-    const { action, appointmentId, gateway } = body
+    const { action, appointmentId, subscriptionId, planId, gateway } = body
 
-    // ── ACTION: get_gateway_health (Admin-only safe status check) ──
+    // ── ACTION: get_gateway_health ────────────────────────────────────
     if (action === 'get_gateway_health') {
       const { data: isAdmin } = await supabaseClient.rpc('is_admin')
       if (!isAdmin) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Admin privileges required' }),
-          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonRes({ success: false, error: 'Admin privileges required' }, 403)
       }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          cashfree: {
-            configured: Boolean(cfAppId && cfSecretKey),
-            mode: cfMode === 'production' ? 'production' : 'sandbox'
-          },
-          razorpay: {
-            configured: Boolean(rzpKeyId && rzpKeySecret),
-            mode: rzpKeyId?.startsWith('rzp_live_') ? 'production' : 'sandbox'
-          }
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({
+        success: true,
+        cashfree: {
+          configured: Boolean(cfAppId && cfSecretKey),
+          mode: cfMode === 'production' ? 'production' : 'sandbox'
+        },
+        razorpay: {
+          configured: Boolean(rzpKeyId && rzpKeySecret),
+          mode: rzpKeyId?.startsWith('rzp_live_') ? 'production' : 'sandbox'
+        }
+      })
     }
 
-    if (!appointmentId) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'appointmentId is required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    // Load appointment + authoritative doctor record
-    const { data: apt, error: aptError } = await supabaseAdmin
-      .from('care_appointments')
-      .select('*, care_doctors(*)')
-      .eq('id', appointmentId)
-      .maybeSingle()
-
-    if (aptError || !apt || !apt.care_doctors) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Appointment or doctor record not found' }),
-        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    if (apt.patient_user_id && apt.patient_user_id !== user.id) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Forbidden: appointment belongs to another user' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    if (apt.status === 'cancelled') {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Cannot pay for a cancelled appointment' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    if (apt.payment_status === 'paid') {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'This appointment is already paid' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    // Fetch platform & payment settings
+    // Load platform & Care payment settings once
     const { data: settingsRows } = await supabaseAdmin
       .from('app_settings')
       .select('key, value')
@@ -179,23 +372,231 @@ Deno.serve(async (req: Request) => {
     const carePaymentConfig = settingsRows?.find((s: any) => s.key === 'care_payment_config')?.value || {}
     const platformConfig = settingsRows?.find((s: any) => s.key === 'platform_config')?.value || {}
 
+    // ── ACTION: create_doctor_subscription_order ─────────────────────
+    if (action === 'create_doctor_subscription_order') {
+      const { data: doctor, error: docErr } = await supabaseAdmin
+        .from('care_doctors')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle()
+
+      if (docErr || !doctor) {
+        return jsonRes({ success: false, error: 'Doctor profile not found for this account' }, 404)
+      }
+
+      if (carePaymentConfig.reception_desk_addon_enabled === false) {
+        return jsonRes({ success: false, error: 'Clinic Reception Desk subscription is currently disabled by Admin' }, 400)
+      }
+
+      const plan = resolveSubscriptionPlan(carePaymentConfig, String(planId || 'monthly'))
+      if (!plan || !plan.enabled) {
+        return jsonRes({ success: false, error: 'Selected subscription plan is invalid or disabled' }, 400)
+      }
+      if (plan.price < 1) {
+        return jsonRes({ success: false, error: 'Plan price must be at least ₹1 for online payment. Contact Admin for free grant.' }, 400)
+      }
+
+      const { error: limitError } = await supabaseClient.rpc('check_db_rate_limit', {
+        p_action: 'create_payment_order',
+        p_max_requests: 8,
+        p_window_interval: '10 minutes',
+        p_ip_address: clientIp
+      })
+      if (limitError) {
+        return jsonRes({ success: false, error: 'Rate limit exceeded. Please try again in a few minutes.' }, 429)
+      }
+
+      // Resolve active server gateway (supports admin-configured Razorpay or Cashfree even if patient prepaid is off)
+      const resolvedGateway = gateway ||
+        (carePaymentConfig.razorpay_enabled && rzpKeyId && rzpKeySecret ? 'razorpay'
+          : carePaymentConfig.cashfree_enabled && cfAppId && cfSecretKey ? 'cashfree'
+          : (rzpKeyId && rzpKeySecret ? 'razorpay' : (cfAppId && cfSecretKey ? 'cashfree' : '')))
+
+      if (!resolvedGateway) {
+        return jsonRes({ success: false, error: 'No online payment gateway is configured on the server' }, 400)
+      }
+
+      const { data: subRow, error: subInsertErr } = await supabaseAdmin
+        .from('care_doctor_subscriptions')
+        .insert([{
+          doctor_id: doctor.id,
+          plan_id: plan.id,
+          plan_name: plan.name,
+          duration_days: plan.duration_days,
+          amount: plan.price,
+          gateway: resolvedGateway,
+          payment_status: 'pending'
+        }])
+        .select('*')
+        .single()
+
+      if (subInsertErr || !subRow) {
+        return jsonRes({ success: false, error: subInsertErr?.message || 'Could not initialize subscription order' }, 500)
+      }
+
+      const newCfOrderId = `DOCSUB_CF_${subRow.id.substring(0, 8)}_${Date.now()}`
+      const orderRes = await createGatewayOrder({
+        gateway: resolvedGateway,
+        orderId: newCfOrderId,
+        amount: plan.price,
+        receipt: `DOCSUB-${subRow.id.substring(0, 8)}`,
+        customer: {
+          id: doctor.id,
+          phone: doctor.phone || '9999999999',
+          name: doctor.full_name || 'OzoCare Doctor',
+          email: doctor.email || user.email || 'care@ozomart.store'
+        },
+        returnUrl: `https://ozomart.store/doctor?sub_cf_order=${newCfOrderId}`,
+        notes: {
+          type: 'reception_desk_subscription',
+          subscription_id: subRow.id,
+          doctor_id: doctor.id,
+          plan_id: plan.id
+        },
+        env
+      })
+
+      if (!orderRes.ok) {
+        await supabaseAdmin
+          .from('care_doctor_subscriptions')
+          .update({ payment_status: 'failed' })
+          .eq('id', subRow.id)
+        return jsonRes({ success: false, error: orderRes.error }, orderRes.status || 400)
+      }
+
+      await supabaseAdmin
+        .from('care_doctor_subscriptions')
+        .update({ payment_order_id: orderRes.paymentOrderId })
+        .eq('id', subRow.id)
+
+      return jsonRes({
+        success: true,
+        subscriptionId: subRow.id,
+        plan,
+        ...(orderRes.clientPayload || {})
+      })
+    }
+
+    // ── ACTION: verify_doctor_subscription_payment ───────────────────
+    if (action === 'verify_doctor_subscription_payment') {
+      if (!subscriptionId) {
+        return jsonRes({ verified: false, error: 'subscriptionId is required' }, 400)
+      }
+
+      const { data: subRow, error: subErr } = await supabaseAdmin
+        .from('care_doctor_subscriptions')
+        .select('*, care_doctors(*)')
+        .eq('id', subscriptionId)
+        .maybeSingle()
+
+      if (subErr || !subRow || !subRow.care_doctors) {
+        return jsonRes({ verified: false, error: 'Subscription order or doctor record not found' }, 404)
+      }
+
+      if (subRow.care_doctors.user_id !== user.id) {
+        return jsonRes({ verified: false, error: 'Forbidden: subscription does not belong to your doctor account' }, 403)
+      }
+
+      if (subRow.payment_status === 'paid') {
+        return jsonRes({ verified: false, error: 'This subscription payment has already been verified' }, 400)
+      }
+
+      const resolvedGateway = gateway || subRow.gateway
+      const verifyRes = await verifyGatewayOrder({
+        supabaseAdmin,
+        resolvedGateway,
+        expectedOrderId: subRow.payment_order_id || '',
+        expectedAmount: Math.round(Number(subRow.amount) * 100) / 100,
+        body,
+        env
+      })
+
+      if (!verifyRes.ok) {
+        return jsonRes({ verified: false, error: verifyRes.error }, verifyRes.status || 400)
+      }
+
+      const nowMs = Date.now()
+      const currentExpiryMs = subRow.care_doctors.reception_desk_expires_at
+        ? new Date(subRow.care_doctors.reception_desk_expires_at).getTime()
+        : 0
+      const baseMs = Math.max(nowMs, currentExpiryMs)
+      const startsAtIso = new Date(nowMs).toISOString()
+      const expiresAtIso = new Date(baseMs + Number(subRow.duration_days) * 86400000).toISOString()
+
+      const { data: updatedSub, error: updSubErr } = await supabaseAdmin
+        .from('care_doctor_subscriptions')
+        .update({
+          payment_status: 'paid',
+          payment_id: verifyRes.verifiedPaymentId,
+          starts_at: startsAtIso,
+          expires_at: expiresAtIso,
+          paid_at: startsAtIso
+        })
+        .eq('id', subRow.id)
+        .select('*')
+        .single()
+
+      if (updSubErr) {
+        return jsonRes({ verified: false, error: updSubErr.message }, 500)
+      }
+
+      const { data: updatedDoctor, error: updDocErr } = await supabaseAdmin
+        .from('care_doctors')
+        .update({
+          reception_desk_plan_id: subRow.plan_id,
+          reception_desk_expires_at: expiresAtIso,
+          show_reception_contact: true
+        })
+        .eq('id', subRow.doctor_id)
+        .select('*')
+        .single()
+
+      if (updDocErr) {
+        return jsonRes({ verified: false, error: updDocErr.message }, 500)
+      }
+
+      return jsonRes({
+        verified: true,
+        payment_id: verifyRes.verifiedPaymentId,
+        gateway: resolvedGateway,
+        subscription: updatedSub,
+        doctor: updatedDoctor
+      })
+    }
+
+    // ── APPOINTMENT ACTIONS REQUIRE appointmentId ─────────────────────
+    if (!appointmentId) {
+      return jsonRes({ success: false, verified: false, error: 'appointmentId is required' }, 400)
+    }
+
+    const { data: apt, error: aptError } = await supabaseAdmin
+      .from('care_appointments')
+      .select('*, care_doctors(*)')
+      .eq('id', appointmentId)
+      .maybeSingle()
+
+    if (aptError || !apt || !apt.care_doctors) {
+      return jsonRes({ success: false, verified: false, error: 'Appointment or doctor record not found' }, 404)
+    }
+
+    if (apt.patient_user_id && apt.patient_user_id !== user.id) {
+      return jsonRes({ success: false, verified: false, error: 'Forbidden: appointment belongs to another user' }, 403)
+    }
+
+    if (apt.status === 'cancelled') {
+      return jsonRes({ success: false, verified: false, error: 'Cannot pay for a cancelled appointment' }, 400)
+    }
+
+    if (apt.payment_status === 'paid') {
+      return jsonRes({ success: false, verified: false, error: 'This appointment is already paid' }, 400)
+    }
+
     const expectedAmount = Math.round(resolveExpectedDoctorFee(apt, apt.care_doctors) * 100) / 100
     if (expectedAmount <= 0) {
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'Consultation fee must be greater than zero for online payment' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({ success: false, verified: false, error: 'Consultation fee must be greater than zero for online payment' }, 400)
     }
 
-    const cfApiBase = cfMode === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg'
-    const cfHeaders = {
-      'Content-Type': 'application/json',
-      'x-client-id': cfAppId ?? '',
-      'x-client-secret': cfSecretKey ?? '',
-      'x-api-version': '2023-08-01'
-    }
-
-    // ── ACTION: create_care_payment_order ───────────────────────
+    // ── ACTION: create_care_payment_order ────────────────────────────
     if (action === 'create_care_payment_order') {
       const { error: limitError } = await supabaseClient.rpc('check_db_rate_limit', {
         p_action: 'create_payment_order',
@@ -203,307 +604,82 @@ Deno.serve(async (req: Request) => {
         p_window_interval: '10 minutes',
         p_ip_address: clientIp
       })
-
       if (limitError) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Rate limit exceeded. Please try again in a few minutes.' }),
-          { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonRes({ success: false, error: 'Rate limit exceeded. Please try again in a few minutes.' }, 429)
       }
 
       if (!carePaymentConfig.online_payment_enabled) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'OzoCare online payments are currently turned OFF in Care Payouts settings' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonRes({ success: false, error: 'OzoCare online payments are currently turned OFF in Care Payouts settings' }, 400)
       }
 
       const resolvedGateway = gateway || (carePaymentConfig.cashfree_enabled ? 'cashfree' : (carePaymentConfig.razorpay_enabled ? 'razorpay' : ''))
       if (!resolvedGateway) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'No online payment gateway is enabled for OzoCare' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonRes({ success: false, error: 'No online payment gateway is enabled for OzoCare' }, 400)
       }
 
-      if (resolvedGateway === 'cashfree') {
-        if (!carePaymentConfig.cashfree_enabled) {
-          return new Response(
-            JSON.stringify({ success: false, error: 'Cashfree gateway is disabled for OzoCare' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-        if (!cfAppId || !cfSecretKey) {
-          return new Response(
-            JSON.stringify({ success: false, error: 'Cashfree secrets are not configured on server' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
+      if (resolvedGateway === 'cashfree' && !carePaymentConfig.cashfree_enabled) {
+        return jsonRes({ success: false, error: 'Cashfree gateway is disabled for OzoCare' }, 400)
+      }
+      if (resolvedGateway === 'razorpay' && !carePaymentConfig.razorpay_enabled) {
+        return jsonRes({ success: false, error: 'Razorpay gateway is disabled for OzoCare' }, 400)
+      }
 
-        const newCfOrderId = `CARE_CF_${apt.id.substring(0, 8)}_${Date.now()}`
-        const cfRes = await fetch(`${cfApiBase}/orders`, {
-          method: 'POST',
-          headers: cfHeaders,
-          body: JSON.stringify({
-            order_id: newCfOrderId,
-            order_amount: expectedAmount,
-            order_currency: 'INR',
-            customer_details: {
-              customer_id: user.id,
-              customer_phone: apt.patient_phone || '9999999999',
-              customer_name: apt.patient_name || 'OzoCare Patient',
-              customer_email: user.email || 'care@ozomart.store'
-            },
-            order_meta: {
-              return_url: `https://ozomart.store/care/my-appointments?cf_order_id=${newCfOrderId}`
-            }
-          })
+      const newCfOrderId = `CARE_CF_${apt.id.substring(0, 8)}_${Date.now()}`
+      const orderRes = await createGatewayOrder({
+        gateway: resolvedGateway,
+        orderId: newCfOrderId,
+        amount: expectedAmount,
+        receipt: apt.appointment_number || `CARE-${apt.id.substring(0, 8)}`,
+        customer: {
+          id: user.id,
+          phone: apt.patient_phone || '9999999999',
+          name: apt.patient_name || 'OzoCare Patient',
+          email: user.email || 'care@ozomart.store'
+        },
+        returnUrl: `https://ozomart.store/care/my-appointments?cf_order_id=${newCfOrderId}`,
+        notes: {
+          appointment_id: apt.id,
+          doctor_id: apt.doctor_id
+        },
+        env
+      })
+
+      if (!orderRes.ok) {
+        return jsonRes({ success: false, error: orderRes.error }, orderRes.status || 400)
+      }
+
+      await supabaseAdmin
+        .from('care_appointments')
+        .update({
+          payment_method: resolvedGateway,
+          payment_gateway: resolvedGateway,
+          payment_order_id: orderRes.paymentOrderId,
+          patient_user_id: user.id
         })
+        .eq('id', apt.id)
 
-        if (!cfRes.ok) {
-          const errText = await cfRes.text()
-          return new Response(
-            JSON.stringify({ success: false, error: `Cashfree error: ${errText}` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const cfOrder = await cfRes.json()
-        await supabaseAdmin
-          .from('care_appointments')
-          .update({
-            payment_method: 'cashfree',
-            payment_gateway: 'cashfree',
-            payment_order_id: cfOrder.order_id,
-            patient_user_id: user.id
-          })
-          .eq('id', apt.id)
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            gateway: 'cashfree',
-            cf_mode: cfMode === 'production' ? 'production' : 'sandbox',
-            payment_session_id: cfOrder.payment_session_id,
-            cf_order_id: cfOrder.order_id,
-            amount: expectedAmount
-          }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      if (resolvedGateway === 'razorpay') {
-        if (!carePaymentConfig.razorpay_enabled) {
-          return new Response(
-            JSON.stringify({ success: false, error: 'Razorpay gateway is disabled for OzoCare' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-        if (!rzpKeyId || !rzpKeySecret) {
-          return new Response(
-            JSON.stringify({ success: false, error: 'Razorpay secrets are not configured on server' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const authHeaderRzp = 'Basic ' + btoa(`${rzpKeyId}:${rzpKeySecret}`)
-        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': authHeaderRzp
-          },
-          body: JSON.stringify({
-            amount: Math.round(expectedAmount * 100),
-            currency: 'INR',
-            receipt: apt.appointment_number || `CARE-${apt.id.substring(0, 8)}`,
-            notes: {
-              appointment_id: apt.id,
-              doctor_id: apt.doctor_id
-            }
-          })
-        })
-
-        if (!rzpRes.ok) {
-          const errText = await rzpRes.text()
-          return new Response(
-            JSON.stringify({ success: false, error: `Razorpay error: ${errText}` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const rzpOrder = await rzpRes.json()
-        await supabaseAdmin
-          .from('care_appointments')
-          .update({
-            payment_method: 'razorpay',
-            payment_gateway: 'razorpay',
-            payment_order_id: rzpOrder.id,
-            patient_user_id: user.id
-          })
-          .eq('id', apt.id)
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            gateway: 'razorpay',
-            razorpay_order_id: rzpOrder.id,
-            key_id: rzpKeyId,
-            amount: expectedAmount
-          }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      return new Response(
-        JSON.stringify({ success: false, error: `Unsupported gateway: ${resolvedGateway}` }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({
+        success: true,
+        ...(orderRes.clientPayload || {})
+      })
     }
 
-    // ── ACTION: verify_care_payment ─────────────────────────────
+    // ── ACTION: verify_care_payment ──────────────────────────────────
     if (action === 'verify_care_payment') {
       const resolvedGateway = gateway || apt.payment_gateway || apt.payment_method
-      let verifiedPaymentId = ''
+      const verifyRes = await verifyGatewayOrder({
+        supabaseAdmin,
+        resolvedGateway,
+        expectedOrderId: apt.payment_order_id || '',
+        expectedAmount,
+        body,
+        env
+      })
 
-      if (resolvedGateway === 'cashfree') {
-        const cfOrderId = body.cfOrderId || apt.payment_order_id
-        if (!cfOrderId || cfOrderId !== apt.payment_order_id) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Invalid or mismatched Cashfree order ID' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-        if (!cfAppId || !cfSecretKey) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Cashfree secrets missing on server' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const { data: existingVerified } = await supabaseAdmin
-          .from('verified_payments')
-          .select('id')
-          .eq('id', cfOrderId)
-          .maybeSingle()
-
-        if (existingVerified) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'This payment order was already redeemed' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const cfStatusRes = await fetch(`${cfApiBase}/orders/${cfOrderId}`, {
-          method: 'GET',
-          headers: cfHeaders
-        })
-        if (!cfStatusRes.ok) {
-          const errText = await cfStatusRes.text()
-          return new Response(
-            JSON.stringify({ verified: false, error: `Cashfree verify error: ${errText}` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const cfOrderData = await cfStatusRes.json()
-        if (cfOrderData.order_status !== 'PAID') {
-          return new Response(
-            JSON.stringify({ verified: false, error: `Payment status is "${cfOrderData.order_status}", not PAID` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const paidAmt = parseFloat(cfOrderData.order_amount)
-        if (Math.abs(paidAmt - expectedAmount) > 0.01) {
-          return new Response(
-            JSON.stringify({ verified: false, error: `Amount mismatch: expected ₹${expectedAmount}, paid ₹${paidAmt}` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        verifiedPaymentId = cfOrderId
-        await supabaseAdmin.from('verified_payments').upsert({ id: verifiedPaymentId, amount: paidAmt })
-      } else if (resolvedGateway === 'razorpay') {
-        const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body
-        if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Missing Razorpay verification fields' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-        if (razorpayOrderId !== apt.payment_order_id) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Razorpay order ID mismatch' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-        if (!rzpKeyId || !rzpKeySecret) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Razorpay secrets missing on server' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const sigOk = await verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature, rzpKeySecret)
-        if (!sigOk) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Invalid Razorpay signature' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const { data: existingVerified } = await supabaseAdmin
-          .from('verified_payments')
-          .select('id')
-          .eq('id', razorpayPaymentId)
-          .maybeSingle()
-
-        if (existingVerified) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'This payment was already redeemed' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const authHeaderRzp = 'Basic ' + btoa(`${rzpKeyId}:${rzpKeySecret}`)
-        const payRes = await fetch(`https://api.razorpay.com/v1/payments/${razorpayPaymentId}`, {
-          method: 'GET',
-          headers: { 'Authorization': authHeaderRzp }
-        })
-        if (!payRes.ok) {
-          return new Response(
-            JSON.stringify({ verified: false, error: 'Failed to verify Razorpay payment status' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const payData = await payRes.json()
-        if (payData.order_id !== razorpayOrderId || (payData.status !== 'captured' && payData.status !== 'authorized')) {
-          return new Response(
-            JSON.stringify({ verified: false, error: `Payment not captured (status: ${payData.status})` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        const paidAmt = (Number(payData.amount) || 0) / 100
-        if (Math.abs(paidAmt - expectedAmount) > 0.01) {
-          return new Response(
-            JSON.stringify({ verified: false, error: `Amount mismatch: expected ₹${expectedAmount}, paid ₹${paidAmt}` }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-
-        verifiedPaymentId = razorpayPaymentId
-        await supabaseAdmin.from('verified_payments').upsert({ id: verifiedPaymentId, amount: paidAmt })
-      } else {
-        return new Response(
-          JSON.stringify({ verified: false, error: 'Invalid payment gateway' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+      if (!verifyRes.ok) {
+        return jsonRes({ verified: false, error: verifyRes.error }, verifyRes.status || 400)
       }
 
-      // Compute commission & doctor net payable
       const commissionPct = Number(
         apt.care_doctors.commission_pct ??
         carePaymentConfig.care_commission_pct ??
@@ -518,7 +694,7 @@ Deno.serve(async (req: Request) => {
         .from('care_appointments')
         .update({
           payment_status: 'paid',
-          payment_id: verifiedPaymentId,
+          payment_id: verifyRes.verifiedPaymentId,
           paid_at: new Date().toISOString(),
           fee_amount: Math.round(expectedAmount),
           consultation_fee: Math.round(expectedAmount),
@@ -531,34 +707,22 @@ Deno.serve(async (req: Request) => {
         .single()
 
       if (updErr) {
-        return new Response(
-          JSON.stringify({ verified: false, error: updErr.message }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonRes({ verified: false, error: updErr.message }, 500)
       }
 
-      return new Response(
-        JSON.stringify({
-          verified: true,
-          payment_id: verifiedPaymentId,
-          gateway: resolvedGateway,
-          appointment: updatedApt,
-          commission_amount: commissionAmount,
-          doctor_net_amount: doctorNetAmount
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonRes({
+        verified: true,
+        payment_id: verifyRes.verifiedPaymentId,
+        gateway: resolvedGateway,
+        appointment: updatedApt,
+        commission_amount: commissionAmount,
+        doctor_net_amount: doctorNetAmount
+      })
     }
 
-    return new Response(
-      JSON.stringify({ success: false, error: `Unknown action: ${action}` }),
-      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonRes({ success: false, error: `Unknown action: ${action}` }, 400)
   } catch (err: any) {
     console.error('[CarePayment] Unhandled error:', err)
-    return new Response(
-      JSON.stringify({ success: false, verified: false, error: err.message || 'Server error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonRes({ success: false, verified: false, error: err.message || 'Server error' }, 500)
   }
 })

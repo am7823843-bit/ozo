@@ -1,7 +1,20 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { getTodayISTDate } from '../utils/doctorSchedule'
+import { normalizeReceptionConfig } from '../utils/receptionSubscription'
 import toast from 'react-hot-toast'
+
+function loadPaymentScript(src, globalKey) {
+  return new Promise((resolve, reject) => {
+    if (window[globalKey]) return resolve(true)
+    const script = document.createElement('script')
+    script.src = src
+    script.async = true
+    script.onload = () => resolve(true)
+    script.onerror = () => reject(new Error(`Failed to load ${globalKey} SDK`))
+    document.body.appendChild(script)
+  })
+}
 
 async function notifyPatientPush({ userId, title, message, url = '/care/my-appointments' }) {
   if (!userId) return
@@ -39,6 +52,11 @@ export const useDoctorStore = create((set, get) => ({
   minPayoutThreshold: 500,
   payoutHoldHours: 0,
   requireVerifiedAccount: false,
+
+  // Clinic Reception Desk (Call / WhatsApp) Paid Subscription
+  receptionConfig: normalizeReceptionConfig(null),
+  subscriptionHistory: [],
+  isLoadingSubscriptions: false,
 
   
   // 1. DOCTOR PROFILE & REGISTRATION
@@ -463,12 +481,179 @@ export const useDoctorStore = create((set, get) => ({
         platformCommissionPct: effectiveCommission,
         minPayoutThreshold: Number.isFinite(threshold) ? threshold : 500,
         payoutHoldHours: Number.isFinite(holdHours) ? holdHours : 0,
-        requireVerifiedAccount: !!carePayCfg.require_verified_payout_account
+        requireVerifiedAccount: !!carePayCfg.require_verified_payout_account,
+        receptionConfig: normalizeReceptionConfig(carePayCfg)
       })
     } catch (err) {
       console.error('[DoctorStore] Payout data fetch error:', err)
     } finally {
       set({ isLoadingPayouts: false })
+    }
+  },
+
+  fetchReceptionSubscriptionData: async () => {
+    const { doctor } = get()
+    set({ isLoadingSubscriptions: true })
+    try {
+      const [cfgRes, histRes] = await Promise.all([
+        supabase.from('app_settings').select('value').eq('key', 'care_payment_config').maybeSingle(),
+        doctor?.id
+          ? supabase
+              .from('care_doctor_subscriptions')
+              .select('*')
+              .eq('doctor_id', doctor.id)
+              .order('created_at', { ascending: false })
+              .limit(15)
+          : Promise.resolve({ data: [] })
+      ])
+      set({
+        receptionConfig: normalizeReceptionConfig(cfgRes?.data?.value),
+        subscriptionHistory: histRes?.data || []
+      })
+    } catch (err) {
+      console.warn('[DoctorStore] Subscription fetch warning:', err)
+    } finally {
+      set({ isLoadingSubscriptions: false })
+    }
+  },
+
+  toggleShowReceptionContact: async (nextVisible) => {
+    const { doctor } = get()
+    if (!doctor) return false
+    try {
+      const { data, error } = await supabase
+        .from('care_doctors')
+        .update({ show_reception_contact: Boolean(nextVisible), updated_at: new Date().toISOString() })
+        .eq('id', doctor.id)
+        .select('*')
+        .single()
+      if (error) throw error
+      set({ doctor: data })
+      toast.success(
+        data.show_reception_contact
+          ? 'Call Clinic & WhatsApp are now visible on your public profile!'
+          : 'Direct reception phone/WhatsApp hidden from public profile'
+      )
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Toggle reception visibility error:', err)
+      toast.error(err.message || 'Could not update reception contact visibility')
+      return false
+    }
+  },
+
+  subscribeReceptionDesk: async (planId) => {
+    const { doctor } = get()
+    if (!doctor) return false
+
+    try {
+      const { data: orderData, error: orderErr } = await supabase.functions.invoke('care-payment', {
+        body: {
+          action: 'create_doctor_subscription_order',
+          planId
+        }
+      })
+
+      if (orderErr || !orderData?.success) {
+        throw new Error(orderErr?.message || orderData?.error || 'Could not start subscription checkout')
+      }
+
+      if (orderData.gateway === 'cashfree') {
+        await loadPaymentScript('https://sdk.cashfree.com/js/v3/cashfree.js', 'Cashfree')
+        const cashfree = window.Cashfree({ mode: orderData.cf_mode || 'sandbox' })
+        const cfResult = await cashfree.checkout({
+          paymentSessionId: orderData.payment_session_id,
+          redirectTarget: '_modal'
+        })
+        if (cfResult?.error || !cfResult?.paymentDetails) {
+          toast.error('Payment cancelled')
+          return false
+        }
+
+        const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
+          body: {
+            action: 'verify_doctor_subscription_payment',
+            subscriptionId: orderData.subscriptionId,
+            gateway: 'cashfree',
+            cfOrderId: orderData.cf_order_id
+          }
+        })
+        if (vErr || !vData?.verified) {
+          throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
+        }
+
+        set((state) => ({
+          doctor: vData.doctor || state.doctor,
+          subscriptionHistory: vData.subscription
+            ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
+            : state.subscriptionHistory
+        }))
+        toast.success('Reception Desk subscription activated! Call Clinic & WhatsApp are now live.')
+        return true
+      }
+
+      if (orderData.gateway === 'razorpay') {
+        await loadPaymentScript('https://checkout.razorpay.com/v1/checkout.js', 'Razorpay')
+        return await new Promise((resolve) => {
+          const rzp = new window.Razorpay({
+            key: orderData.key_id,
+            amount: Math.round(Number(orderData.amount) * 100),
+            currency: 'INR',
+            name: 'OzoCare Partner Billing',
+            description: `${orderData.plan?.name || 'Reception Desk'} (${orderData.plan?.duration_days || 30} Days)`,
+            order_id: orderData.razorpay_order_id,
+            prefill: {
+              name: doctor.full_name || '',
+              contact: doctor.phone || '',
+              email: doctor.email || ''
+            },
+            theme: { color: '#059669' },
+            handler: async (resp) => {
+              try {
+                const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
+                  body: {
+                    action: 'verify_doctor_subscription_payment',
+                    subscriptionId: orderData.subscriptionId,
+                    gateway: 'razorpay',
+                    razorpayOrderId: resp.razorpay_order_id,
+                    razorpayPaymentId: resp.razorpay_payment_id,
+                    razorpaySignature: resp.razorpay_signature
+                  }
+                })
+                if (vErr || !vData?.verified) {
+                  toast.error(vErr?.message || vData?.error || 'Subscription verification failed')
+                  resolve(false)
+                  return
+                }
+                set((state) => ({
+                  doctor: vData.doctor || state.doctor,
+                  subscriptionHistory: vData.subscription
+                    ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
+                    : state.subscriptionHistory
+                }))
+                toast.success('Reception Desk subscription activated! Call Clinic & WhatsApp are now live.')
+                resolve(true)
+              } catch (err) {
+                toast.error(err.message || 'Verification failed')
+                resolve(false)
+              }
+            },
+            modal: {
+              ondismiss: () => {
+                toast('Payment cancelled')
+                resolve(false)
+              }
+            }
+          })
+          rzp.open()
+        })
+      }
+
+      throw new Error('Unsupported payment gateway')
+    } catch (err) {
+      console.error('[DoctorStore] Subscription error:', err)
+      toast.error(err.message || 'Failed to subscribe')
+      return false
     }
   },
 

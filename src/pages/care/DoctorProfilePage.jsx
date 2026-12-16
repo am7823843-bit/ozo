@@ -11,6 +11,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import DoctorReviewsComponent from '../../components/care/DoctorReviewsComponent'
 import { buildBookableSlotsForDoctor } from '../../utils/doctorSchedule'
+import { shouldShowReceptionDesk } from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 export default function DoctorProfilePage() {
@@ -512,9 +513,9 @@ export default function DoctorProfilePage() {
                     </div>
                   </div>
 
-                  {/* Contact & Map Directions (No fake phone numbers) */}
+                  {/* Contact & Map Directions (Paid Reception Desk Subscription Gate) */}
                   <div className="pt-3 border-t border-slate-200/60 dark:border-white/5 flex flex-wrap items-center justify-between gap-3">
-                    {doctor.phone ? (
+                    {shouldShowReceptionDesk(doctor) ? (
                       <div className="flex items-center gap-2">
                         <a
                           href={`tel:${doctor.phone}`}
@@ -818,8 +819,8 @@ export default function DoctorProfilePage() {
                 </p>
               </div>
 
-              {/* Reception / WhatsApp Desk if phone is configured */}
-              {doctor.phone ? (
+              {/* Reception / WhatsApp Desk (requires active Reception Desk subscription + doctor opt-in) */}
+              {shouldShowReceptionDesk(doctor) ? (
                 <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-white/5 space-y-2">
                   <span className="text-[10px] sm:text-[11px] font-display font-bold text-slate-400 uppercase tracking-wider block">
                     Clinic Reception Desk

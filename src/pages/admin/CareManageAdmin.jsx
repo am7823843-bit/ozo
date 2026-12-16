@@ -637,7 +637,10 @@ export default function CareManageAdmin() {
       bio: doc.bio || '',
       verification_notes: doc.verification_notes || '',
       is_verified: Boolean(doc.is_verified),
-      verified_at: doc.verified_at || null
+      verified_at: doc.verified_at || null,
+      reception_desk_plan_id: doc.reception_desk_plan_id || null,
+      reception_desk_expires_at: doc.reception_desk_expires_at || '',
+      show_reception_contact: Boolean(doc.show_reception_contact)
     })
   }
 
@@ -674,7 +677,18 @@ export default function CareManageAdmin() {
         bio: editingDoctor.bio.trim() || null,
         verification_notes: editingDoctor.verification_notes.trim() || null,
         is_verified: nextVerified,
-        verified_at: nextVerifiedAt
+        verified_at: nextVerifiedAt,
+        reception_desk_plan_id: editingDoctor.reception_desk_expires_at
+          ? (editingDoctor.reception_desk_plan_id || 'admin_grant')
+          : null,
+        reception_desk_expires_at: editingDoctor.reception_desk_expires_at
+          ? new Date(editingDoctor.reception_desk_expires_at).toISOString()
+          : null,
+        show_reception_contact: Boolean(
+          editingDoctor.show_reception_contact &&
+          editingDoctor.reception_desk_expires_at &&
+          new Date(editingDoctor.reception_desk_expires_at).getTime() > Date.now()
+        )
       }
 
       const { data, error } = await supabase
@@ -2765,6 +2779,75 @@ export default function CareManageAdmin() {
                   onChange={(e) => setEditingDoctor({ ...editingDoctor, bio: e.target.value })}
                   className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-emerald-500"
                 />
+              </div>
+
+              {/* Admin Subscription Override: Clinic Reception Desk (Call / WhatsApp) */}
+              <div className="p-3.5 rounded-2xl bg-teal-500/[0.06] border border-teal-500/25 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-black text-gray-900 dark:text-white block">
+                      Clinic Reception Desk Subscription (Public Call / WhatsApp)
+                    </span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {editingDoctor.reception_desk_expires_at && new Date(editingDoctor.reception_desk_expires_at).getTime() > Date.now()
+                        ? `Active until ${new Date(editingDoctor.reception_desk_expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} (${editingDoctor.reception_desk_plan_id || 'admin_grant'})`
+                        : 'Not Subscribed (Public Call & WhatsApp hidden)'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { days: 30, label: '+30 Days', id: 'monthly' },
+                      { days: 90, label: '+90 Days', id: 'quarterly' },
+                      { days: 365, label: '+1 Year', id: 'yearly' }
+                    ].map((grant) => (
+                      <button
+                        key={grant.days}
+                        type="button"
+                        onClick={() => {
+                          const baseMs = editingDoctor.reception_desk_expires_at
+                            ? Math.max(Date.now(), new Date(editingDoctor.reception_desk_expires_at).getTime())
+                            : Date.now()
+                          setEditingDoctor({
+                            ...editingDoctor,
+                            reception_desk_plan_id: grant.id,
+                            reception_desk_expires_at: new Date(baseMs + grant.days * 86400000).toISOString(),
+                            show_reception_contact: true
+                          })
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-teal-600/15 hover:bg-teal-600/25 border border-teal-500/30 text-[11px] font-black text-teal-700 dark:text-teal-300 cursor-pointer"
+                      >
+                        {grant.label}
+                      </button>
+                    ))}
+                    {editingDoctor.reception_desk_expires_at && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingDoctor({
+                            ...editingDoctor,
+                            reception_desk_plan_id: null,
+                            reception_desk_expires_at: '',
+                            show_reception_contact: false
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-black text-rose-600 dark:text-rose-300 cursor-pointer"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!editingDoctor.reception_desk_expires_at || new Date(editingDoctor.reception_desk_expires_at).getTime() <= Date.now()}
+                    checked={Boolean(editingDoctor.show_reception_contact)}
+                    onChange={(e) => setEditingDoctor({ ...editingDoctor, show_reception_contact: e.target.checked })}
+                    className="w-4 h-4 rounded accent-teal-600 cursor-pointer disabled:opacity-40"
+                  />
+                  <span>Show Call Clinic &amp; WhatsApp buttons on doctor&apos;s public profile</span>
+                </label>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">

@@ -68,6 +68,11 @@ export default function DoctorDashboard() {
     savePayoutAccount,
     requestDoctorPayout,
     markClinicFeeCollected,
+    receptionConfig,
+    subscriptionHistory,
+    fetchReceptionSubscriptionData,
+    subscribeReceptionDesk,
+    toggleShowReceptionContact,
     isLoading,
     isSavingProfile
   } = useDoctorStore()
@@ -166,6 +171,7 @@ export default function DoctorDashboard() {
       fetchAppointments()
       fetchIssuedPrescriptions()
       fetchPayoutData()
+      fetchReceptionSubscriptionData()
     }
   }, [doctor?.id])
 
@@ -1017,6 +1023,10 @@ export default function DoctorDashboard() {
                 setEditHprId={setEditHprId}
                 editCertificateUrl={editCertificateUrl}
                 setEditCertificateUrl={setEditCertificateUrl}
+                receptionConfig={receptionConfig}
+                subscriptionHistory={subscriptionHistory}
+                onSubscribeReceptionDesk={subscribeReceptionDesk}
+                onToggleShowReceptionContact={toggleShowReceptionContact}
                 onSaveProfile={handleSaveProfile}
                 isSaving={isSavingProfile}
               />

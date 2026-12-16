@@ -25,9 +25,11 @@ import {
   AlertTriangle,
   Video,
   BadgeCheck,
-  ShieldAlert
+  ShieldAlert,
+  Phone
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
+import { DEFAULT_RECEPTION_DESK_PLANS, normalizeReceptionConfig } from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 const maskAccount = (num = '') => {
@@ -129,9 +131,12 @@ export default function CareDoctorPayoutsAdmin() {
     min_payout_threshold: 500,
     payout_hold_hours: 0,
     teleconsult_prepaid_only: true,
-    require_verified_payout_account: false
+    require_verified_payout_account: false,
+    reception_desk_addon_enabled: true,
+    reception_desk_plans: DEFAULT_RECEPTION_DESK_PLANS
   })
   const [savingCarePayConfig, setSavingCarePayConfig] = useState(false)
+  const [subRevenueStats, setSubRevenueStats] = useState({ totalRevenue: 0, paidCount: 0 })
 
   const fetchGatewayHealth = async () => {
     try {
@@ -155,6 +160,7 @@ export default function CareDoctorPayoutsAdmin() {
         .maybeSingle()
 
       if (data?.value) {
+        const recCfg = normalizeReceptionConfig(data.value)
         setCarePayConfig({
           online_payment_enabled: !!data.value.online_payment_enabled,
           cashfree_enabled: !!data.value.cashfree_enabled,
@@ -164,7 +170,9 @@ export default function CareDoctorPayoutsAdmin() {
           min_payout_threshold: Number(data.value.min_payout_threshold ?? 500),
           payout_hold_hours: Number(data.value.payout_hold_hours ?? 0),
           teleconsult_prepaid_only: data.value.teleconsult_prepaid_only !== false,
-          require_verified_payout_account: !!data.value.require_verified_payout_account
+          require_verified_payout_account: !!data.value.require_verified_payout_account,
+          reception_desk_addon_enabled: recCfg.enabled,
+          reception_desk_plans: recCfg.plans
         })
       }
     } catch (err) {
@@ -183,6 +191,7 @@ export default function CareDoctorPayoutsAdmin() {
 
     setSavingCarePayConfig(true)
     try {
+      const recCfg = normalizeReceptionConfig(nextConfig)
       const payload = {
         online_payment_enabled: nextOnline,
         cashfree_enabled: !!nextConfig.cashfree_enabled,
@@ -192,7 +201,9 @@ export default function CareDoctorPayoutsAdmin() {
         min_payout_threshold: Math.max(0, Math.round(Number(nextConfig.min_payout_threshold) || 0)),
         payout_hold_hours: Math.max(0, Math.round(Number(nextConfig.payout_hold_hours) || 0)),
         teleconsult_prepaid_only: nextConfig.teleconsult_prepaid_only !== false,
-        require_verified_payout_account: !!nextConfig.require_verified_payout_account
+        require_verified_payout_account: !!nextConfig.require_verified_payout_account,
+        reception_desk_addon_enabled: recCfg.enabled,
+        reception_desk_plans: recCfg.plans
       }
 
       const { error } = await supabase
@@ -218,7 +229,7 @@ export default function CareDoctorPayoutsAdmin() {
   const fetchPayoutOverview = async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const [docsRes, aptsRes, acctsRes, reqsRes, payoutsRes] = await Promise.all([
+      const [docsRes, aptsRes, acctsRes, reqsRes, payoutsRes, subsRes] = await Promise.all([
         supabase.from('care_doctors').select('*').order('full_name'),
         supabase
           .from('care_appointments')
@@ -234,8 +245,19 @@ export default function CareDoctorPayoutsAdmin() {
           .from('care_doctor_payouts')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(100)
+          .limit(100),
+        supabase
+          .from('care_doctor_subscriptions')
+          .select('amount, payment_status, gateway')
+          .eq('payment_status', 'paid')
       ])
+
+      const paidSubs = subsRes?.data || []
+      const subRev = paidSubs.reduce((acc, s) => acc + (Number(s.amount) || 0), 0)
+      setSubRevenueStats({
+        totalRevenue: subRev,
+        paidCount: paidSubs.filter((s) => Number(s.amount) > 0).length
+      })
 
       if (docsRes.error) throw docsRes.error
       if (aptsRes.error) throw aptsRes.error
@@ -1158,6 +1180,133 @@ export default function CareDoctorPayoutsAdmin() {
                     className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
                   />
                 </label>
+              </div>
+
+              {/* Clinic Reception Desk (Call / WhatsApp) Paid Subscription Plans */}
+              <div className="pt-4 border-t border-gray-200/80 dark:border-white/10 space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center shrink-0 mt-0.5">
+                      <Phone size={17} />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
+                          Clinic Reception Desk Add-On Plans (Call &amp; WhatsApp)
+                        </h4>
+                        {subRevenueStats.paidCount > 0 && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                            ₹{subRevenueStats.totalRevenue.toLocaleString('en-IN')} earned ({subRevenueStats.paidCount} paid)
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                        Control pricing doctors pay to unlock direct <strong>Call Clinic</strong> &amp; <strong>WhatsApp</strong> buttons on their public profile. Click <strong>Save All Payout Settings</strong> above after editing.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 text-xs font-black text-gray-800 dark:text-white cursor-pointer shrink-0 self-start sm:self-center">
+                    <input
+                      type="checkbox"
+                      checked={carePayConfig.reception_desk_addon_enabled !== false}
+                      onChange={(e) =>
+                        setCarePayConfig((prev) => ({ ...prev, reception_desk_addon_enabled: e.target.checked }))
+                      }
+                      className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
+                    />
+                    <span>Paid Add-On {carePayConfig.reception_desk_addon_enabled !== false ? 'Enabled' : 'Disabled'}</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {(carePayConfig.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((plan) => (
+                    <div
+                      key={plan.id}
+                      className={`p-4 rounded-2xl border space-y-3 transition-all ${
+                        plan.enabled !== false
+                          ? 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15'
+                          : 'bg-gray-50/50 dark:bg-[#1a1b20] border-gray-200/60 dark:border-white/5 opacity-65'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-teal-600 dark:text-teal-400 block">
+                            {plan.badge || plan.id}
+                          </span>
+                          <input
+                            type="text"
+                            value={plan.name}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
+                                  p.id === plan.id ? { ...p, name: e.target.value } : p
+                                )
+                              }))
+                            }
+                            className="text-sm font-black text-gray-900 dark:text-white bg-transparent border-b border-transparent focus:border-teal-500 outline-none w-36"
+                          />
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-gray-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={plan.enabled !== false}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
+                                  p.id === plan.id ? { ...p, enabled: e.target.checked } : p
+                                )
+                              }))
+                            }
+                            className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
+                          />
+                          <span>Active</span>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 block mb-1">Price (₹)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={plan.price}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
+                                  p.id === plan.id ? { ...p, price: e.target.value } : p
+                                )
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white outline-none focus:border-teal-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 block mb-1">Days</label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={plan.duration_days}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
+                                  p.id === plan.id ? { ...p, duration_days: e.target.value } : p
+                                )
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white outline-none focus:border-teal-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

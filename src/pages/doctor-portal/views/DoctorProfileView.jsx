@@ -26,6 +26,7 @@ import { CARE_SPECIALTIES } from '../../../utils/careIcons'
 import PortalSelect from '../components/PortalSelect'
 import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
 import DoctorSpecialtyModal from '../DoctorSpecialtyModal'
+import ReceptionDeskSubscriptionCard from '../components/ReceptionDeskSubscriptionCard'
 import { parseScheduleFromDoctor, to12Hour, getTodayISTDate } from '../../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
@@ -71,6 +72,10 @@ export default function DoctorProfileView({
   setEditHprId,
   editCertificateUrl,
   setEditCertificateUrl,
+  receptionConfig,
+  subscriptionHistory,
+  onSubscribeReceptionDesk,
+  onToggleShowReceptionContact,
   onSaveProfile,
   isSaving
 }) {
@@ -489,17 +494,26 @@ export default function DoctorProfileView({
             </div>
           </div>
 
-          <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
-              Clinic Address &amp; Landmark
-            </label>
-            <textarea
-              rows={2}
-              value={editClinicAddress}
-              onChange={(e) => setEditClinicAddress(e.target.value)}
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                Clinic Address &amp; Landmark
+              </label>
+              <textarea
+                rows={2}
+                value={editClinicAddress}
+                onChange={(e) => setEditClinicAddress(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+            </div>
+
+            {/* Public Clinic Reception Desk Paid Add-On (Call & WhatsApp Gate) */}
+            <ReceptionDeskSubscriptionCard
+              doctor={doctor}
+              receptionConfig={receptionConfig}
+              subscriptionHistory={subscriptionHistory}
+              onSubscribe={onSubscribeReceptionDesk}
+              onToggleShow={onToggleShowReceptionContact}
             />
-          </div>
 
           {/* Bio & Languages */}
           <div className="space-y-3">
