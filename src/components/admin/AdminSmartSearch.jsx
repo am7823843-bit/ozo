@@ -33,6 +33,7 @@ const ROUTE_KEYWORDS = {
   '/admin/services': ['service', 'technician', 'plumber', 'electrician', 'ac repair'],
   '/admin/care/doctors': ['care', 'doctor', 'doctors', 'nmc', 'imr', 'council', 'license', 'rmp', 'verify', 'clinic'],
   '/admin/care/appointments': ['care', 'appointment', 'appointments', 'booking', 'token', 'patient', 'teleconsult', 'rx'],
+  '/admin/care/issues': ['care issue', 'patient issue', 'complaint', 'dispute', 'ticket', 'support', 'help'],
   '/admin/care/pharmacies': ['care', 'pharmacy', 'pharmacies', 'chemist', 'medicine', 'drug license', 'form 20', 'form 21'],
   '/admin/care/theme': ['care', 'theme', 'color', 'css', 'ui', 'design', 'preset'],
   '/admin/care/payouts': ['care', 'payout', 'doctor payout', 'settlement', 'utr', 'upi', 'bank', 'commission'],

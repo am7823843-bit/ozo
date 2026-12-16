@@ -33,7 +33,11 @@ import {
   IndianRupee,
   Mic,
   Download,
-  Trash2
+  Trash2,
+  Headphones,
+  MessageCircle,
+  Send,
+  AlertTriangle
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecording } from '../../utils/careVault'
@@ -105,7 +109,7 @@ const THEME_PRESETS = [
   }
 ]
 
-const VALID_CARE_SECTIONS = new Set(['doctors', 'appointments', 'pharmacies', 'theme'])
+const VALID_CARE_SECTIONS = new Set(['doctors', 'appointments', 'pharmacies', 'theme', 'issues'])
 
 export default function CareManageAdmin() {
   const { section } = useParams()
@@ -143,6 +147,16 @@ export default function CareManageAdmin() {
   const [loadingRecordingUrl, setLoadingRecordingUrl] = useState(false)
   const [deletingRecording, setDeletingRecording] = useState(false)
   const [storageUsage, setStorageUsage] = useState(null)
+
+  // Care Support Issues state
+  const [careIssues, setCareIssues] = useState([])
+  const [issueFilter, setIssueFilter] = useState('all')
+  const [issueSearch, setIssueSearch] = useState('')
+  const [selectedIssue, setSelectedIssue] = useState(null)
+  const [issueMessages, setIssueMessages] = useState([])
+  const [loadingIssueMessages, setLoadingIssueMessages] = useState(false)
+  const [adminReplyText, setAdminReplyText] = useState('')
+  const [sendingIssueReply, setSendingIssueReply] = useState(false)
 
   // Add Doctor Modal State
   const [isAddDoctorModalOpen, setIsAddDoctorModalOpen] = useState(false)
@@ -196,16 +210,23 @@ export default function CareManageAdmin() {
   const loadAdminData = async () => {
     setIsLoadingData(true)
     try {
-      const [docsRes, pharmsRes, apptsRes, usage] = await Promise.all([
+      const [docsRes, pharmsRes, apptsRes, issuesRes, usage] = await Promise.all([
         supabase.from('care_doctors').select('*').order('created_at', { ascending: false }),
         supabase.from('care_pharmacies').select('*').order('created_at', { ascending: false }),
         supabase.from('care_appointments').select('*, care_doctors(*), care_prescriptions(*)').order('created_at', { ascending: false }).limit(50),
+        supabase
+          .from('support_tickets')
+          .select('*, users(full_name, email, phone, avatar_url)')
+          .or('care_appointment_id.not.is.null,subject.ilike.Care Consultation%')
+          .order('created_at', { ascending: false })
+          .limit(100),
         fetchPrimaryStorageUsage()
       ])
 
       setDoctors(docsRes.data || [])
       setPharmacies(pharmsRes.data || [])
       setAppointments(apptsRes.data || [])
+      setCareIssues(issuesRes.data || [])
       setStorageUsage(usage)
     } catch (err) {
       console.error('[AdminCare] Error loading data:', err)
@@ -355,6 +376,138 @@ export default function CareManageAdmin() {
     )
   })
 
+  const openCareIssuesCount = careIssues.filter((t) => !['resolved', 'closed'].includes(t.status)).length
+  const filteredCareIssues = careIssues.filter((t) => {
+    if (issueFilter === 'open' && t.status !== 'open') return false
+    if (issueFilter === 'in_progress' && t.status !== 'in_progress') return false
+    if (issueFilter === 'resolved' && !['resolved', 'closed'].includes(t.status)) return false
+    if (!issueSearch.trim()) return true
+    const q = issueSearch.trim().toLowerCase()
+    return (
+      t.subject?.toLowerCase().includes(q) ||
+      t.message?.toLowerCase().includes(q) ||
+      t.issue_category?.toLowerCase().includes(q) ||
+      t.patient_name?.toLowerCase().includes(q) ||
+      t.patient_phone?.toLowerCase().includes(q) ||
+      t.users?.full_name?.toLowerCase().includes(q) ||
+      t.users?.email?.toLowerCase().includes(q) ||
+      t.id?.toLowerCase().includes(q)
+    )
+  })
+
+  const openIssueThread = async (ticket) => {
+    setSelectedIssue(ticket)
+    setLoadingIssueMessages(true)
+    try {
+      if (ticket.status === 'open') {
+        await supabase.from('support_tickets').update({ status: 'in_progress' }).eq('id', ticket.id)
+        setCareIssues((prev) => prev.map((t) => (t.id === ticket.id ? { ...t, status: 'in_progress' } : t)))
+        setSelectedIssue((prev) => (prev && prev.id === ticket.id ? { ...prev, status: 'in_progress' } : prev))
+      }
+
+      const { data, error } = await supabase
+        .from('support_ticket_messages')
+        .select('*')
+        .eq('ticket_id', ticket.id)
+        .order('created_at', { ascending: true })
+
+      if (error) throw error
+      setIssueMessages(data || [])
+    } catch (err) {
+      console.error('[AdminCare] Failed loading issue messages:', err)
+      toast.error('Could not load issue messages')
+    } finally {
+      setLoadingIssueMessages(false)
+    }
+  }
+
+  const handleUpdateIssueStatus = async (ticketId, newStatus) => {
+    try {
+      const { error } = await supabase
+        .from('support_tickets')
+        .update({ status: newStatus })
+        .eq('id', ticketId)
+
+      if (error) throw error
+
+      await supabase.from('support_ticket_messages').insert({
+        ticket_id: ticketId,
+        sender_role: 'system',
+        message: `Ticket marked as ${newStatus.toUpperCase()} by Care Admin.`
+      })
+
+      setCareIssues((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t)))
+      setSelectedIssue((prev) => (prev && prev.id === ticketId ? { ...prev, status: newStatus } : prev))
+      setIssueMessages((prev) => [
+        ...prev,
+        { id: `sys-${Date.now()}`, sender_role: 'system', message: `Ticket marked as ${newStatus.toUpperCase()} by Care Admin.`, created_at: new Date().toISOString() }
+      ])
+      toast.success(`Issue status updated to ${newStatus.replace('_', ' ')}`)
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update issue status')
+    }
+  }
+
+  const handleSendIssueReply = async (e) => {
+    e.preventDefault()
+    if (!adminReplyText.trim() || !selectedIssue) return
+    setSendingIssueReply(true)
+    const msgText = adminReplyText.trim()
+    setAdminReplyText('')
+    try {
+      const { data: authData } = await supabase.auth.getUser()
+      const { data: inserted, error } = await supabase
+        .from('support_ticket_messages')
+        .insert({
+          ticket_id: selectedIssue.id,
+          sender_id: authData?.user?.id || null,
+          sender_role: 'agent',
+          message: msgText
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+      setIssueMessages((prev) => [...prev, inserted])
+
+      if (selectedIssue.status === 'open') {
+        await handleUpdateIssueStatus(selectedIssue.id, 'in_progress')
+      }
+      toast.success('Reply sent to patient')
+    } catch (err) {
+      setAdminReplyText(msgText)
+      toast.error(err?.message || 'Failed to send reply')
+    } finally {
+      setSendingIssueReply(false)
+    }
+  }
+
+  const handleDeleteIssue = async (ticketId) => {
+    if (!window.confirm('Delete this patient issue ticket permanently?')) return
+    try {
+      const { error } = await supabase.from('support_tickets').delete().eq('id', ticketId)
+      if (error) throw error
+      setCareIssues((prev) => prev.filter((t) => t.id !== ticketId))
+      if (selectedIssue?.id === ticketId) setSelectedIssue(null)
+      toast.success('Support ticket deleted')
+    } catch (err) {
+      toast.error(err?.message || 'Failed to delete ticket')
+    }
+  }
+
+  const getAppointmentForTicket = (ticket) => {
+    if (!ticket) return null
+    if (ticket.care_appointment_id) {
+      const match = appointments.find((a) => a.id === ticket.care_appointment_id)
+      if (match) return match
+    }
+    const refMatch = String(ticket.subject || ticket.message || '').match(/CARE-[A-Z0-9-]+/i)
+    if (refMatch) {
+      return appointments.find((a) => String(a.appointment_number || '').toUpperCase() === refMatch[0].toUpperCase()) || null
+    }
+    return null
+  }
+
   useEffect(() => {
     setRecordingPlaybackUrl(null)
   }, [selectedAppointment?.id])
@@ -473,6 +626,10 @@ export default function CareManageAdmin() {
     theme: {
       title: 'Care Theme & CSS Engine',
       desc: 'Customize OzoCare theme colors and global CSS tokens across all patient and clinical care screens.'
+    },
+    issues: {
+      title: 'Care Patient Issues & Support Desk',
+      desc: 'Review consultation complaints, doctor no-show reports, prescription queries, and reply to patients directly.'
     }
   }[activeTab]
 
@@ -562,6 +719,27 @@ export default function CareManageAdmin() {
         >
           <Calendar size={16} />
           <span>Appointments ({appointments.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('issues')}
+          className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 ${
+            activeTab === 'issues'
+              ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
+              : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+          }`}
+        >
+          <Headphones size={16} />
+          <span>Issues &amp; Support ({careIssues.length})</span>
+          {openCareIssuesCount > 0 && (
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+              activeTab === 'issues'
+                ? 'bg-white text-rose-600'
+                : 'bg-rose-500/20 text-rose-500'
+            }`}>
+              {openCareIssuesCount} Open
+            </span>
+          )}
         </button>
       </div>
 
@@ -1207,6 +1385,137 @@ export default function CareManageAdmin() {
               )})
             )}
           </div>
+        </div>
+      )}
+
+      {/* TAB 5: CARE SUPPORT & PATIENT ISSUES */}
+      {activeTab === 'issues' && (
+        <div className="bg-white/90 dark:bg-[#1a1a1a]/90 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-3xl p-6 shadow-sm space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100 dark:border-white/10">
+            <div>
+              <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                <Headphones size={18} className="text-rose-500" />
+                <span>Care Consultation Issues &amp; Patient Tickets ({filteredCareIssues.length})</span>
+              </h3>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Every issue submitted from patient appointments appears here immediately. Click any ticket to reply &amp; resolve.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all', label: `All (${careIssues.length})` },
+                  { id: 'open', label: `Open (${careIssues.filter((t) => t.status === 'open').length})` },
+                  { id: 'in_progress', label: `In Progress (${careIssues.filter((t) => t.status === 'in_progress').length})` },
+                  { id: 'resolved', label: `Resolved (${careIssues.filter((t) => ['resolved', 'closed'].includes(t.status)).length})` }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setIssueFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      issueFilter === f.id
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={issueSearch}
+                  onChange={(e) => setIssueSearch(e.target.value)}
+                  placeholder="Search patient, ref, issue..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white outline-none focus:border-rose-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {filteredCareIssues.length === 0 ? (
+            <div className="text-center py-12 space-y-2">
+              <CheckCircle2 size={36} className="mx-auto text-emerald-500 opacity-60" />
+              <p className="text-sm font-bold text-gray-500 dark:text-gray-400">
+                {careIssues.length === 0 ? 'No patient consultation issues reported yet.' : 'No matching tickets found.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredCareIssues.map((ticket) => {
+                const linkedApt = getAppointmentForTicket(ticket)
+                const customerName = ticket.users?.full_name || ticket.patient_name || linkedApt?.patient_name || 'OzoCare Patient'
+                const customerContact = ticket.patient_phone || linkedApt?.patient_phone || ticket.users?.phone || ticket.users?.email || ''
+
+                return (
+                  <div
+                    key={ticket.id}
+                    onClick={() => openIssueThread(ticket)}
+                    className="p-4 sm:p-5 rounded-2xl bg-gray-50 dark:bg-white/5 hover:bg-rose-50/40 dark:hover:bg-rose-500/[0.04] border border-gray-200/70 dark:border-white/10 hover:border-rose-500/35 transition-all cursor-pointer space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] font-black text-gray-500 dark:text-gray-400">
+                            #{String(ticket.id).slice(0, 8).toUpperCase()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            ticket.status === 'open'
+                              ? 'bg-rose-500/15 text-rose-500 border border-rose-500/25'
+                              : ticket.status === 'in_progress'
+                              ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
+                              : 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
+                          }`}>
+                            {String(ticket.status || 'open').replace(/_/g, ' ')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-300">
+                            {ticket.priority || 'high'} priority
+                          </span>
+                        </div>
+                        <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
+                          {ticket.issue_category || ticket.subject}
+                        </h4>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                          Patient: <strong className="text-gray-800 dark:text-gray-200">{customerName}</strong>
+                          {customerContact ? ` (${customerContact})` : ''} •{' '}
+                          {new Date(ticket.created_at).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        {linkedApt && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAppointment(linkedApt)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            Token #{linkedApt.token_number || '1'} ({linkedApt.appointment_number})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openIssueThread(ticket)}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <MessageCircle size={13} />
+                          <span>Reply / Manage</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-gray-600 dark:text-gray-300 whitespace-pre-wrap line-clamp-3 bg-white dark:bg-black/25 p-3 rounded-xl border border-gray-200/70 dark:border-white/5">
+                      {ticket.message}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -1889,6 +2198,49 @@ export default function CareManageAdmin() {
                   </div>
                 )}
 
+                {/* Patient Reported Issues on This Appointment */}
+                {(() => {
+                  const aptIssues = careIssues.filter(
+                    (t) =>
+                      t.care_appointment_id === apt.id ||
+                      (apt.appointment_number && String(t.subject || '').includes(apt.appointment_number))
+                  )
+                  if (aptIssues.length === 0) return null
+                  return (
+                    <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-500/[0.07] border border-rose-200 dark:border-rose-500/30 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                          <AlertTriangle size={13} /> Patient Reported Issues ({aptIssues.length})
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {aptIssues.map((t) => (
+                          <div
+                            key={t.id}
+                            className="p-3 rounded-xl bg-white dark:bg-black/30 border border-rose-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                {t.issue_category || t.subject}
+                              </p>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                Status: <strong className="uppercase">{t.status}</strong> • {new Date(t.created_at).toLocaleString('en-IN')}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openIssueThread(t)}
+                              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer shrink-0"
+                            >
+                              Open &amp; Reply
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
+
                 {/* Admin Status Update Controls */}
                 <div className="pt-3 border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-gray-400">Admin Status Control:</span>
@@ -1915,6 +2267,168 @@ export default function CareManageAdmin() {
           </div>
         )
       })()}
+
+      {/* MODAL: CARE ISSUE THREAD & ADMIN REPLY */}
+      {selectedIssue && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setSelectedIssue(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#161e27] border border-gray-200 dark:border-white/10 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl my-auto text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between gap-3 bg-gray-50/70 dark:bg-white/[0.02]">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-black text-rose-500">
+                    #{String(selectedIssue.id).slice(0, 8).toUpperCase()}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    selectedIssue.status === 'open'
+                      ? 'bg-rose-500/15 text-rose-500'
+                      : selectedIssue.status === 'in_progress'
+                      ? 'bg-amber-500/15 text-amber-500'
+                      : 'bg-emerald-500/15 text-emerald-500'
+                  }`}>
+                    {String(selectedIssue.status || 'open').replace(/_/g, ' ')}
+                  </span>
+                </div>
+                <h4 className="text-base font-black text-gray-900 dark:text-white truncate mt-0.5">
+                  {selectedIssue.issue_category || selectedIssue.subject}
+                </h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Patient: {selectedIssue.users?.full_name || selectedIssue.patient_name || 'Patient'}
+                  {(selectedIssue.patient_phone || selectedIssue.users?.phone || selectedIssue.users?.email)
+                    ? ` • ${selectedIssue.patient_phone || selectedIssue.users?.phone || selectedIssue.users?.email}`
+                    : ''}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedIssue(null)}
+                className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Status Quick Controls */}
+            <div className="px-6 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/40 dark:bg-black/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {['open', 'in_progress', 'resolved'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    disabled={selectedIssue.status === st}
+                    onClick={() => handleUpdateIssueStatus(selectedIssue.id, st)}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold capitalize transition-all cursor-pointer disabled:opacity-40 ${
+                      selectedIssue.status === st
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gray-200/70 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-white/15'
+                    }`}
+                  >
+                    {st.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {(() => {
+                  const linkedApt = getAppointmentForTicket(selectedIssue)
+                  if (!linkedApt) return null
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIssue(null)
+                        setSelectedAppointment(linkedApt)
+                      }}
+                      className="px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold cursor-pointer"
+                    >
+                      Inspect Token #{linkedApt.token_number || '1'}
+                    </button>
+                  )
+                })()}
+                <button
+                  type="button"
+                  onClick={() => handleDeleteIssue(selectedIssue.id)}
+                  className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                  title="Delete ticket"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Messages Thread */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-gray-50/50 dark:bg-black/20">
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1e2631] border border-gray-200 dark:border-white/10 space-y-1">
+                <span className="text-[10px] font-black uppercase text-rose-500 tracking-wider">Submitted Report Details</span>
+                <p className="text-xs text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">
+                  {selectedIssue.message}
+                </p>
+              </div>
+
+              {loadingIssueMessages ? (
+                <p className="text-xs text-gray-400 text-center py-6">Loading conversation messages...</p>
+              ) : (
+                issueMessages.map((msg, idx) => {
+                  const isAgent = msg.sender_role === 'agent'
+                  const isSystem = msg.sender_role === 'system'
+                  if (isSystem) {
+                    return (
+                      <div key={msg.id || idx} className="text-center">
+                        <span className="px-3 py-1 rounded-lg bg-gray-200/70 dark:bg-white/5 text-gray-500 dark:text-gray-400 text-[10px] font-bold uppercase">
+                          {msg.message}
+                        </span>
+                      </div>
+                    )
+                  }
+                  return (
+                    <div key={msg.id || idx} className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[80%] p-3 rounded-2xl text-xs whitespace-pre-wrap leading-relaxed ${
+                        isAgent
+                          ? 'bg-emerald-600 text-white rounded-br-none'
+                          : 'bg-white dark:bg-[#1e2631] text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 rounded-bl-none'
+                      }`}>
+                        {isAgent && (
+                          <span className="text-[9px] font-black uppercase text-white/80 block mb-0.5">Care Admin Reply</span>
+                        )}
+                        <p>{msg.message}</p>
+                        <span className={`text-[9px] block text-right mt-1 ${isAgent ? 'text-white/70' : 'text-gray-400'}`}>
+                          {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+
+            {/* Reply Form */}
+            <form onSubmit={handleSendIssueReply} className="p-4 border-t border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.02] flex items-center gap-2">
+              <input
+                type="text"
+                value={adminReplyText}
+                onChange={(e) => setAdminReplyText(e.target.value)}
+                placeholder="Write a reply to the patient (syncs live to Patient Support Chat & Detail Page)..."
+                className="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                disabled={!adminReplyText.trim() || sendingIssueReply}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Send size={14} />
+                <span>{sendingIssueReply ? 'Sending...' : 'Send Reply'}</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   )

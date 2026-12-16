@@ -166,6 +166,7 @@ const Messages = () => {
           users (
             full_name,
             email,
+            phone,
             avatar_url
           )
         `)
@@ -211,6 +212,9 @@ const Messages = () => {
       return (
         t.subject?.toLowerCase().includes(query) ||
         t.message?.toLowerCase().includes(query) ||
+        t.issue_category?.toLowerCase().includes(query) ||
+        t.patient_name?.toLowerCase().includes(query) ||
+        t.patient_phone?.toLowerCase().includes(query) ||
         t.users?.full_name?.toLowerCase().includes(query) ||
         t.users?.email?.toLowerCase().includes(query) ||
         t.id?.toLowerCase().includes(query)
@@ -747,8 +751,15 @@ const Messages = () => {
                           </td>
                           <td className="p-4">
                             <div>
-                              <div className="font-bold text-gray-900 dark:text-white">{t.users?.full_name || 'Ozo Customer'}</div>
-                              <div className="text-xs text-gray-500 mt-0.5">{t.users?.email}</div>
+                              <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                <span>{t.users?.full_name || t.patient_name || 'Ozo Customer'}</span>
+                                {(t.care_appointment_id || t.subject?.startsWith('Care Consultation')) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[9px] font-black uppercase">
+                                    OzoCare
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-gray-500 mt-0.5">{t.users?.email || t.patient_phone || t.users?.phone}</div>
                             </div>
                           </td>
                           <td className="p-4">
@@ -946,7 +957,7 @@ const Messages = () => {
                       {selectedTicket.subject}
                     </h3>
                     <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mt-0.5">
-                      Ticket: #{selectedTicket.id.slice(0, 8).toUpperCase()} • Customer: {selectedTicket.users?.full_name}
+                      Ticket: #{selectedTicket.id.slice(0, 8).toUpperCase()} • Customer: {selectedTicket.users?.full_name || selectedTicket.patient_name || 'Customer'}
                     </p>
                   </div>
                 </div>
