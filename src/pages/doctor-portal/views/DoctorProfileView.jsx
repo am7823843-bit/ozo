@@ -539,7 +539,7 @@ export default function DoctorProfileView({
             </div>
           )}
 
-            {/* Public Clinic Reception Desk Paid Add-On (Address, Map, Call, Gallery, Branding & Analytics) */}
+            {/* Public Clinic Pro Subscription (OPD, Address, Map, Call, Gallery, Branding & Analytics) */}
             <ReceptionDeskSubscriptionCard
               doctor={doctor}
               receptionConfig={receptionConfig}
@@ -549,15 +549,6 @@ export default function DoctorProfileView({
               onSubscribe={onSubscribeReceptionDesk}
               onToggleShow={onToggleShowReceptionContact}
             />
-
-            {!isProDoctor && proFeatures.require_pro_for_in_clinic !== false && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 font-semibold">
-                <Lock size={14} className="text-amber-500 shrink-0" />
-                <span>
-                  On Free Tier, patients see only your <strong>Clinic Name + Video Call Timings &amp; Video Booking</strong>. Activate Clinic Pro above to unlock In-Clinic OPD bookings &amp; public street address.
-                </span>
-              </div>
-            )}
 
             {/* Clinic GPS Coordinates, Logo & Photo Gallery (Only shown when Clinic Pro is active) */}
             {showProMediaSection && (

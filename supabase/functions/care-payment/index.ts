@@ -397,13 +397,17 @@ Deno.serve(async (req: Request) => {
       }
 
       const { error: limitError } = await supabaseClient.rpc('check_db_rate_limit', {
-        p_action: 'create_payment_order',
-        p_max_requests: 8,
+        p_action: 'create_doctor_subscription_order',
+        p_max_requests: 15,
         p_window_interval: '10 minutes',
         p_ip_address: clientIp
       })
       if (limitError) {
-        return jsonRes({ success: false, error: 'Rate limit exceeded. Please try again in a few minutes.' }, 429)
+        const msg = String(limitError.message || '')
+        if (msg.toLowerCase().includes('rate limit')) {
+          return jsonRes({ success: false, error: 'Too many subscription attempts. Please wait a couple of minutes and try again.' }, 429)
+        }
+        console.warn('[CarePayment] Rate limit check warning:', msg)
       }
 
       // Resolve active server gateway (supports admin-configured Razorpay or Cashfree even if patient prepaid is off)
@@ -601,13 +605,17 @@ Deno.serve(async (req: Request) => {
     // ── ACTION: create_care_payment_order ────────────────────────────
     if (action === 'create_care_payment_order') {
       const { error: limitError } = await supabaseClient.rpc('check_db_rate_limit', {
-        p_action: 'create_payment_order',
-        p_max_requests: 5,
+        p_action: 'create_care_payment_order',
+        p_max_requests: 15,
         p_window_interval: '10 minutes',
         p_ip_address: clientIp
       })
       if (limitError) {
-        return jsonRes({ success: false, error: 'Rate limit exceeded. Please try again in a few minutes.' }, 429)
+        const msg = String(limitError.message || '')
+        if (msg.toLowerCase().includes('rate limit')) {
+          return jsonRes({ success: false, error: 'Too many payment attempts. Please wait a couple of minutes and try again.' }, 429)
+        }
+        console.warn('[CarePayment] Order rate limit warning:', msg)
       }
 
       if (!carePaymentConfig.online_payment_enabled) {

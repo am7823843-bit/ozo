@@ -27,6 +27,17 @@ async function notifyPatientPush({ userId, title, message, url = '/care/my-appoi
   }
 }
 
+const extractInvokeError = async (err, data, fallback) => {
+  if (data?.error) return data.error
+  try {
+    if (err?.context && typeof err.context.json === 'function') {
+      const parsed = await err.context.json()
+      if (parsed?.error) return parsed.error
+    }
+  } catch {}
+  return err?.message || fallback
+}
+
 export const useDoctorStore = create((set, get) => ({
   doctor: null,
   isDoctorLoaded: false,
@@ -581,7 +592,8 @@ export const useDoctorStore = create((set, get) => ({
       })
 
       if (orderErr || !orderData?.success) {
-        throw new Error(orderErr?.message || orderData?.error || 'Could not start subscription checkout')
+        const errMsg = await extractInvokeError(orderErr, orderData, 'Could not start subscription checkout')
+        throw new Error(errMsg)
       }
 
       if (orderData.gateway === 'cashfree') {
@@ -605,7 +617,8 @@ export const useDoctorStore = create((set, get) => ({
           }
         })
         if (vErr || !vData?.verified) {
-          throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
+          const errMsg = await extractInvokeError(vErr, vData, 'Payment verification failed')
+          throw new Error(errMsg)
         }
 
         set((state) => ({
@@ -614,7 +627,7 @@ export const useDoctorStore = create((set, get) => ({
             ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
             : state.subscriptionHistory
         }))
-        toast.success('Reception Desk subscription activated! Call Clinic & WhatsApp are now live.')
+        toast.success('OzoCare Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
         return true
       }
 
@@ -647,7 +660,8 @@ export const useDoctorStore = create((set, get) => ({
                   }
                 })
                 if (vErr || !vData?.verified) {
-                  toast.error(vErr?.message || vData?.error || 'Subscription verification failed')
+                  const errMsg = await extractInvokeError(vErr, vData, 'Subscription verification failed')
+                  toast.error(errMsg)
                   resolve(false)
                   return
                 }
@@ -657,7 +671,7 @@ export const useDoctorStore = create((set, get) => ({
                     ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
                     : state.subscriptionHistory
                 }))
-                toast.success('Reception Desk subscription activated! Call Clinic & WhatsApp are now live.')
+                toast.success('OzoCare Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
                 resolve(true)
               } catch (err) {
                 toast.error(err.message || 'Verification failed')
