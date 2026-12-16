@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../../utils/medicalCouncils'
 import { CARE_SPECIALTIES } from '../../../utils/careIcons'
-import { hasActiveReceptionSubscription } from '../../../utils/receptionSubscription'
+import { hasActiveReceptionSubscription, isInClinicAllowedForDoctor } from '../../../utils/receptionSubscription'
 import PortalSelect from '../components/PortalSelect'
 import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
 import DoctorSpecialtyModal from '../DoctorSpecialtyModal'
@@ -105,6 +105,12 @@ export default function DoctorProfileView({
 
   const isProDoctor = hasActiveReceptionSubscription(doctor)
   const proFeatures = receptionConfig?.features || {}
+  const allowClinic = isInClinicAllowedForDoctor(doctor, proFeatures)
+  const showProGps = isProDoctor && proFeatures.pro_address_map_enabled !== false
+  const showProLogo = isProDoctor && proFeatures.pro_rx_branding_enabled !== false
+  const showProGallery = isProDoctor && proFeatures.pro_clinic_gallery_enabled !== false
+  const showProNotice = isProDoctor && proFeatures.pro_clinic_notice_enabled !== false
+  const showProMediaSection = showProGps || showProLogo || showProGallery
 
   const isVerifiedLocked = Boolean(doctor?.is_verified)
   const selectedSpec = CARE_SPECIALTIES.find((s) => s.slug === editSpecialtySlug) || CARE_SPECIALTIES[0]
@@ -136,10 +142,12 @@ export default function DoctorProfileView({
       <div className="lg:col-span-2 bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-6 shadow-sm space-y-6">
         <div className="pb-4 border-b border-gray-100 dark:border-white/5">
           <h3 className="text-lg font-black text-gray-900 dark:text-white">
-            Clinical Profile, Fees, Signature &amp; OPD Timings
+            {allowClinic ? 'Clinical Profile, Fees, Signature & OPD Timings' : 'Video Practice Profile, Fee & Call Timings'}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Keep your photo, digital signature, clinic address, leave dates, and consultation fees updated for patients on OzoCare.
+            {allowClinic
+              ? 'Keep your photo, digital signature, clinic address, leave dates, and consultation fees updated for patients on OzoCare.'
+              : 'Manage your photo, digital signature, Video Consultation fee, available hours, and leave dates. In-Clinic OPD unlocks with Clinic Pro.'}
           </p>
         </div>
 
@@ -448,19 +456,21 @@ export default function DoctorProfileView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
-                <IndianRupee size={14} className="text-emerald-500" /> In-Clinic OPD Fee (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={editFee}
-                onChange={(e) => setEditFee(e.target.value)}
-                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-              />
-            </div>
+          <div className={`grid grid-cols-1 ${allowClinic ? 'sm:grid-cols-2' : ''} gap-4`}>
+            {allowClinic && (
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
+                  <IndianRupee size={14} className="text-emerald-500" /> In-Clinic OPD Fee (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editFee}
+                  onChange={(e) => setEditFee(e.target.value)}
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                />
+              </div>
+            )}
 
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
@@ -515,6 +525,7 @@ export default function DoctorProfileView({
             </div>
           </div>
 
+          {allowClinic && (
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
                 Clinic Address &amp; Landmark
@@ -526,6 +537,7 @@ export default function DoctorProfileView({
                 className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </div>
+          )}
 
             {/* Public Clinic Reception Desk Paid Add-On (Address, Map, Call, Gallery, Branding & Analytics) */}
             <ReceptionDeskSubscriptionCard
@@ -547,64 +559,71 @@ export default function DoctorProfileView({
               </div>
             )}
 
-            {/* Clinic GPS Coordinates, Logo & Photo Gallery (Pro Tools) */}
+            {/* Clinic GPS Coordinates, Logo & Photo Gallery (Only shown when Clinic Pro is active) */}
+            {showProMediaSection && (
             <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-sm">
-                    <Navigation size={14} className="text-teal-500" />
-                    <span>Exact Clinic GPS Coordinates &amp; Media</span>
-                    <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400">(Clinic Pro)</span>
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!navigator.geolocation) {
-                      toast.error('GPS geolocation is not supported on this browser')
-                      return
-                    }
-                    navigator.geolocation.getCurrentPosition(
-                      (pos) => {
-                        setEditClinicLat?.(pos.coords.latitude.toFixed(6))
-                        setEditClinicLng?.(pos.coords.longitude.toFixed(6))
-                        toast.success('GPS location captured! Click Save Clinical Settings to store.')
-                      },
-                      () => toast.error('Could not fetch GPS location. Allow location access or enter manually.')
-                    )
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-teal-600/15 hover:bg-teal-600/25 text-teal-700 dark:text-teal-300 border border-teal-500/30 text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                >
-                  <MapPin size={12} />
-                  <span>Use My Clinic GPS</span>
-                </button>
-              </div>
+              {showProGps && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-sm">
+                        <Navigation size={14} className="text-teal-500" />
+                        <span>Exact Clinic GPS Coordinates</span>
+                        <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400">(Clinic Pro)</span>
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!navigator.geolocation) {
+                          toast.error('GPS geolocation is not supported on this browser')
+                          return
+                        }
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) => {
+                            setEditClinicLat?.(pos.coords.latitude.toFixed(6))
+                            setEditClinicLng?.(pos.coords.longitude.toFixed(6))
+                            toast.success('GPS location captured! Click Save Clinical Settings to store.')
+                          },
+                          () => toast.error('Could not fetch GPS location. Allow location access or enter manually.')
+                        )
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-teal-600/15 hover:bg-teal-600/25 text-teal-700 dark:text-teal-300 border border-teal-500/30 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <MapPin size={12} />
+                      <span>Use My Clinic GPS</span>
+                    </button>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Latitude (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 24.750123"
-                    value={editClinicLat ?? ''}
-                    onChange={(e) => setEditClinicLat?.(e.target.value)}
-                    className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Longitude (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 84.374812"
-                    value={editClinicLng ?? ''}
-                    onChange={(e) => setEditClinicLng?.(e.target.value)}
-                    className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Latitude (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 24.750123"
+                        value={editClinicLat ?? ''}
+                        onChange={(e) => setEditClinicLat?.(e.target.value)}
+                        className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Longitude (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 84.374812"
+                        value={editClinicLng ?? ''}
+                        onChange={(e) => setEditClinicLng?.(e.target.value)}
+                        className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Rx Clinic Logo & Gallery Photos */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200/70 dark:border-white/5">
+              {(showProLogo || showProGallery) && (
+              <div className={`grid grid-cols-1 ${showProLogo && showProGallery ? 'sm:grid-cols-2' : ''} gap-4 ${showProGps ? 'pt-2 border-t border-gray-200/70 dark:border-white/5' : ''}`}>
+                {showProLogo && (
                 <div className="space-y-2">
                   <span className="text-xs font-bold text-gray-700 dark:text-gray-300 block">
                     Clinic Letterhead Logo (Digital Rx Branding)
@@ -656,7 +675,9 @@ export default function DoctorProfileView({
                     </div>
                   </div>
                 </div>
+                )}
 
+                {showProGallery && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
@@ -711,9 +732,13 @@ export default function DoctorProfileView({
                     </div>
                   )}
                 </div>
+                )}
               </div>
+              )}
             </div>
+            )}
 
+            {showProNotice && (
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
                 Public Clinic Notice / Announcement <span className="text-xs font-semibold text-teal-600 dark:text-teal-400">(Clinic Pro Feature)</span>
@@ -727,6 +752,7 @@ export default function DoctorProfileView({
                 className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30"
               />
             </div>
+            )}
 
           {/* Bio & Languages */}
           <div className="space-y-3">
@@ -771,12 +797,15 @@ export default function DoctorProfileView({
 
           <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
             <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
-              <Clock size={16} className="text-emerald-500" /> Clinic &amp; Video Call Timings
+              <Clock size={16} className="text-emerald-500" /> {allowClinic ? 'Clinic & Video Call Timings' : 'Video Call Timings'}
             </label>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Set separate hours and patient limits for Clinic Visits and Video Calls.
+              {allowClinic
+                ? 'Set separate hours and patient limits for Clinic Visits and Video Calls.'
+                : 'Set your available days, Video Call hours, and patient limit per session.'}
             </p>
             <DoctorScheduleEditor
+              allowClinic={allowClinic}
               schedule={editSchedule || parseScheduleFromDoctor(doctor)}
               onChange={setEditSchedule}
             />
@@ -869,15 +898,17 @@ export default function DoctorProfileView({
             <span className="font-bold text-gray-800 dark:text-gray-200 block">
               {(editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).join(', ')}
             </span>
-            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
-              Clinic: {editSchedule?.morningEnabled ? `${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Off'}
-              {' • '}
-              {editSchedule?.eveningEnabled ? `${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Off'}
-            </span>
+            {allowClinic && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
+                Clinic: {editSchedule?.morningEnabled ? `${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Off'}
+                {' • '}
+                {editSchedule?.eveningEnabled ? `${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Off'}
+              </span>
+            )}
             <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold block">
               Video: {editSchedule?.videoEnabled === false
                 ? 'Off'
-                : editSchedule?.videoSameAsClinic !== false
+                : allowClinic && editSchedule?.videoSameAsClinic !== false
                 ? 'Same as Clinic'
                 : [
                     editSchedule?.videoMorningEnabled ? `${to12Hour(editSchedule.videoMorningStart)}–${to12Hour(editSchedule.videoMorningEnd)}` : null,

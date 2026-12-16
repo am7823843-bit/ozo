@@ -35,7 +35,8 @@ export default function DoctorOnboarding({
   setOnboardForm,
   handleCompleteOnboarding,
   isOnboarding,
-  formatDoctorName
+  formatDoctorName,
+  requireProForClinic = true
 }) {
   const [step, setStep] = useState(1)
   const [isSpecialtyModalOpen, setIsSpecialtyModalOpen] = useState(false)
@@ -435,17 +436,19 @@ export default function DoctorOnboarding({
               </div>
             </div>
 
-            {/* Chamber Address */}
-            <div className="relative group">
-              <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
-              <input
-                type="text"
-                placeholder="Full Chamber Address & Landmark"
-                value={onboardForm.clinic_address}
-                onChange={(e) => setOnboardForm({ ...onboardForm, clinic_address: e.target.value })}
-                className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-medium"
-              />
-            </div>
+            {/* Chamber Address (Only needed upfront if In-Clinic OPD is unlocked on free tier) */}
+            {!requireProForClinic && (
+              <div className="relative group">
+                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
+                <input
+                  type="text"
+                  placeholder="Full Chamber Address & Landmark"
+                  value={onboardForm.clinic_address}
+                  onChange={(e) => setOnboardForm({ ...onboardForm, clinic_address: e.target.value })}
+                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-medium"
+                />
+              </div>
+            )}
 
             {/* Contact Phone */}
             <div className="relative group">
@@ -489,7 +492,8 @@ export default function DoctorOnboarding({
               3. Rates & Practice Activation
             </h3>
 
-            {/* In-Clinic OPD Fee */}
+            {/* In-Clinic OPD Fee (Shown when free-tier In-Clinic is enabled) */}
+            {!requireProForClinic && (
             <div className="space-y-2">
               <div className="relative group">
                 <IndianRupee className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
@@ -524,6 +528,7 @@ export default function DoctorOnboarding({
                 ))}
               </div>
             </div>
+            )}
 
             {/* Video Teleconsult Fee */}
             <div className="space-y-2">
@@ -536,7 +541,11 @@ export default function DoctorOnboarding({
                   placeholder="Video Teleconsult Fee (₹)"
                   required
                   value={onboardForm.teleconsult_fee}
-                  onChange={(e) => setOnboardForm({ ...onboardForm, teleconsult_fee: e.target.value })}
+                  onChange={(e) => setOnboardForm({
+                    ...onboardForm,
+                    teleconsult_fee: e.target.value,
+                    ...(requireProForClinic ? { consultation_fee: e.target.value } : {})
+                  })}
                   className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3.5 pl-11 pr-4 text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition-colors font-mono font-bold"
                 />
               </div>
@@ -548,7 +557,11 @@ export default function DoctorOnboarding({
                   <button
                     key={fee}
                     type="button"
-                    onClick={() => setOnboardForm({ ...onboardForm, teleconsult_fee: fee })}
+                    onClick={() => setOnboardForm({
+                      ...onboardForm,
+                      teleconsult_fee: fee,
+                      ...(requireProForClinic ? { consultation_fee: fee } : {})
+                    })}
                     className={`px-3 py-1 rounded-lg text-sm font-bold border transition-all ${
                       Number(onboardForm.teleconsult_fee) === fee
                         ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
@@ -561,13 +574,14 @@ export default function DoctorOnboarding({
               </div>
             </div>
 
-            {/* OPD Schedule & Slot Timings */}
+            {/* OPD / Video Schedule & Slot Timings */}
             <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-white/10">
               <label className="text-sm font-bold text-gray-700 dark:text-gray-300 block px-1">
-                OPD Working Days &amp; Session Timings
+                {requireProForClinic ? 'Video Call Working Days & Timings' : 'OPD Working Days & Session Timings'}
               </label>
               <DoctorScheduleEditor
                 compact
+                allowClinic={!requireProForClinic}
                 schedule={onboardForm.schedule || parseScheduleFromDoctor(null)}
                 onChange={(nextSched) => setOnboardForm({ ...onboardForm, schedule: nextSched })}
               />
