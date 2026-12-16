@@ -112,6 +112,7 @@ const DoctorProfilePage = lazyWithRetry(() => import('./pages/care/DoctorProfile
 const BookAppointment = lazyWithRetry(() => import('./pages/care/BookAppointment'))
 const DoctorDetail = lazyWithRetry(() => import('./pages/care/DoctorDetail'))
 const MyAppointments = lazyWithRetry(() => import('./pages/care/MyAppointments'))
+const AppointmentDetailPage = lazyWithRetry(() => import('./pages/care/AppointmentDetailPage'))
 const OrderMedicines = lazyWithRetry(() => import('./pages/care/OrderMedicines'))
 const PatientConsultationRoom = lazyWithRetry(() => import('./pages/care/PatientConsultationRoom'))
 
@@ -606,6 +607,8 @@ function App() {
             <Route path="care/doctor-profile/:id" element={<DoctorProfilePage />} />
             <Route path="care/book-appointment/:id" element={<BookAppointment />} />
             <Route path="care/my-appointments" element={<MyAppointments />} />
+            <Route path="care/my-appointments/:appointmentId" element={<AppointmentDetailPage />} />
+            <Route path="care/appointments/:appointmentId" element={<AppointmentDetailPage />} />
             <Route path="care/order-medicines" element={<OrderMedicines />} />
             <Route path="care/room/:appointmentId" element={<PatientConsultationRoom />} />
             <Route path="care/consultation/:appointmentId" element={<PatientConsultationRoom />} />

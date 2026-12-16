@@ -193,3 +193,26 @@ export function isAppointmentActive(appointment) {
   }
   return !isAppointmentOver(appointment)
 }
+
+/**
+ * Formats a doctor's name cleanly without duplicating the "Dr." prefix.
+ */
+export function formatDoctorName(name, fallback = 'Specialist Doctor') {
+  const clean = String(name || fallback).replace(/^dr\.?\s+/i, '').trim()
+  return `Dr. ${clean || fallback}`
+}
+
+/**
+ * Converts raw payment_status values (e.g. "pay_at_clinic", "paid") into clean UI labels.
+ */
+export function formatPaymentLabel(status) {
+  if (!status) return 'Pay at Clinic'
+  const normalized = String(status).toLowerCase().trim()
+  if (normalized === 'paid' || normalized === 'captured') return 'Paid Online'
+  if (normalized === 'pay_at_clinic') return 'Pay at Clinic'
+  if (normalized === 'refunded') return 'Refunded'
+  if (normalized === 'pending') return 'Payment Pending'
+  return String(status)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}

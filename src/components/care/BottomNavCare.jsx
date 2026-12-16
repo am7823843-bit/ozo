@@ -79,7 +79,7 @@ export default function BottomNavCare() {
       return current.startsWith('/care/order-medicines')
     }
     if (path === '/care/my-appointments') {
-      return current.startsWith('/care/my-appointments')
+      return current.startsWith('/care/my-appointments') || current.startsWith('/care/appointments')
     }
     if (path === '/profile' || path === '/auth') {
       return current.startsWith('/profile') || current.startsWith('/auth')
@@ -92,6 +92,7 @@ export default function BottomNavCare() {
   const shouldShowTokenBanner = latestActiveAppointment && 
     !isDismissed &&
     !location.pathname.startsWith('/care/my-appointments') &&
+    !location.pathname.startsWith('/care/appointments') &&
     !location.pathname.startsWith('/care/book-appointment')
 
   useEffect(() => {

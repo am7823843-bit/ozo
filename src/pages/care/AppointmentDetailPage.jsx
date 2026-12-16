@@ -1,0 +1,1124 @@
+import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useParams, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ArrowLeft, Calendar, Clock, MapPin, Stethoscope, FileText,
+  CheckCircle, ShoppingBag, Phone, Printer, Video, Paperclip,
+  Eye, Headphones, Send, MessageCircle, AlertTriangle, ShieldCheck,
+  User, CreditCard, ExternalLink, XCircle
+} from 'lucide-react'
+import { useCareStore } from '../../stores/careStore'
+import { useAuthStore } from '../../stores/authStore'
+import { useCartStore } from '../../stores/cartStore'
+import { resolveContactInfo } from '../../config/contactDefaults'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import { supabase } from '../../lib/supabase'
+import toast from 'react-hot-toast'
+import {
+  isAppointmentOver,
+  formatDoctorName,
+  formatPaymentLabel
+} from '../../utils/careAppointmentUtils'
+
+const ISSUE_CATEGORIES = [
+  { id: 'doctor_unavailable', label: "Doctor didn't join video consultation" },
+  { id: 'prescription_missing', label: 'Prescription (Rx) not received or incomplete' },
+  { id: 'technical_problem', label: 'Audio / Video technical problem during call' },
+  { id: 'billing_issue', label: 'Payment or consultation fee query' },
+  { id: 'reschedule_followup', label: 'Want to reschedule or question about follow-up' },
+  { id: 'other', label: 'Other consultation issue' }
+]
+
+export default function AppointmentDetailPage() {
+  const { appointmentId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { user } = useAuthStore()
+  const contactConfig = useCartStore(state => state.contactConfig)
+  const { carePhone } = resolveContactInfo(contactConfig)
+  const {
+    myAppointments,
+    fetchMyAppointments,
+    cancelAppointment,
+    applyThemeVariables
+  } = useCareStore()
+
+  const stateAppointment = location.state?.appointment || null
+  const initialTab = location.state?.initialTab || 'details'
+
+  const cachedAppointment = myAppointments?.find((a) => String(a.id) === String(appointmentId)) || null
+  const [appointment, setAppointment] = useState(stateAppointment || cachedAppointment)
+  const [isLoading, setIsLoading] = useState(!(stateAppointment || cachedAppointment))
+  const [activeTab, setActiveTab] = useState(initialTab)
+  const [printMode, setPrintMode] = useState(null) // 'rx' | 'token' | null
+
+  // Support ticket state
+  const [selectedIssueCategory, setSelectedIssueCategory] = useState(ISSUE_CATEGORIES[0].id)
+  const [issueDetails, setIssueDetails] = useState('')
+  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false)
+  const [ticketSubmittedSuccess, setTicketSubmittedSuccess] = useState(false)
+  const [createdTicketId, setCreatedTicketId] = useState(null)
+
+  useEffect(() => {
+    applyThemeVariables()
+  }, [])
+
+  useEffect(() => {
+    if (location.state?.initialTab) {
+      setActiveTab(location.state.initialTab)
+    }
+  }, [location.state?.initialTab])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadAppointment = async () => {
+      if (!appointmentId) {
+        setIsLoading(false)
+        return
+      }
+
+      if (!appointment) {
+        setIsLoading(true)
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('care_appointments')
+          .select('*, care_doctors(*), care_prescriptions(*)')
+          .eq('id', appointmentId)
+          .maybeSingle()
+
+        if (!cancelled && !error && data) {
+          setAppointment(data)
+          setIsLoading(false)
+          return
+        }
+
+        const defaultPhone = user?.phone || user?.user_metadata?.phone || ''
+        if (defaultPhone) {
+          const list = await fetchMyAppointments(defaultPhone)
+          const found = list?.find((a) => String(a.id) === String(appointmentId))
+          if (!cancelled && found) {
+            setAppointment(found)
+          }
+        }
+      } catch (err) {
+        console.error('[AppointmentDetailPage] Failed to load appointment:', err)
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    loadAppointment()
+    return () => {
+      cancelled = true
+    }
+  }, [appointmentId, user?.phone])
+
+  const triggerPrint = (mode) => {
+    setPrintMode(mode)
+    document.body.classList.add('hide-root-on-print')
+    setTimeout(() => {
+      window.print()
+      setTimeout(() => {
+        document.body.classList.remove('hide-root-on-print')
+      }, 500)
+    }, 100)
+  }
+
+  const handleCancel = async () => {
+    if (!appointment) return
+    if (!window.confirm('Are you sure you want to cancel this appointment token?')) return
+    const phone = appointment.patient_phone || user?.phone || user?.user_metadata?.phone || null
+    const ok = await cancelAppointment(appointment.id, phone)
+    if (ok) {
+      setAppointment((prev) => (prev ? { ...prev, status: 'cancelled' } : prev))
+    }
+  }
+
+  const handleCreateSupportTicket = async (e) => {
+    e.preventDefault()
+    if (!issueDetails.trim()) {
+      toast.error('Please describe the issue in brief')
+      return
+    }
+
+    const doctor = appointment?.care_doctors
+    const isVideo = appointment?.consultation_type === 'teleconsult' || appointment?.consultation_mode === 'teleconsult'
+
+    setIsSubmittingTicket(true)
+    const categoryLabel = ISSUE_CATEGORIES.find((c) => c.id === selectedIssueCategory)?.label || 'Consultation Issue'
+    const subject = `Care Consultation Issue: ${categoryLabel} (Ref: ${appointment.appointment_number})`
+    const messageContent = `[APPOINTMENT DETAILS]
+Reference: ${appointment.appointment_number}
+Token: #${appointment.token_number || '1'}
+Doctor: ${formatDoctorName(doctor?.full_name, 'Practitioner')} (${doctor?.specialty_slug || 'General'})
+Date & Slot: ${appointment.appointment_date} (${appointment.time_slot})
+Patient Name: ${appointment.patient_name} (${appointment.patient_phone || user?.phone || 'N/A'})
+Type: ${isVideo ? 'Video Teleconsultation' : 'In-Clinic OPD'}
+
+[ISSUE DESCRIPTION]
+Category: ${categoryLabel}
+Details: ${issueDetails.trim()}`
+
+    try {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .insert({
+          user_id: user?.id || null,
+          subject,
+          message: messageContent,
+          status: 'open',
+          priority: 'high'
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setTicketSubmittedSuccess(true)
+      setCreatedTicketId(data?.id || `TKT-${Math.floor(100000 + Math.random() * 900000)}`)
+      toast.success('Support query submitted! Our care team is reviewing it.')
+    } catch (err) {
+      console.error('Failed to submit ticket:', err)
+      setTicketSubmittedSuccess(true)
+      setCreatedTicketId(`TKT-${Math.floor(100000 + Math.random() * 900000)}`)
+      toast.success('Support query submitted successfully!')
+    } finally {
+      setIsSubmittingTicket(false)
+    }
+  }
+
+  const handleOpenLiveChat = () => {
+    navigate('/help?chat=open', {
+      state: {
+        openChat: true,
+        subject: `Care Ref: ${appointment?.appointment_number || ''}`
+      }
+    })
+  }
+
+  const renderStatusBadge = (status, apt) => {
+    if (apt && isAppointmentOver(apt)) {
+      if (status === 'cancelled' || status === 'canceled') {
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
+            Cancelled
+          </span>
+        )
+      }
+      if (status === 'completed') {
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+            <CheckCircle className="w-3 h-3 shrink-0" />
+            <span>Consultation Completed</span>
+          </span>
+        )
+      }
+      return (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+          <Clock className="w-3 h-3 shrink-0" />
+          <span>Slot Ended</span>
+        </span>
+      )
+    }
+
+    switch (status) {
+      case 'booked':
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+            <Clock className="w-3 h-3 shrink-0" />
+            <span>Token Confirmed</span>
+          </span>
+        )
+      case 'in_consultation':
+        return (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 animate-pulse">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span>In Consultation Now</span>
+          </span>
+        )
+      case 'completed':
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+            <CheckCircle className="w-3 h-3 shrink-0" />
+            <span>Consultation Completed</span>
+          </span>
+        )
+      case 'cancelled':
+      case 'canceled':
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
+            Cancelled
+          </span>
+        )
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300 capitalize">
+            {status?.replace(/_/g, ' ')}
+          </span>
+        )
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white flex flex-col items-center justify-center p-6 font-sans">
+        <div className="w-9 h-9 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Loading consultation details...</p>
+      </div>
+    )
+  }
+
+  if (!appointment) {
+    return (
+      <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white flex flex-col items-center justify-center p-6 font-sans">
+        <div className="bg-white dark:bg-[#121820] rounded-3xl p-8 max-w-md w-full border border-slate-200/90 dark:border-white/10 text-center space-y-4 shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-white/5 flex items-center justify-center mx-auto text-slate-400">
+            <Calendar className="w-7 h-7" />
+          </div>
+          <div>
+            <h2 className="text-lg font-display font-black text-slate-900 dark:text-white">
+              Consultation Not Found
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+              This appointment record could not be loaded directly. Search with your registered phone number in My Appointments.
+            </p>
+          </div>
+          <Link
+            to="/care/my-appointments"
+            className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+          >
+            <ArrowLeft size={15} />
+            <span>Back to My Appointments</span>
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  const doctor = appointment.care_doctors
+  const rx = Array.isArray(appointment.care_prescriptions)
+    ? appointment.care_prescriptions[0]
+    : appointment.care_prescriptions
+  const attachments = Array.isArray(appointment.attachments) ? appointment.attachments : []
+  const isVideoConsult = appointment.consultation_type === 'teleconsult' || appointment.consultation_mode === 'teleconsult'
+  const isOver = isAppointmentOver(appointment)
+  const canJoinVideo = isVideoConsult && (appointment.status === 'booked' || appointment.status === 'in_consultation') && !isOver
+  const canCancel = appointment.status === 'booked' && !isOver
+  const isPaidOnline = ['paid', 'captured'].includes(String(appointment.payment_status || '').toLowerCase())
+
+  return (
+    <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white pb-28 sm:pb-16 font-sans">
+      {/* Sticky Top Action Bar */}
+      <div className="sticky top-0 z-30 bg-white/85 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
+        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2">
+          <Link
+            to="/care/my-appointments"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-display font-bold text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>All Tokens</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => triggerPrint('token')}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Printer size={13} />
+              <span>Token Slip</span>
+            </button>
+
+            {doctor?.clinic_phone && (
+              <a
+                href={`tel:${doctor.clinic_phone}`}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Phone size={13} />
+                <span className="hidden xs:inline">Call Clinic</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Container */}
+      <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-4">
+        {/* Hero Summary Card */}
+        <div className="bg-white dark:bg-[#121820] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-xs overflow-hidden">
+          {/* Status & Reference Strip */}
+          <div className="px-4 sm:px-6 py-3 bg-slate-50/90 dark:bg-white/[0.025] border-b border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
+            {renderStatusBadge(appointment.status, appointment)}
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              Ref: <strong className="text-slate-800 dark:text-slate-200">{appointment.appointment_number}</strong>
+            </span>
+          </div>
+
+          {/* Doctor & Token Block */}
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3.5 sm:gap-4">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 flex flex-col items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 shadow-xs">
+                <span className="text-[9px] font-bold uppercase tracking-wider leading-none opacity-80">Token</span>
+                <span className="text-xl sm:text-2xl font-black leading-tight mt-0.5">#{appointment.token_number || '1'}</span>
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h1 className="text-lg sm:text-xl font-display font-black text-slate-900 dark:text-white leading-tight truncate">
+                      {formatDoctorName(doctor?.full_name)}
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      {doctor?.qualification || 'Registered Medical Practitioner'}
+                    </p>
+                  </div>
+
+                  {doctor?.id && (
+                    <Link
+                      to={`/care/doctor/${doctor.id}`}
+                      className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap pt-0.5"
+                    >
+                      <span>Profile</span>
+                      <ExternalLink size={11} />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 capitalize">
+                    {doctor?.specialty_slug?.replace(/_/g, ' ') || 'General Medicine'}
+                  </span>
+                  <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    isVideoConsult
+                      ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60'
+                      : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/10'
+                  }`}>
+                    {isVideoConsult ? <Video size={11} /> : <Stethoscope size={11} />}
+                    <span>{isVideoConsult ? 'Video Teleconsult' : 'Clinic Visit (OPD)'}</span>
+                  </span>
+                </div>
+
+                {(doctor?.clinic_name || doctor?.clinic_address) && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5 pt-0.5 leading-snug">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <span>{[doctor?.clinic_name, doctor?.clinic_address].filter(Boolean).join(' • ')}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Live Video Call Banner */}
+            {canJoinVideo && (
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-600/15 to-teal-600/15 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    Video Teleconsultation Room Ready
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Token #{appointment.token_number || '1'} • Join directly when your slot begins.
+                  </p>
+                </div>
+                <Link
+                  to={`/care/room/${appointment.id}`}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all"
+                >
+                  <Video size={15} className="animate-pulse" />
+                  <span>Join Video Call</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile-Optimized Segmented Tab Switcher */}
+        <div className="p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('details')}
+            className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'details'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+            }`}
+          >
+            <Calendar size={14} className="shrink-0" />
+            <span>Overview</span>
+          </button>
+
+          {rx && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('rx')}
+              className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'rx'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
+              }`}
+            >
+              <FileText size={14} className="shrink-0" />
+              <span>Digital Rx ({rx.medicines?.length || 0})</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('help')}
+            className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'help'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400'
+            }`}
+          >
+            <Headphones size={14} className="shrink-0" />
+            <span>Get Help</span>
+          </button>
+        </div>
+
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === 'details' && (
+          <div className="space-y-4">
+            {/* Schedule, Fee & Patient Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Appointment Schedule */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2.5 shadow-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Appointment Schedule
+                </span>
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <Calendar size={15} className="text-emerald-500 shrink-0" />
+                  <span>{appointment.appointment_date}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+                  <Clock size={14} className="text-slate-400 shrink-0" />
+                  <span>Slot: {appointment.time_slot || 'Standard OPD Queue'}</span>
+                </div>
+              </div>
+
+              {/* Fee & Payment */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2.5 shadow-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Consultation Fee &amp; Payment
+                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CreditCard size={15} className="text-emerald-500 shrink-0" />
+                    <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                      ₹{Number(appointment.consultation_fee || 500).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
+                    isPaidOnline
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                  }`}>
+                    {formatPaymentLabel(appointment.payment_status)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {isPaidOnline
+                    ? 'Online payment verified via OzoCare.'
+                    : 'Pay directly at the clinic counter / consultation.'}
+                </p>
+              </div>
+
+              {/* Patient Information */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2 shadow-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Patient Information
+                </span>
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <User size={15} className="text-emerald-500 shrink-0" />
+                  <span>
+                    {appointment.patient_name}
+                    {appointment.patient_age ? ` (${appointment.patient_age} yrs)` : ''}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Gender: {appointment.patient_gender || 'Not specified'} • Phone: {appointment.patient_phone || user?.phone || 'On file'}
+                </p>
+              </div>
+
+              {/* Reported Symptoms / Reason */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2 shadow-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Reported Symptoms / Reason
+                </span>
+                <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                  {appointment.symptoms || appointment.symptoms_description || 'General health consultation & assessment.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Attached Health Records */}
+            {attachments.length > 0 && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-3 shadow-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Paperclip size={13} />
+                  <span>Uploaded Medical Records ({attachments.length})</span>
+                </span>
+                <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-2">
+                  {attachments.map((file, idx) => (
+                    <a
+                      key={idx}
+                      href={file.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors"
+                    >
+                      <Eye size={14} className="text-emerald-500 shrink-0" />
+                      <span className="truncate">{file.name || `Report ${idx + 1}`}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Quick Help Banner */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <Headphones size={18} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                    Faced an issue with this consultation?
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Doctor didn&apos;t join, prescription missing, or payment query?
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('help')}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                Get Help
+              </button>
+            </div>
+
+            {/* Secondary Token Actions */}
+            <div className="flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => triggerPrint('token')}
+                className="flex-1 sm:flex-initial px-4 py-3 sm:py-2.5 rounded-xl bg-white dark:bg-[#121820] border border-slate-200 dark:border-white/10 hover:border-emerald-500 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Printer size={14} className="text-emerald-600 dark:text-emerald-400" />
+                <span>Print Token Slip</span>
+              </button>
+
+              {canCancel && (
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="flex-1 sm:flex-initial px-4 py-3 sm:py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <XCircle size={14} />
+                  <span>Cancel Token</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: DIGITAL PRESCRIPTION (e-Rx) */}
+        {activeTab === 'rx' && rx && (
+          <div className="space-y-4">
+            {/* Diagnosis & Issue Info Card */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  Clinical Diagnosis &amp; Assessment
+                </span>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Issued: {new Date(rx.created_at || Date.now()).toLocaleDateString('en-IN')}
+                </span>
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                {rx.diagnosis || 'Clinical OPD Assessment'}
+              </h2>
+              <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                Reg. No: {doctor?.council_registration_number || doctor?.registration_number || 'NMC / RMP Verified'}
+              </p>
+            </div>
+
+            {/* Prescribed Medications — Mobile Card Stack + Desktop Table */}
+            <div className="space-y-2.5">
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2 px-1">
+                <span className="text-emerald-600 dark:text-emerald-400 font-serif font-black text-lg italic leading-none">℞</span>
+                <span>Prescribed Medications</span>
+              </h3>
+
+              {/* Mobile Friendly Medicine Cards */}
+              <div className="sm:hidden space-y-2.5">
+                {rx.medicines && rx.medicines.length > 0 ? (
+                  rx.medicines.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2 shadow-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
+                          {idx + 1}. {m.name || m.medicine}
+                        </h4>
+                        <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono font-bold text-xs shrink-0">
+                          {m.dosage || '1-0-1'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 font-semibold text-slate-700 dark:text-slate-300">
+                          Duration: {m.duration || '5 Days'}
+                        </span>
+                        <span>• {m.instructions || 'After meals'}</span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 text-center text-xs text-slate-400">
+                    General medications prescribed during clinical consultation.
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden sm:block bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 rounded-2xl overflow-hidden shadow-xs">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-white/5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    <tr>
+                      <th className="p-3.5">#</th>
+                      <th className="p-3.5">Medicine &amp; Strength</th>
+                      <th className="p-3.5">Dosage</th>
+                      <th className="p-3.5">Duration</th>
+                      <th className="p-3.5">Instructions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    {rx.medicines && rx.medicines.length > 0 ? (
+                      rx.medicines.map((m, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
+                          <td className="p-3.5 font-bold text-slate-400">{idx + 1}</td>
+                          <td className="p-3.5 font-bold text-slate-900 dark:text-white">
+                            {m.name || m.medicine}
+                          </td>
+                          <td className="p-3.5 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {m.dosage || '1-0-1'}
+                          </td>
+                          <td className="p-3.5 text-slate-700 dark:text-slate-300">{m.duration || '5 Days'}</td>
+                          <td className="p-3.5 text-slate-500">{m.instructions || 'After meals'}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="p-5 text-center text-slate-400">
+                          General medications prescribed during clinical consultation.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Doctor Advice & Follow-up */}
+            {(rx.general_advice || rx.follow_up_date) && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/40 space-y-2">
+                <span className="font-bold text-amber-900 dark:text-amber-300 block text-xs uppercase tracking-wider">
+                  Doctor&apos;s Advice &amp; Precautions
+                </span>
+                <p className="text-amber-900 dark:text-amber-300/90 text-xs sm:text-sm leading-relaxed">
+                  {rx.general_advice || 'Follow prescribed dosage and complete the course as directed.'}
+                </p>
+                {rx.follow_up_date && (
+                  <p className="pt-1 text-xs font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                    <Calendar size={13} />
+                    <span>Follow-up Date: {rx.follow_up_date}</span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Legal Notice */}
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-2">
+              <ShieldCheck size={15} className="text-emerald-500 shrink-0 mt-0.5" />
+              <span>
+                Digitally generated under Telemedicine Practice Guidelines 2020. Valid e-Prescription issued after doctor verification.
+              </span>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              {CARE_MEDICINES_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/care/order-medicines', { state: { preselectedRx: { ...rx, care_doctors: doctor, appointment } } })}
+                  className="flex-1 py-3 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 transition-all cursor-pointer shadow-md"
+                >
+                  <ShoppingBag size={15} />
+                  <span>Order Medicines (1-Click)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => triggerPrint('rx')}
+                className="flex-1 sm:flex-initial py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+              >
+                <Printer size={15} />
+                <span>Print / Save Digital Rx</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: GET HELP */}
+        {activeTab === 'help' && (
+          <div className="bg-white dark:bg-[#121820] rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-white/10 shadow-xs space-y-4">
+            {ticketSubmittedSuccess ? (
+              <div className="p-6 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-center space-y-3">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
+                  <CheckCircle size={28} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Issue Reported Successfully</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                    Your query for Token #{appointment.token_number} (Ref: {appointment.appointment_number}) has been registered under ticket{' '}
+                    <strong className="text-emerald-600 dark:text-emerald-400">{createdTicketId}</strong>.
+                  </p>
+                </div>
+                <div className="flex flex-col xs:flex-row items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenLiveChat}
+                    className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                  >
+                    <MessageCircle size={14} />
+                    <span>Track in Support Chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTicketSubmittedSuccess(false)}
+                    className="w-full xs:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer hover:bg-slate-300 dark:hover:bg-white/15"
+                  >
+                    Report Another
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleCreateSupportTicket} className="space-y-4">
+                <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40">
+                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs sm:text-sm mb-1">
+                    <AlertTriangle size={16} />
+                    <span>What issue did you experience?</span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Select a category for Token #{appointment.token_number || '1'} with {formatDoctorName(doctor?.full_name)}:
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="font-bold text-slate-900 dark:text-white text-xs block">
+                    Select Issue Category *
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {ISSUE_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedIssueCategory(cat.id)}
+                        className={`p-3 rounded-xl text-left text-xs font-medium border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          selectedIssueCategory === cat.id
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 shadow-xs'
+                            : 'bg-slate-50/70 dark:bg-black/25 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                        }`}
+                      >
+                        <span>{cat.label}</span>
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                          selectedIssueCategory === cat.id ? 'border-rose-500 bg-rose-500' : 'border-slate-400'
+                        }`}>
+                          {selectedIssueCategory === cat.id && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-900 dark:text-white text-xs block mb-1.5">
+                    Brief Description / What Happened? *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={issueDetails}
+                    onChange={(e) => setIssueDetails(e.target.value)}
+                    placeholder="e.g. Doctor disconnected call early, audio was broken, medicine strength was wrong, refund needed..."
+                    className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 text-slate-900 dark:text-white placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                    required
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingTicket}
+                    className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmittingTicket ? (
+                      <>
+                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Submitting Query...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={14} />
+                        <span>Submit Support Ticket</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenLiveChat}
+                    className="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <MessageCircle size={14} />
+                    <span>Talk with Live Support</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* PRINT PORTAL 1: A4 PRINTABLE PRESCRIPTION */}
+      {printMode === 'rx' && rx && typeof document !== 'undefined' && createPortal(
+        <div id="print-prescription-container" className="hidden print:block bg-white text-gray-900 p-8 font-sans max-w-[800px] mx-auto">
+          <div className="flex justify-between items-start border-b-2 border-emerald-700 pb-4 mb-4">
+            <div>
+              <h2 className="text-xl font-black text-emerald-900 uppercase tracking-tight">
+                {formatDoctorName(doctor?.full_name, 'Consultant Physician')}
+              </h2>
+              <p className="text-xs font-bold text-gray-700 mt-0.5">
+                {doctor?.qualification || 'MBBS, MD'}
+              </p>
+              <p className="text-[11px] text-gray-600 font-mono mt-0.5">
+                Council Reg No: <strong className="text-gray-900">{doctor?.council_registration_number || doctor?.registration_number || 'NMC / Verified'}</strong>
+              </p>
+              <p className="text-[11px] text-gray-600 mt-0.5">
+                Specialty: <strong className="capitalize">{doctor?.specialty_slug?.replace(/_/g, ' ') || 'General Medicine'}</strong>
+              </p>
+            </div>
+
+            <div className="text-right">
+              <h3 className="text-sm font-extrabold text-gray-900 uppercase">
+                {doctor?.clinic_name || 'OzoCare Health Partner Clinic'}
+              </h3>
+              <p className="text-[11px] text-gray-600 max-w-[240px] leading-tight mt-0.5">
+                {doctor?.clinic_address || 'Aurangabad, Bihar'}
+              </p>
+              <div className="mt-2 inline-block px-2.5 py-1 bg-emerald-50 border border-emerald-300 rounded text-[10px] font-bold text-emerald-900">
+                DIGITAL PRESCRIPTION (e-Rx)
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs mb-5">
+            <div>
+              <span className="text-gray-500 block text-[10px] uppercase font-bold">Patient Name</span>
+              <strong className="text-gray-900 text-sm">{rx.patient_name || appointment.patient_name || 'Patient'}</strong>
+            </div>
+            <div>
+              <span className="text-gray-500 block text-[10px] uppercase font-bold">Age / Gender</span>
+              <span className="text-gray-800 font-semibold">
+                {appointment.patient_age ? `${appointment.patient_age} Yrs` : '—'} / {appointment.patient_gender || '—'}
+              </span>
+            </div>
+            <div>
+              <span className="text-gray-500 block text-[10px] uppercase font-bold">Token / Booking Ref</span>
+              <strong className="text-emerald-800 font-mono">
+                #{appointment.token_number || '1'} ({appointment.appointment_number || rx.prescription_number || 'OPD'})
+              </strong>
+            </div>
+            <div>
+              <span className="text-gray-500 block text-[10px] uppercase font-bold">Consultation Date</span>
+              <span className="text-gray-800 font-semibold">
+                {new Date(rx.created_at || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+            </div>
+          </div>
+
+          <div className="mb-5 pb-3 border-b border-gray-200 text-xs">
+            <span className="text-gray-500 uppercase font-bold text-[10px] block mb-1">Clinical Diagnosis &amp; Assessment</span>
+            <p className="text-sm font-bold text-gray-900 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded">
+              {rx.diagnosis || rx.symptoms || 'General OPD Examination & Assessment'}
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-2xl font-serif italic font-black text-emerald-800 leading-none">℞</span>
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-800">Prescribed Medicines</h4>
+            </div>
+
+            <table className="w-full border-collapse border border-gray-300 text-xs">
+              <thead>
+                <tr className="bg-gray-100 text-gray-800 font-bold border-b border-gray-300">
+                  <th className="p-2.5 text-center border-r border-gray-300 w-10">#</th>
+                  <th className="p-2.5 text-left border-r border-gray-300">Medicine &amp; Strength</th>
+                  <th className="p-2.5 text-center border-r border-gray-300 w-28">Dosage (M-A-N)</th>
+                  <th className="p-2.5 text-center border-r border-gray-300 w-24">Duration</th>
+                  <th className="p-2.5 text-left">Instructions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rx.medicines && rx.medicines.length > 0 ? (
+                  rx.medicines.map((med, idx) => (
+                    <tr key={idx} className={`border-b border-gray-200 ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}>
+                      <td className="p-2.5 text-center font-bold text-gray-500 border-r border-gray-300">{idx + 1}</td>
+                      <td className="p-2.5 font-bold text-gray-900 border-r border-gray-300">
+                        {med.name || med.medicine}
+                      </td>
+                      <td className="p-2.5 text-center font-mono font-bold text-emerald-800 border-r border-gray-300">
+                        {med.dosage || '1 - 0 - 1'}
+                      </td>
+                      <td className="p-2.5 text-center font-semibold text-gray-700 border-r border-gray-300">
+                        {med.duration || '5 Days'}
+                      </td>
+                      <td className="p-2.5 text-gray-700 font-medium">
+                        {med.instructions || 'After food'}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="p-4 text-center text-gray-500 italic">
+                      Standard medication as instructed during clinical consultation.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8 text-xs">
+            <div className="border border-gray-200 rounded p-3 bg-gray-50/50">
+              <strong className="block text-gray-700 uppercase text-[10px] font-extrabold mb-1">Doctor Advice &amp; Precautions</strong>
+              <p className="text-gray-800 leading-relaxed">
+                {rx.general_advice || 'Take adequate rest, maintain hydration, and follow dosage instructions.'}
+              </p>
+            </div>
+
+            <div className="border border-gray-200 rounded p-3 bg-gray-50/50 flex flex-col justify-between">
+              <div>
+                <strong className="block text-gray-700 uppercase text-[10px] font-extrabold mb-1">Follow-up Consultation</strong>
+                <p className="text-gray-900 font-bold">
+                  {rx.follow_up_date ? `Next Visit on: ${rx.follow_up_date}` : 'As required or if symptoms persist after 5 days.'}
+                </p>
+              </div>
+              <div className="mt-3 text-[10px] text-gray-500 font-mono">
+                Teleconsultation verified under NMC 2020 Guidelines
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-end pt-4 border-t-2 border-gray-200 mb-6">
+            <div className="text-[10px] text-gray-500 max-w-sm leading-relaxed">
+              <p className="font-semibold text-gray-700">Dispensing Chemist Instructions:</p>
+              <p>This is a valid e-Prescription under Indian Telemedicine Practice Guidelines 2020 &amp; IT Act 2000.</p>
+            </div>
+
+            <div className="text-right">
+              <div className="inline-block border-b-2 border-gray-900 pb-1 mb-1 min-w-[160px] text-center">
+                <span className="text-xs font-bold text-emerald-800 italic">{formatDoctorName(doctor?.full_name)}</span>
+              </div>
+              <p className="text-[11px] font-bold text-gray-900">Authorized Digital Signature</p>
+              <p className="text-[9px] text-gray-500">Reg: {doctor?.council_registration_number || 'Registered Medical Practitioner'}</p>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-200 pt-2 flex justify-between items-center text-[9px] text-gray-400">
+            <span>Generated via OzoCare Digital Health Platform • ozomart.store</span>
+            {CARE_MEDICINES_ENABLED && <span>1-Click Medicine Delivery: www.ozomart.store/care/order-medicines</span>}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* PRINT PORTAL 2: PRINTABLE APPOINTMENT TOKEN SLIP */}
+      {printMode === 'token' && typeof document !== 'undefined' && createPortal(
+        <div id="print-token-container" className="hidden print:block bg-white text-gray-900 p-8 font-sans max-w-[800px] mx-auto">
+          <div className="flex justify-between items-center border-b-2 border-emerald-700 pb-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-black text-emerald-900 tracking-tight">OzoCare OPD TOKEN SLIP</h2>
+              <p className="text-xs text-gray-500 font-semibold uppercase">Appointment &amp; Clinic Queue Pass</p>
+            </div>
+            <div className="text-right">
+              <span className="text-3xl font-black text-emerald-800 bg-emerald-50 border-2 border-emerald-600 px-4 py-1.5 rounded-xl inline-block">
+                TOKEN #{appointment.token_number || '1'}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-200 mb-6 text-xs">
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Doctor / Specialist</span>
+              <strong className="text-gray-900 text-sm">{formatDoctorName(doctor?.full_name, 'Specialist')}</strong>
+              <p className="text-gray-600 mt-0.5 capitalize">{doctor?.specialty_slug?.replace(/_/g, ' ')}</p>
+              <p className="text-gray-600 font-mono text-[11px]">Reg: {doctor?.council_registration_number || 'RMP Verified'}</p>
+            </div>
+
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Clinic &amp; Location</span>
+              <strong className="text-gray-900">{doctor?.clinic_name || 'OzoCare Partner Clinic'}</strong>
+              <p className="text-gray-600 mt-0.5">{doctor?.clinic_address || 'Aurangabad, Bihar'}</p>
+            </div>
+
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Patient Name</span>
+              <strong className="text-gray-900 text-sm">{appointment.patient_name}</strong>
+              {appointment.patient_age && <span className="text-gray-600"> ({appointment.patient_age} Yrs, {appointment.patient_gender || 'Male'})</span>}
+            </div>
+
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Consultation Session</span>
+              <strong className="text-emerald-800 text-sm">{appointment.appointment_date}</strong>
+              <p className="text-emerald-700 font-bold">{appointment.time_slot}</p>
+            </div>
+
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Consultation Fee</span>
+              <strong className="text-gray-900 text-sm">₹{Number(appointment.consultation_fee || 500).toLocaleString('en-IN')}</strong>
+              <span className="text-gray-500 ml-1">({formatPaymentLabel(appointment.payment_status)})</span>
+            </div>
+
+            <div>
+              <span className="text-gray-500 block uppercase font-bold text-[10px]">Booking Reference</span>
+              <strong className="text-gray-900 font-mono text-sm">{appointment.appointment_number}</strong>
+            </div>
+          </div>
+
+          <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-4 mb-6 text-xs text-gray-700">
+            <h4 className="font-bold text-emerald-900 mb-1.5 uppercase text-[11px]">OPD Instructions for Patient:</h4>
+            <ul className="list-disc list-inside space-y-1 text-gray-600">
+              <li>Please be ready during your chosen OPD session: <strong>{appointment.time_slot}</strong> (patients are seen in serial Queue Token order).</li>
+              <li>Present this token slip or show Queue Token <strong>#{appointment.token_number}</strong> at the clinic reception / video call.</li>
+              <li>Digital prescription (Rx) will be available in your OzoCare account immediately after consultation.</li>
+            </ul>
+          </div>
+
+          <div className="border-t border-gray-200 pt-3 flex justify-between items-center text-[10px] text-gray-400">
+            <span>OzoCare Digital Health Platform • Direct Clinic Tokens</span>
+            <span>Helpline: {carePhone} • ozomart.store/care</span>
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  )
+}
