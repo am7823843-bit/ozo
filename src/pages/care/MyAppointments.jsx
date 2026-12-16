@@ -13,6 +13,7 @@ import { resolveContactInfo } from '../../config/contactDefaults'
 import toast from 'react-hot-toast'
 import { isAppointmentOver } from '../../utils/careAppointmentUtils'
 import AppointmentDetailModal from '../../components/care/AppointmentDetailModal'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 
 export default function MyAppointments() {
   const navigate = useNavigate()
@@ -146,15 +147,17 @@ export default function MyAppointments() {
             <ArrowLeft className="w-4 h-4 shrink-0" /> <span>Back to OzoCare</span>
           </Link>
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/care/order-medicines"
-              className="text-xs font-display font-bold px-2.5 xs:px-3 py-1.5 rounded-xl text-white shadow-sm flex items-center gap-1.5"
-              style={{ backgroundColor: themeConfig?.primary || '#059669' }}
-            >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline">Order Medicines</span>
-              <span className="xs:hidden">Medicines</span>
-            </Link>
+            {CARE_MEDICINES_ENABLED && (
+              <Link
+                to="/care/order-medicines"
+                className="text-xs font-display font-bold px-2.5 xs:px-3 py-1.5 rounded-xl text-white shadow-sm flex items-center gap-1.5"
+                style={{ backgroundColor: themeConfig?.primary || '#059669' }}
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xs:inline">Order Medicines</span>
+                <span className="xs:hidden">Medicines</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -462,16 +465,18 @@ export default function MyAppointments() {
                 <Printer className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Print Rx
               </button>
 
-              <button
-                onClick={() => {
-                  const rxToPass = selectedRx
-                  setSelectedRx(null)
-                  navigate('/care/order-medicines', { state: { preselectedRx: rxToPass } })
-                }}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
-              >
-                <ShoppingBag className="w-4 h-4" /> Order with Nearby Chemist
-              </button>
+              {CARE_MEDICINES_ENABLED && (
+                <button
+                  onClick={() => {
+                    const rxToPass = selectedRx
+                    setSelectedRx(null)
+                    navigate('/care/order-medicines', { state: { preselectedRx: rxToPass } })
+                  }}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShoppingBag className="w-4 h-4" /> Order with Nearby Chemist
+                </button>
+              )}
             </div>
           </div>
         </div>

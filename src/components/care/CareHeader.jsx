@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
-  Search, 
   MapPin, 
   ChevronDown, 
   Moon, 
@@ -18,7 +17,6 @@ import {
   LogOut, 
   Menu, 
   X, 
-  Clock, 
   Building2,
   Bell,
   Settings
@@ -32,6 +30,7 @@ import { useNotificationStore } from '../../stores/notificationStore'
 import VerticalDropdownHeader from '../VerticalDropdownHeader'
 import OzoLogo from '../OzoLogo'
 import UserAvatar from '../UserAvatar'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import toast from 'react-hot-toast'
 import { isAppointmentActive } from '../../utils/careAppointmentUtils'
 
@@ -43,26 +42,21 @@ export default function CareHeader() {
   const { theme, toggleTheme } = useThemeStore()
   const { user, profile, isAuthenticated, signOut, isAdmin } = useAuthStore()
   const { 
-    searchQuery, 
-    setSearchQuery, 
     myAppointments, 
     fetchMyAppointments,
-    themeConfig,
     fetchThemeConfig,
     applyThemeVariables
   } = useCareStore()
 
-  const { address, addressDetails, nearestCity } = useLocationStore()
+  const { addressDetails, nearestCity } = useLocationStore()
   const notifications = useNotificationStore(state => state.notifications)
   const unreadCount = notifications ? notifications.filter(n => !n.is_read).length : 0
 
-  const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [showEmergencyModal, setShowEmergencyModal] = useState(false)
 
   const profileRef = useRef(null)
-  const searchRef = useRef(null)
 
   useEffect(() => {
     fetchThemeConfig()
@@ -77,7 +71,6 @@ export default function CareHeader() {
   useEffect(() => {
     setIsProfileOpen(false)
     setIsMobileMenuOpen(false)
-    setIsSearchFocused(false)
   }, [location.pathname])
 
   // Close on outside clicks
@@ -86,29 +79,10 @@ export default function CareHeader() {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setIsProfileOpen(false)
       }
-      if (searchRef.current && !searchRef.current.contains(e.target)) {
-        setIsSearchFocused(false)
-      }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault()
-    if (location.pathname !== '/care') {
-      navigate('/care')
-    }
-    setIsSearchFocused(false)
-  }
-
-  const handleQuickSpecialtyClick = (specialty) => {
-    setSearchQuery(specialty)
-    if (location.pathname !== '/care') {
-      navigate('/care')
-    }
-    setIsSearchFocused(false)
-  }
 
   const handleLogout = async () => {
     try {
@@ -127,20 +101,6 @@ export default function CareHeader() {
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad, Bihar'
   const activeTokensCount = myAppointments?.filter(isAppointmentActive).length || 0
 
-  const quickMedicalSuggestions = [
-    { title: 'General Physician (Fever & Cold)', query: 'General Physician', icon: '🩺' },
-    { title: 'Dermatologist (Skin & Hair)', query: 'Dermatology', icon: '🧴' },
-    { title: 'Pediatrician (Child Specialist)', query: 'Pediatrics', icon: '👶' },
-    { title: 'Gynecologist & Women Health', query: 'Gynecology', icon: '🌸' },
-    { title: 'Orthopedic (Bone & Joint)', query: 'Orthopedic', icon: '🦴' },
-    { title: 'Cardiologist (Heart Specialist)', query: 'Cardiology', icon: '❤️' },
-    { title: 'Eye Care (Ophthalmology)', query: 'Eye Care', icon: '👁️' },
-    { title: 'Neurologist (Brain & Spine)', query: 'Neurology', icon: '🧠' },
-    { title: 'Chest & Lungs (Pulmonology)', query: 'Pulmonology', icon: '🫁' },
-    { title: 'Dentist (Teeth & Oral Care)', query: 'Dental', icon: '🦷' },
-    { title: 'Order Medicines (30m Delivery)', query: 'Medicines', link: '/care/order-medicines', icon: '💊' }
-  ]
-
   return (
     <>
       {/* Top Bar (Matches OzoMart top announcement bar) */}
@@ -149,18 +109,22 @@ export default function CareHeader() {
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-6">
               <span className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-emerald-400" />
-                Delivery in 30 minutes
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                NMC Verified Doctors &amp; Clinics
               </span>
               <span>
-                Free delivery on medicine orders above ₹199
+                Live OPD Queue Tokens &amp; Video Teleconsultation
               </span>
             </div>
             <div className="flex items-center gap-6">
               <Link to="/care" className="hover:underline text-emerald-100 hover:text-white transition-colors">Find Doctors</Link>
-              <Link to="/care/order-medicines" className="hover:underline text-emerald-100 hover:text-white transition-colors">Order Medicines</Link>
+              {CARE_MEDICINES_ENABLED && (
+                <Link to="/care/order-medicines" className="hover:underline text-emerald-100 hover:text-white transition-colors">Order Medicines</Link>
+              )}
               <Link to="/doctor" className="hover:underline text-emerald-100 hover:text-white transition-colors">Doctor Portal</Link>
-              <Link to="/pharmacy" className="hover:underline text-emerald-100 hover:text-white transition-colors">Chemist Portal</Link>
+              {CARE_MEDICINES_ENABLED && (
+                <Link to="/pharmacy" className="hover:underline text-emerald-100 hover:text-white transition-colors">Chemist Portal</Link>
+              )}
               <Link to="/help" className="hover:underline text-emerald-100 hover:text-white transition-colors">Help</Link>
             </div>
           </div>
@@ -213,67 +177,8 @@ export default function CareHeader() {
               </button>
             </div>
 
-            {/* Central Search Bar (Matches OzoMart search bar design & dimensions) */}
-            <form 
-              ref={searchRef}
-              onSubmit={handleSearchSubmit}
-              className="flex-1 min-w-[200px] md:min-w-[240px] lg:min-w-[320px] max-w-md lg:max-w-xl relative hidden md:block"
-            >
-              <div className="relative group">
-                <div className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-teal-500 opacity-0 group-focus-within:opacity-5 blur-xl transition-opacity duration-500 rounded-3xl pointer-events-none" />
-                <button 
-                  type="submit" 
-                  aria-label="Search" 
-                  className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-emerald-500 hover:scale-110 active:scale-95 transition-all duration-300 flex items-center justify-center cursor-pointer"
-                >
-                  <Search className="w-5 h-5" />
-                </button>
-                <input
-                  type="text"
-                  placeholder="Search doctors, clinics, symptoms ('fever', 'skin')..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                  className="w-full pl-14 pr-6 py-3.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[1.5rem] focus:bg-white dark:focus:bg-[#1a1a1a] focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all duration-300 text-sm font-bold text-gray-800 dark:text-white placeholder:text-gray-400 shadow-sm focus:shadow-xl"
-                />
-
-                {/* Search Quick Suggestions Dropdown */}
-                <AnimatePresence>
-                  {isSearchFocused && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 10 }}
-                      className="absolute top-full left-0 right-0 mt-3 bg-white dark:bg-[#1a1a1a] rounded-2xl shadow-2xl border border-gray-100 dark:border-white/5 p-4 z-50 text-left font-sans"
-                    >
-                      <span className="text-[10px] font-display font-black uppercase tracking-wider text-slate-400 block mb-2.5">
-                        Popular Specialties & Care
-                      </span>
-                      <div className="grid grid-cols-2 gap-2">
-                        {quickMedicalSuggestions.map((item, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => {
-                              if (item.link) {
-                                navigate(item.link)
-                                setIsSearchFocused(false)
-                              } else {
-                                handleQuickSpecialtyClick(item.query)
-                              }
-                            }}
-                            className="p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-transparent hover:border-emerald-500/20 text-left flex items-center gap-2.5 transition-all text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                          >
-                            <span className="text-base">{item.icon}</span>
-                            <span className="truncate">{item.title}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </form>
+            {/* Top bar spacer on desktop (search moved cleanly to bottom nav & section filter) */}
+            <div className="hidden md:block flex-1" />
 
             {/* Desktop Actions (Matches OzoMart right action cluster: Profile, Theme, Divider, Icons) */}
             <div className="hidden md:flex items-center gap-1 md:gap-1.5 lg:gap-3 flex-shrink-0 relative">
@@ -362,7 +267,7 @@ export default function CareHeader() {
                             {[
                               { to: '/profile', icon: User, label: 'My Profile' },
                               { to: '/care/my-appointments', icon: Calendar, label: 'Tokens & Appointments', badge: activeTokensCount > 0 ? activeTokensCount : null },
-                              { to: '/care/order-medicines', icon: Pill, label: 'Prescriptions & Medicines' },
+                              ...(CARE_MEDICINES_ENABLED ? [{ to: '/care/order-medicines', icon: Pill, label: 'Prescriptions & Medicines' }] : []),
                               { to: '/notifications', icon: Bell, label: 'Notifications', badge: unreadCount > 0 ? unreadCount : null },
                               { to: '/settings', icon: Settings, label: 'Settings' },
                             ].map((item) => (
@@ -538,15 +443,17 @@ export default function CareHeader() {
                 </Link>
               )}
 
-              {/* Action 3: Medicines & Prescriptions (Matches Cart Icon in OzoMart) */}
-              <Link
-                to="/care/order-medicines"
-                aria-label="Medicines (30m Delivery)"
-                className="relative p-1.5 md:p-2 lg:p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all duration-300 group cursor-pointer"
-                title="Order Medicines (30m Delivery)"
-              >
-                <Pill size={24} strokeWidth={2} className="group-hover:scale-110 transition-transform" />
-              </Link>
+              {/* Action 3: Medicines & Prescriptions (Hidden while medicines disabled) */}
+              {CARE_MEDICINES_ENABLED && (
+                <Link
+                  to="/care/order-medicines"
+                  aria-label="Medicines (30m Delivery)"
+                  className="relative p-1.5 md:p-2 lg:p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all duration-300 group cursor-pointer"
+                  title="Order Medicines (30m Delivery)"
+                >
+                  <Pill size={24} strokeWidth={2} className="group-hover:scale-110 transition-transform" />
+                </Link>
+              )}
             </div>
 
             {/* Mobile Actions (Mobile view) */}
@@ -617,18 +524,6 @@ export default function CareHeader() {
               </p>
             </div>
           </button>
-
-          {/* Row 4: Mobile Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search doctors, clinics, symptoms..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
-            />
-          </form>
         </div>
 
         {/* Mobile Slide-down Drawer */}
@@ -685,19 +580,21 @@ export default function CareHeader() {
                   </div>
                 </Link>
 
-                <Link
-                  to="/care/order-medicines"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Pill size={15} className="text-teal-500" />
-                    <span>Order Medicines (30m Delivery)</span>
-                  </div>
-                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
-                    Chemist
-                  </span>
-                </Link>
+                {CARE_MEDICINES_ENABLED && (
+                  <Link
+                    to="/care/order-medicines"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Pill size={15} className="text-teal-500" />
+                      <span>Order Medicines (30m Delivery)</span>
+                    </div>
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+                      Chemist
+                    </span>
+                  </Link>
+                )}
 
                 <Link
                   to="/care/my-appointments"
@@ -729,19 +626,21 @@ export default function CareHeader() {
                   </span>
                 </Link>
 
-                <Link
-                  to="/pharmacy"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Building2 size={15} className="text-amber-500" />
-                    <span>Chemist Partner Portal</span>
-                  </div>
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500">
-                    Rx
-                  </span>
-                </Link>
+                {CARE_MEDICINES_ENABLED && (
+                  <Link
+                    to="/pharmacy"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Building2 size={15} className="text-amber-500" />
+                      <span>Chemist Partner Portal</span>
+                    </div>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500">
+                      Rx
+                    </span>
+                  </Link>
+                )}
 
                 <button
                   onClick={() => {

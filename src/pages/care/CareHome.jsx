@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import SpecialtyIcon, { CARE_SPECIALTIES } from '../../utils/careIcons'
 import DoctorCardHome from '../../components/care/DoctorCardHome'
 import CareHeroSlider from '../../components/care/CareHeroSlider'
@@ -99,7 +100,9 @@ export default function CareHome() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-                <span className="truncate">NMC Verified Doctors & 30m Pharmacy Network</span>
+                <span className="truncate">
+                  {CARE_MEDICINES_ENABLED ? 'NMC Verified Doctors & 30m Pharmacy Network' : 'NMC Verified Doctors & Live OPD Queue Tokens'}
+                </span>
               </motion.div>
 
               {/* Natural Heading (NO manual line breaks or broken fragments) */}
@@ -109,7 +112,7 @@ export default function CareHome() {
                 transition={{ duration: 0.35, delay: 0.08 }}
               >
                 <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-display font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-                  Doctor OPD & Medicines in 30 Mins.
+                  {CARE_MEDICINES_ENABLED ? 'Doctor OPD & Medicines in 30 Mins.' : 'Verified Doctors & Instant OPD Tokens.'}
                 </h1>
               </motion.div>
 
@@ -128,13 +131,24 @@ export default function CareHome() {
                   <span className="truncate">My Appointments</span>
                 </Link>
 
-                <Link
-                  to="/care/order-medicines"
-                  className="h-12 px-3.5 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20 hover:shadow-lg transition-all active:scale-95 text-center min-w-0"
-                >
-                  <Pill size={16} className="shrink-0" />
-                  <span className="truncate">Order Medicines</span>
-                </Link>
+                {CARE_MEDICINES_ENABLED ? (
+                  <Link
+                    to="/care/order-medicines"
+                    className="h-12 px-3.5 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20 hover:shadow-lg transition-all active:scale-95 text-center min-w-0"
+                  >
+                    <Pill size={16} className="shrink-0" />
+                    <span className="truncate">Order Medicines</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => doctorsSectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                    className="h-12 px-3.5 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20 hover:shadow-lg transition-all active:scale-95 text-center min-w-0 cursor-pointer"
+                  >
+                    <Stethoscope size={16} className="shrink-0" />
+                    <span className="truncate">Browse Doctors</span>
+                  </button>
+                )}
               </motion.div>
             </div>
 
@@ -352,32 +366,34 @@ export default function CareHome() {
         )}
       </section>
 
-      {/* 4. LOCAL PHARMACY BANNER */}
-      <section className="max-w-7xl mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        <div className="bg-gradient-to-r from-teal-900/90 to-emerald-950/90 text-white rounded-2xl sm:rounded-3xl p-5 sm:p-10 border border-teal-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6 relative overflow-hidden shadow-2xl">
-          <div className="space-y-2 max-w-xl relative z-10">
-            <span className="text-[9px] xs:text-[10px] font-display font-black uppercase tracking-wider px-2.5 xs:px-3 py-1 rounded-full bg-teal-400/20 text-teal-300 border border-teal-400/30">
-              Form 20/21 Licensed Pharmacy Network
-            </span>
-            <h3 className="text-xl sm:text-3xl font-display font-black tracking-tight leading-snug">
-              Order Medicines from Your Local Chemist
-            </h3>
-            <p className="text-xs sm:text-sm text-teal-100/80 font-sans leading-relaxed">
-              Upload doctor prescription or choose from e-Prescription vault. Genuine medicines delivered to your doorstep in 30 minutes with bill and batch guarantee.
-            </p>
-          </div>
+      {/* 4. LOCAL PHARMACY BANNER (Hidden when medicines module disabled) */}
+      {CARE_MEDICINES_ENABLED && (
+        <section className="max-w-7xl mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <div className="bg-gradient-to-r from-teal-900/90 to-emerald-950/90 text-white rounded-2xl sm:rounded-3xl p-5 sm:p-10 border border-teal-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6 relative overflow-hidden shadow-2xl">
+            <div className="space-y-2 max-w-xl relative z-10">
+              <span className="text-[9px] xs:text-[10px] font-display font-black uppercase tracking-wider px-2.5 xs:px-3 py-1 rounded-full bg-teal-400/20 text-teal-300 border border-teal-400/30">
+                Form 20/21 Licensed Pharmacy Network
+              </span>
+              <h3 className="text-xl sm:text-3xl font-display font-black tracking-tight leading-snug">
+                Order Medicines from Your Local Chemist
+              </h3>
+              <p className="text-xs sm:text-sm text-teal-100/80 font-sans leading-relaxed">
+                Upload doctor prescription or choose from e-Prescription vault. Genuine medicines delivered to your doorstep in 30 minutes with bill and batch guarantee.
+              </p>
+            </div>
 
-          <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full sm:w-auto">
-            <Link
-              to="/care/order-medicines"
-              className="px-5 py-3 sm:px-6 sm:py-3.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl sm:rounded-2xl font-display font-black text-xs sm:text-sm shadow-xl flex items-center justify-center gap-2 transition-transform active:scale-95 text-center"
-            >
-              <Upload size={16} />
-              <span>Upload Prescription Now</span>
-            </Link>
+            <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full sm:w-auto">
+              <Link
+                to="/care/order-medicines"
+                className="px-5 py-3 sm:px-6 sm:py-3.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl sm:rounded-2xl font-display font-black text-xs sm:text-sm shadow-xl flex items-center justify-center gap-2 transition-transform active:scale-95 text-center"
+              >
+                <Upload size={16} />
+                <span>Upload Prescription Now</span>
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   )
 }

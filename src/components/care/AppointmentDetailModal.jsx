@@ -7,6 +7,7 @@ import {
   HelpCircle, MessageCircle, AlertTriangle, ShieldCheck
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import toast from 'react-hot-toast'
@@ -415,17 +416,19 @@ Details: ${issueDetails.trim()}`
 
               {/* Quick Actions for Prescription */}
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose()
-                    navigate('/care/order-medicines', { state: { preselectedRx: rx } })
-                  }}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 transition-all cursor-pointer shadow-md"
-                >
-                  <ShoppingBag size={14} />
-                  <span>Order Medicines (1-Click)</span>
-                </button>
+                {CARE_MEDICINES_ENABLED && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose()
+                      navigate('/care/order-medicines', { state: { preselectedRx: rx } })
+                    }}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 transition-all cursor-pointer shadow-md"
+                  >
+                    <ShoppingBag size={14} />
+                    <span>Order Medicines (1-Click)</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

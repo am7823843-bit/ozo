@@ -23,6 +23,7 @@ import {
 import { useLocationStore } from '../../stores/locationStore'
 import { useCartStore } from '../../stores/cartStore'
 import { resolveContactInfo, toTelHref } from '../../config/contactDefaults'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 
 export default function CareFooter() {
   const currentYear = new Date().getFullYear()
@@ -73,8 +74,8 @@ export default function CareFooter() {
 
   const providerLinks = [
     { label: 'Doctor Workstation Portal', to: '/doctor' },
-    { label: 'Chemist Management Desk', to: '/pharmacy' },
-    { label: 'Register Your Clinic or Pharmacy', to: '/contact' },
+    ...(CARE_MEDICINES_ENABLED ? [{ label: 'Chemist Management Desk', to: '/pharmacy' }] : []),
+    { label: CARE_MEDICINES_ENABLED ? 'Register Your Clinic or Pharmacy' : 'Register Your Clinic', to: '/contact' },
     { label: 'Telemedicine Practice Guidelines', to: '/terms' },
     { label: 'Patient Grievance Redressal', to: '/help' }
   ]
@@ -128,7 +129,7 @@ export default function CareFooter() {
         </div>
 
         {/* 3. MAIN NAVIGATION COLUMNS */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 text-left">
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${CARE_MEDICINES_ENABLED ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-10 text-left`}>
           
           {/* Brand & Purpose (2 Columns Wide on Desktop) */}
           <div className="lg:col-span-2 space-y-4">
@@ -141,13 +142,15 @@ export default function CareFooter() {
                   Ozo<span className="text-emerald-600 dark:text-emerald-400">Care</span>
                 </span>
                 <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest -mt-1">
-                  Healthcare & Pharmacy Network
+                  {CARE_MEDICINES_ENABLED ? 'Healthcare & Pharmacy Network' : 'Verified Healthcare Network'}
                 </span>
               </div>
             </Link>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 font-sans leading-relaxed max-w-sm">
-              Connecting verified patients in {activeCityName} with NMC-registered doctors for confirmed OPD queue tokens and 30-minute authentic medicine delivery from licensed neighborhood chemists.
+              {CARE_MEDICINES_ENABLED
+                ? `Connecting verified patients in ${activeCityName} with NMC-registered doctors for confirmed OPD queue tokens and 30-minute authentic medicine delivery from licensed neighborhood chemists.`
+                : `Connecting verified patients in ${activeCityName} with NMC-registered doctors for confirmed OPD queue tokens and live online/clinic consultations.`}
             </p>
 
             {/* Helpline & Location Info */}
@@ -189,25 +192,27 @@ export default function CareFooter() {
           </div>
 
           {/* Column 3: Local Pharmacy */}
-          <div className="space-y-3">
-            <h5 className="font-display font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Pill size={13} className="text-teal-600 dark:text-teal-400" />
-              <span>Pharmacy & Rx</span>
-            </h5>
-            <ul className="space-y-2 text-xs font-sans">
-              {pharmacyLinks.map((link, i) => (
-                <li key={i}>
-                  <Link 
-                    to={link.to} 
-                    className="text-slate-600 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400 transition-colors flex items-center gap-1.5 group"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 group-hover:bg-teal-600 dark:group-hover:bg-teal-400 transition-colors" />
-                    <span>{link.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {CARE_MEDICINES_ENABLED && (
+            <div className="space-y-3">
+              <h5 className="font-display font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Pill size={13} className="text-teal-600 dark:text-teal-400" />
+                <span>Pharmacy & Rx</span>
+              </h5>
+              <ul className="space-y-2 text-xs font-sans">
+                {pharmacyLinks.map((link, i) => (
+                  <li key={i}>
+                    <Link 
+                      to={link.to} 
+                      className="text-slate-600 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400 transition-colors flex items-center gap-1.5 group"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 group-hover:bg-teal-600 dark:group-hover:bg-teal-400 transition-colors" />
+                      <span>{link.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Column 4: Portals & Compliance */}
           <div className="space-y-3">

@@ -11,20 +11,21 @@ import {
   Activity
 } from 'lucide-react'
 
-const SLIDES = [
+const ALL_SLIDES = [
   {
     id: 1,
     image: '/images/care/care_doctor_consultation.jpg',
     tag: 'Live OPD Queue',
     tagColor: 'bg-emerald-500/30 text-emerald-300 border-emerald-400/40',
     title: 'Consult Verified Specialists',
-    subtitle: 'Zero advance fee • Pay directly at clinic',
+    subtitle: 'Book verified OPD & video consultation tokens',
     ctaText: 'Book OPD Token',
     ctaLink: '#doctors-section',
     badgeIcon: Stethoscope
   },
   {
     id: 2,
+    isMedicine: true,
     image: '/images/care/care_pharmacy_delivery.jpg',
     tag: '30-Min Delivery',
     tagColor: 'bg-teal-500/30 text-teal-300 border-teal-400/40',
@@ -36,6 +37,7 @@ const SLIDES = [
   },
   {
     id: 3,
+    isMedicine: true,
     image: '/images/care/care_abstract_medicine.jpg',
     tag: '100% Genuine',
     tagColor: 'bg-emerald-500/30 text-emerald-300 border-emerald-400/40',
@@ -51,12 +53,16 @@ const SLIDES = [
     tag: 'Digital Care',
     tagColor: 'bg-cyan-500/30 text-cyan-300 border-cyan-400/40',
     title: 'Instant e-Prescriptions',
-    subtitle: 'Live queue tracking & consultation vault',
+    subtitle: 'Live queue tracking & digital Rx vault',
     ctaText: 'My Tokens',
     ctaLink: '/care/my-appointments',
     badgeIcon: Activity
   }
 ]
+
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+
+const SLIDES = CARE_MEDICINES_ENABLED ? ALL_SLIDES : ALL_SLIDES.filter((s) => !s.isMedicine)
 
 export default function CareHeroSlider() {
   const [currentIndex, setCurrentIndex] = useState(0)

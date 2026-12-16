@@ -8,6 +8,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWebRTC } from '../../hooks/useWebRTC'
 import { supabase } from '../../lib/supabase'
+import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import toast from 'react-hot-toast'
 
 export default function PatientConsultationRoom() {
@@ -495,12 +496,14 @@ export default function PatientConsultationRoom() {
                   <strong>Advice:</strong> {livePrescription.general_advice}
                 </p>
 
-                <button
-                  onClick={() => navigate('/care/order-medicines', { state: { preselectedRx: livePrescription } })}
-                  className="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md"
-                >
-                  <ShoppingBag size={14} /> Order Medicines (1-Click Delivery)
-                </button>
+                {CARE_MEDICINES_ENABLED && (
+                  <button
+                    onClick={() => navigate('/care/order-medicines', { state: { preselectedRx: livePrescription } })}
+                    className="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md"
+                  >
+                    <ShoppingBag size={14} /> Order Medicines (1-Click Delivery)
+                  </button>
+                )}
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 text-center">
