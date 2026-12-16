@@ -149,32 +149,34 @@ export default function CareHeader() {
                 </Link>
               </div>
 
-              {/* Location Selector (Desktop Only - Matches OzoMart 1:1) */}
-              <button 
-                onClick={() => {
-                  navigate('/select-location', { state: { from: location.pathname + location.search } })
-                }}
-                aria-label="Select Delivery Location"
-                className="hidden lg:flex items-center translate-y-[2.5px] lg:translate-y-0 gap-1 lg:gap-2 px-1.5 lg:px-3 py-1 lg:py-1.5 rounded-xl lg:rounded-2xl transition-all duration-300 border shadow-sm hover:shadow-md group max-w-[240px] lg:max-w-[280px] bg-gray-50 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-gray-100 dark:border-white/5 hover:border-emerald-500/20 dark:hover:border-emerald-500/20 text-left"
-              >
-                <div className="w-5 h-5 xs:w-7 xs:h-7 lg:w-9 lg:h-9 rounded-md xs:rounded-xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-12 transition-all flex-shrink-0 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <MapPin className="w-2.5 h-2.5 xs:w-3.5 xs:h-3.5 lg:w-4 lg:h-4" />
-                </div>
-                <div className="text-left min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[6px] xs:text-[8px] lg:text-[10px] uppercase tracking-widest text-gray-500 dark:text-gray-400 font-black leading-none mb-0.5">
-                      Deliver to
-                    </p>
-                    <span className="text-[6px] xs:text-[8px] lg:text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 px-1 py-0.5 rounded leading-none uppercase tracking-wider">
-                      Serviceable
-                    </span>
+              {/* Location Selector (Desktop Only - Hidden unless Medicines Delivery enabled) */}
+              {CARE_MEDICINES_ENABLED && (
+                <button 
+                  onClick={() => {
+                    navigate('/select-location', { state: { from: location.pathname + location.search } })
+                  }}
+                  aria-label="Select Delivery Location"
+                  className="hidden lg:flex items-center translate-y-[2.5px] lg:translate-y-0 gap-1 lg:gap-2 px-1.5 lg:px-3 py-1 lg:py-1.5 rounded-xl lg:rounded-2xl transition-all duration-300 border shadow-sm hover:shadow-md group max-w-[240px] lg:max-w-[280px] bg-gray-50 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-gray-100 dark:border-white/5 hover:border-emerald-500/20 dark:hover:border-emerald-500/20 text-left"
+                >
+                  <div className="w-5 h-5 xs:w-7 xs:h-7 lg:w-9 lg:h-9 rounded-md xs:rounded-xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-12 transition-all flex-shrink-0 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <MapPin className="w-2.5 h-2.5 xs:w-3.5 xs:h-3.5 lg:w-4 lg:h-4" />
                   </div>
-                  <p className="text-[9px] xs:text-xs lg:text-sm font-black flex items-center gap-0.5 xs:gap-1 truncate text-gray-900 dark:text-white">
-                    <span className="truncate">{activeCityName}</span>
-                    <ChevronDown className="w-2.5 h-2.5 xs:w-3.5 xs:h-3.5 lg:w-3.5 lg:h-3.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  </p>
-                </div>
-              </button>
+                  <div className="text-left min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[6px] xs:text-[8px] lg:text-[10px] uppercase tracking-widest text-gray-500 dark:text-gray-400 font-black leading-none mb-0.5">
+                        Deliver to
+                      </p>
+                      <span className="text-[6px] xs:text-[8px] lg:text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 px-1 py-0.5 rounded leading-none uppercase tracking-wider">
+                        Serviceable
+                      </span>
+                    </div>
+                    <p className="text-[9px] xs:text-xs lg:text-sm font-black flex items-center gap-0.5 xs:gap-1 truncate text-gray-900 dark:text-white">
+                      <span className="truncate">{activeCityName}</span>
+                      <ChevronDown className="w-2.5 h-2.5 xs:w-3.5 xs:h-3.5 lg:w-3.5 lg:h-3.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    </p>
+                  </div>
+                </button>
+              )}
             </div>
 
             {/* Top bar spacer on desktop (search moved cleanly to bottom nav & section filter) */}
@@ -311,21 +313,21 @@ export default function CareHeader() {
                                 icon: Stethoscope, 
                                 label: 'Doctor Workstation',
                               },
-                              { 
+                              ...(CARE_MEDICINES_ENABLED ? [{ 
                                 to: '/pharmacy', 
                                 icon: Building2, 
                                 label: 'Chemist Portal',
-                              },
+                              }] : []),
                               { 
                                 to: '/care', 
                                 icon: Activity, 
                                 label: 'Find Doctors',
                               },
-                              { 
+                              ...(CARE_MEDICINES_ENABLED ? [{ 
                                 to: '/profile/addresses', 
                                 icon: MapPin, 
                                 label: 'Delivery Addresses',
-                              },
+                              }] : []),
                             ].map((item) => (
                               <Link
                                 key={item.to}
@@ -498,32 +500,34 @@ export default function CareHeader() {
             <VerticalDropdownHeader fullWidth showLogo={false} />
           </div>
 
-          {/* Row 3: Healthcare Location Selector */}
-          <button 
-            onClick={() => {
-              navigate('/select-location', { state: { from: location.pathname + location.search } })
-            }}
-            aria-label="Select Delivery Location"
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-2xl transition-all duration-300 border shadow-sm hover:shadow-md group bg-slate-50 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-left"
-          >
-            <div className="w-7 h-7 rounded-xl flex items-center justify-center group-hover:scale-110 transition-all flex-shrink-0 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-              <MapPin className="w-3.5 h-3.5" />
-            </div>
-            <div className="text-left min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="text-[8px] uppercase tracking-widest text-slate-400 font-black leading-none mb-0.5">
-                  Deliver to
-                </p>
-                <span className="text-[7px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 px-1 py-0.5 rounded leading-none uppercase tracking-wider">
-                  Serviceable
-                </span>
+          {/* Row 3: Healthcare Location Selector (Hidden unless Medicines Delivery enabled; live location stays automatic in background) */}
+          {CARE_MEDICINES_ENABLED && (
+            <button 
+              onClick={() => {
+                navigate('/select-location', { state: { from: location.pathname + location.search } })
+              }}
+              aria-label="Select Delivery Location"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-2xl transition-all duration-300 border shadow-sm hover:shadow-md group bg-slate-50 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-left"
+            >
+              <div className="w-7 h-7 rounded-xl flex items-center justify-center group-hover:scale-110 transition-all flex-shrink-0 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                <MapPin className="w-3.5 h-3.5" />
               </div>
-              <p className="text-xs font-display font-black truncate text-slate-900 dark:text-white flex items-center gap-1">
-                <span>{activeCityName}</span>
-                <ChevronDown size={11} className="text-emerald-600" />
-              </p>
-            </div>
-          </button>
+              <div className="text-left min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[8px] uppercase tracking-widest text-slate-400 font-black leading-none mb-0.5">
+                    Deliver to
+                  </p>
+                  <span className="text-[7px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 px-1 py-0.5 rounded leading-none uppercase tracking-wider">
+                    Serviceable
+                  </span>
+                </div>
+                <p className="text-xs font-display font-black truncate text-slate-900 dark:text-white flex items-center gap-1">
+                  <span>{activeCityName}</span>
+                  <ChevronDown size={11} className="text-emerald-600" />
+                </p>
+              </div>
+            </button>
+          )}
         </div>
 
         {/* Mobile Slide-down Drawer */}
