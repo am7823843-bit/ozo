@@ -149,6 +149,30 @@ export function parseScheduleFromDoctor(doc) {
   const morningMaxTokens = slots.morning_max_tokens !== undefined ? Math.max(0, Number(slots.morning_max_tokens) || 0) : 25
   const eveningMaxTokens = slots.evening_max_tokens !== undefined ? Math.max(0, Number(slots.evening_max_tokens) || 0) : 25
 
+  const videoEnabled = slots.video_enabled !== undefined ? Boolean(slots.video_enabled) : true
+  const videoSameAsClinic = slots.video_same_as_clinic !== undefined ? Boolean(slots.video_same_as_clinic) : true
+
+  const videoMorningRaw = slots.video_morning
+  const videoEveningRaw = slots.video_evening
+
+  const videoMorningEnabled =
+    slots.video_morning_enabled !== undefined
+      ? Boolean(slots.video_morning_enabled)
+      : Boolean(videoMorningRaw && String(videoMorningRaw).toLowerCase() !== 'closed')
+
+  const videoEveningEnabled =
+    slots.video_evening_enabled !== undefined
+      ? Boolean(slots.video_evening_enabled)
+      : true
+
+  const videoMorningRange = parseTimeRange(videoMorningRaw, '14:00', '16:00')
+  const videoEveningRange = parseTimeRange(videoEveningRaw, '20:30', '22:00')
+
+  const videoMorningMaxTokens =
+    slots.video_morning_max_tokens !== undefined ? Math.max(0, Number(slots.video_morning_max_tokens) || 0) : 15
+  const videoEveningMaxTokens =
+    slots.video_evening_max_tokens !== undefined ? Math.max(0, Number(slots.video_evening_max_tokens) || 0) : 15
+
   return {
     days: normalizeAvailableDays(doc?.available_days),
     morningEnabled,
@@ -158,7 +182,17 @@ export function parseScheduleFromDoctor(doc) {
     eveningEnabled,
     eveningStart: eveningRange.start,
     eveningEnd: eveningRange.end,
-    eveningMaxTokens
+    eveningMaxTokens,
+    videoEnabled,
+    videoSameAsClinic,
+    videoMorningEnabled,
+    videoMorningStart: videoMorningRange.start,
+    videoMorningEnd: videoMorningRange.end,
+    videoMorningMaxTokens,
+    videoEveningEnabled,
+    videoEveningStart: videoEveningRange.start,
+    videoEveningEnd: videoEveningRange.end,
+    videoEveningMaxTokens
   }
 }
 
@@ -166,6 +200,19 @@ export function serializeScheduleForDb(schedule) {
   const days = normalizeAvailableDays(schedule?.days)
   const morningValid = schedule?.morningEnabled && toMinutes(schedule.morningEnd) > toMinutes(schedule.morningStart)
   const eveningValid = schedule?.eveningEnabled && toMinutes(schedule.eveningEnd) > toMinutes(schedule.eveningStart)
+
+  const videoEnabled = schedule?.videoEnabled !== undefined ? Boolean(schedule.videoEnabled) : true
+  const videoSameAsClinic = schedule?.videoSameAsClinic !== undefined ? Boolean(schedule.videoSameAsClinic) : true
+  const videoMorningValid =
+    videoEnabled &&
+    !videoSameAsClinic &&
+    schedule?.videoMorningEnabled &&
+    toMinutes(schedule.videoMorningEnd) > toMinutes(schedule.videoMorningStart)
+  const videoEveningValid =
+    videoEnabled &&
+    !videoSameAsClinic &&
+    schedule?.videoEveningEnabled &&
+    toMinutes(schedule.videoEveningEnd) > toMinutes(schedule.videoEveningStart)
 
   return {
     available_days: days,
@@ -175,20 +222,29 @@ export function serializeScheduleForDb(schedule) {
       morning_enabled: Boolean(morningValid),
       evening_enabled: Boolean(eveningValid),
       morning_max_tokens: Math.max(0, Number(schedule?.morningMaxTokens ?? 25) || 0),
-      evening_max_tokens: Math.max(0, Number(schedule?.eveningMaxTokens ?? 25) || 0)
+      evening_max_tokens: Math.max(0, Number(schedule?.eveningMaxTokens ?? 25) || 0),
+      video_enabled: videoEnabled,
+      video_same_as_clinic: videoSameAsClinic,
+      video_morning: videoMorningValid ? `${to12Hour(schedule.videoMorningStart)} - ${to12Hour(schedule.videoMorningEnd)}` : null,
+      video_evening: videoEveningValid ? `${to12Hour(schedule.videoEveningStart)} - ${to12Hour(schedule.videoEveningEnd)}` : null,
+      video_morning_enabled: Boolean(videoMorningValid),
+      video_evening_enabled: Boolean(videoEveningValid),
+      video_morning_max_tokens: Math.max(0, Number(schedule?.videoMorningMaxTokens ?? 15) || 0),
+      video_evening_max_tokens: Math.max(0, Number(schedule?.videoEveningMaxTokens ?? 15) || 0)
     }
   }
 }
 
-export function buildSessionsForDoctor(doc) {
+export function buildSessionsForDoctor(doc, mode = 'clinic_visit') {
   const parsed = parseScheduleFromDoctor(doc)
-  const sessions = []
+  const clinicSessions = []
 
   if (parsed.morningEnabled) {
     const timeRange = `${to12Hour(parsed.morningStart)} - ${to12Hour(parsed.morningEnd)}`
-    sessions.push({
+    clinicSessions.push({
       key: 'morning',
-      title: 'Morning OPD Session',
+      mode: 'clinic_visit',
+      title: 'Morning Clinic',
       timeRange,
       slotValue: `Morning Session (${timeRange})`,
       start24: parsed.morningStart,
@@ -199,9 +255,10 @@ export function buildSessionsForDoctor(doc) {
 
   if (parsed.eveningEnabled) {
     const timeRange = `${to12Hour(parsed.eveningStart)} - ${to12Hour(parsed.eveningEnd)}`
-    sessions.push({
+    clinicSessions.push({
       key: 'evening',
-      title: 'Evening OPD Session',
+      mode: 'clinic_visit',
+      title: 'Evening Clinic',
       timeRange,
       slotValue: `Evening Session (${timeRange})`,
       start24: parsed.eveningStart,
@@ -209,6 +266,48 @@ export function buildSessionsForDoctor(doc) {
       maxTokens: parsed.eveningMaxTokens
     })
   }
+
+  let videoSessions = []
+  if (parsed.videoEnabled) {
+    if (parsed.videoSameAsClinic) {
+      videoSessions = clinicSessions.map((s) => ({
+        ...s,
+        mode: 'teleconsult',
+        title: s.key === 'evening' ? 'Evening Video' : 'Morning Video'
+      }))
+    } else {
+      if (parsed.videoMorningEnabled) {
+        const timeRange = `${to12Hour(parsed.videoMorningStart)} - ${to12Hour(parsed.videoMorningEnd)}`
+        const isAfternoon = toMinutes(parsed.videoMorningStart) >= 12 * 60
+        videoSessions.push({
+          key: 'morning',
+          mode: 'teleconsult',
+          title: isAfternoon ? 'Afternoon Video' : 'Morning Video',
+          timeRange,
+          slotValue: `${isAfternoon ? 'Afternoon' : 'Morning'} Video (${timeRange})`,
+          start24: parsed.videoMorningStart,
+          end24: parsed.videoMorningEnd,
+          maxTokens: parsed.videoMorningMaxTokens
+        })
+      }
+      if (parsed.videoEveningEnabled) {
+        const timeRange = `${to12Hour(parsed.videoEveningStart)} - ${to12Hour(parsed.videoEveningEnd)}`
+        const isNight = toMinutes(parsed.videoEveningStart) >= 20 * 60
+        videoSessions.push({
+          key: 'evening',
+          mode: 'teleconsult',
+          title: isNight ? 'Night Video' : 'Evening Video',
+          timeRange,
+          slotValue: `${isNight ? 'Night' : 'Evening'} Video (${timeRange})`,
+          start24: parsed.videoEveningStart,
+          end24: parsed.videoEveningEnd,
+          maxTokens: parsed.videoEveningMaxTokens
+        })
+      }
+    }
+  }
+
+  const sessions = mode === 'teleconsult' ? videoSessions : clinicSessions
 
   return {
     activeDays: parsed.days,
@@ -218,6 +317,24 @@ export function buildSessionsForDoctor(doc) {
     eveningLabel: parsed.eveningEnabled ? `${to12Hour(parsed.eveningStart)} – ${to12Hour(parsed.eveningEnd)}` : 'Closed',
     morningMaxTokens: parsed.morningMaxTokens,
     eveningMaxTokens: parsed.eveningMaxTokens,
+    videoEnabled: parsed.videoEnabled,
+    videoSameAsClinic: parsed.videoSameAsClinic,
+    videoMorningLabel: !parsed.videoEnabled
+      ? 'Off'
+      : parsed.videoSameAsClinic
+      ? (parsed.morningEnabled ? `${to12Hour(parsed.morningStart)} – ${to12Hour(parsed.morningEnd)}` : 'Closed')
+      : parsed.videoMorningEnabled
+      ? `${to12Hour(parsed.videoMorningStart)} – ${to12Hour(parsed.videoMorningEnd)}`
+      : 'Closed',
+    videoEveningLabel: !parsed.videoEnabled
+      ? 'Off'
+      : parsed.videoSameAsClinic
+      ? (parsed.eveningEnabled ? `${to12Hour(parsed.eveningStart)} – ${to12Hour(parsed.eveningEnd)}` : 'Closed')
+      : parsed.videoEveningEnabled
+      ? `${to12Hour(parsed.videoEveningStart)} – ${to12Hour(parsed.videoEveningEnd)}`
+      : 'Closed',
+    clinicSessions,
+    videoSessions,
     sessions
   }
 }

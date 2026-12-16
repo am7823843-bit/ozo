@@ -493,7 +493,7 @@ export default function DoctorProfilePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
                         <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
-                          <Clock size={13} className="text-emerald-500" /> Morning OPD Session
+                          <Clock size={13} className="text-emerald-500" /> Morning Clinic
                         </span>
                         <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
                           {morningTiming}
@@ -502,12 +502,28 @@ export default function DoctorProfilePage() {
 
                       <div className="p-3 bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/5 space-y-1">
                         <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
-                          <Clock size={13} className="text-emerald-500" /> Evening OPD Session
+                          <Clock size={13} className="text-emerald-500" /> Evening Clinic
                         </span>
                         <p className="font-display font-bold text-slate-800 dark:text-white text-xs">
                           {eveningTiming}
                         </p>
                       </div>
+                    </div>
+
+                    <div className="p-3 bg-sky-50/70 dark:bg-sky-500/[0.06] rounded-xl border border-sky-200/70 dark:border-sky-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                        <Video size={13} /> Video Call Hours
+                      </span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {!scheduleMeta.videoEnabled
+                          ? 'Currently Off'
+                          : scheduleMeta.videoSameAsClinic
+                          ? 'Same as Clinic Hours'
+                          : [
+                              scheduleMeta.videoMorningLabel !== 'Closed' ? scheduleMeta.videoMorningLabel : null,
+                              scheduleMeta.videoEveningLabel !== 'Closed' ? scheduleMeta.videoEveningLabel : null
+                            ].filter(Boolean).join(' • ') || 'Closed'}
+                      </span>
                     </div>
                   </div>
 

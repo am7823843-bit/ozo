@@ -135,13 +135,30 @@ export default function BookAppointment() {
     }
   }, [doctor?.id, selectedDate])
 
-  const doctorSchedule = buildSessionsForDoctor(doctor)
+  const doctorSchedule = buildSessionsForDoctor(doctor, consultationType)
   const sessionsList = doctorSchedule.sessions
   const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor)
   const selectedWeekday = getWeekdayShortForDate(selectedDate)
 
+  useEffect(() => {
+    if (doctor && !doctorSchedule.videoEnabled && consultationType === 'teleconsult') {
+      setConsultationType('clinic_visit')
+    }
+  }, [doctor, doctorSchedule.videoEnabled, consultationType])
+
   const getSessionStatus = (session) => {
-    const bookedCount = session.key === 'evening' ? queueStats.eveningBooked : queueStats.morningBooked
+    let bookedCount = 0
+    if (!doctorSchedule.videoSameAsClinic) {
+      if (consultationType === 'teleconsult') {
+        bookedCount = session.key === 'evening' ? queueStats.videoEveningBooked : queueStats.videoMorningBooked
+      } else {
+        bookedCount = session.key === 'evening' ? queueStats.eveningBooked : queueStats.morningBooked
+      }
+    } else {
+      bookedCount = session.key === 'evening'
+        ? (queueStats.eveningBooked + (queueStats.videoEveningBooked || 0))
+        : (queueStats.morningBooked + (queueStats.videoMorningBooked || 0))
+    }
     const full = session.maxTokens > 0 && bookedCount >= session.maxTokens
     const endedToday = isSessionEndedToday(session.end24, selectedDate, today)
     return {
@@ -161,9 +178,11 @@ export default function BookAppointment() {
         setSelectedSlot(availableSessions[0].slotValue)
       } else if (sessionsList.length > 0 && !currentlySelected) {
         setSelectedSlot(sessionsList[0].slotValue)
+      } else if (sessionsList.length === 0) {
+        setSelectedSlot('')
       }
     }
-  }, [doctor, selectedDate, queueStats])
+  }, [doctor, selectedDate, queueStats, consultationType])
 
   // Handle Multi-file Upload (Images & PDFs)
   const handleFileUpload = async (e) => {
@@ -644,23 +663,26 @@ export default function BookAppointment() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-display font-black text-sm text-slate-900 dark:text-white">
-                            In-Clinic OPD Visit
+                            Clinic Visit
                           </span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             ₹{doctor.consultation_fee || 500}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                          Physical checkup at {doctor.clinic_name}. Live token tracking on app.
+                          Meet doctor at {doctor.clinic_name || 'clinic'}.
                         </p>
                       </div>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setConsultationType('teleconsult')}
+                      disabled={!doctorSchedule.videoEnabled}
+                      onClick={() => doctorSchedule.videoEnabled && setConsultationType('teleconsult')}
                       className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                        consultationType === 'teleconsult'
+                        !doctorSchedule.videoEnabled
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
+                          : consultationType === 'teleconsult'
                           ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-950/30 shadow-sm ring-2 ring-sky-500/20'
                           : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
                       }`}
@@ -675,14 +697,16 @@ export default function BookAppointment() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-display font-black text-sm text-slate-900 dark:text-white">
-                            Video Teleconsult
+                            Video Call
                           </span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
                             ₹{doctor.teleconsult_fee || doctor.consultation_fee || 450}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                          15-min HD Video consultation + instant digital e-Prescription.
+                          {doctorSchedule.videoEnabled
+                            ? 'Online video consultation + digital prescription.'
+                            : 'Video calls currently off by doctor.'}
                         </p>
                       </div>
                     </button>
@@ -759,10 +783,10 @@ export default function BookAppointment() {
                 <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                      3. Choose Consultation Session (Queue Token)
+                      {consultationType === 'teleconsult' ? '3. Select Video Call Time' : '3. Select Clinic Time'}
                     </label>
                     {isLoadingSlots ? (
-                      <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking live queue...</span>
+                      <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking availability...</span>
                     ) : (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                         Next Token: #{queueStats.nextTokenNumber}
@@ -771,13 +795,25 @@ export default function BookAppointment() {
                   </div>
 
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Booking includes <strong>1 complete Consultation &amp; Digital Prescription (Rx)</strong> in serial Queue Token order — no rigid minute timer.
+                    {consultationType === 'teleconsult'
+                      ? (doctorSchedule.videoSameAsClinic
+                          ? 'Video call follows the clinic hours below.'
+                          : 'Separate hours set by doctor for Video Calls.')
+                      : 'Choose Morning or Evening session to get your token.'}
                   </p>
 
+                  {sessionsList.length === 0 ? (
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 text-center">
+                      No sessions available for this option. Try switching visit type or date.
+                    </div>
+                  ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {sessionsList.map((session) => {
                       const status = getSessionStatus(session)
                       const isSelected = selectedSlot === session.slotValue
+                      const activeColor = consultationType === 'teleconsult'
+                        ? 'bg-sky-600 text-white border-transparent shadow-md ring-2 ring-sky-500/20 cursor-pointer'
+                        : 'bg-emerald-600 text-white border-transparent shadow-md ring-2 ring-emerald-500/20 cursor-pointer'
 
                       return (
                         <button
@@ -789,7 +825,7 @@ export default function BookAppointment() {
                             status.disabled
                               ? 'opacity-50 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed'
                               : isSelected
-                              ? 'bg-emerald-600 text-white border-transparent shadow-md ring-2 ring-emerald-500/20 cursor-pointer'
+                              ? activeColor
                               : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 hover:bg-emerald-50/20 cursor-pointer'
                           }`}
                         >
@@ -801,10 +837,10 @@ export default function BookAppointment() {
                               </span>
                             ) : status.full ? (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">
-                                Session Full
+                                Full
                               </span>
                             ) : isSelected ? (
-                              <span className="text-[10px] font-bold flex items-center gap-0.5 text-emerald-100">
+                              <span className="text-[10px] font-bold flex items-center gap-0.5 text-white/90">
                                 <Check size={11} /> Selected
                               </span>
                             ) : (
@@ -815,22 +851,23 @@ export default function BookAppointment() {
                           </div>
 
                           <div className={`text-xs font-bold flex items-center gap-1.5 ${
-                            isSelected && !status.disabled ? 'text-emerald-50' : 'text-slate-600 dark:text-slate-300'
+                            isSelected && !status.disabled ? 'text-white/95' : 'text-slate-600 dark:text-slate-300'
                           }`}>
                             <Clock size={13} />
                             <span>{session.timeRange}</span>
                           </div>
 
                           <div className={`text-[11px] font-semibold ${
-                            isSelected && !status.disabled ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
+                            isSelected && !status.disabled ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'
                           }`}>
-                            {status.bookedCount} in Queue
-                            {session.maxTokens > 0 ? ` • Limit ${session.maxTokens} tokens` : ' • Open queue'}
+                            {status.bookedCount} booked
+                            {session.maxTokens > 0 ? ` • Max ${session.maxTokens}` : ' • Open'}
                           </div>
                         </button>
                       )
                     })}
                   </div>
+                  )}
                 </div>
 
                 {/* 4. PATIENT INFORMATION */}

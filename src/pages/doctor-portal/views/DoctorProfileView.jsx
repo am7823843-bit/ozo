@@ -476,10 +476,10 @@ export default function DoctorProfileView({
 
           <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
             <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
-              <Clock size={16} className="text-emerald-500" /> OPD Weekly Schedule &amp; Token Capacity
+              <Clock size={16} className="text-emerald-500" /> Clinic &amp; Video Call Timings
             </label>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              Set your clinic days, Morning/Evening OPD session hours, and max patient tokens per session. Patients book Consultation &amp; Rx Tokens (no fixed minute lock).
+              Set separate hours and patient limits for Clinic Visits and Video Calls.
             </p>
             <DoctorScheduleEditor
               schedule={editSchedule || parseScheduleFromDoctor(doctor)}
@@ -570,14 +570,24 @@ export default function DoctorProfileView({
             </span>
           </div>
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
-            <span className="text-gray-400 block text-xs uppercase font-bold">Active Schedule</span>
+            <span className="text-gray-400 block text-xs uppercase font-bold">Timings</span>
             <span className="font-bold text-gray-800 dark:text-gray-200 block">
               {(editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).join(', ')}
             </span>
             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
-              {editSchedule?.morningEnabled ? `Morning: ${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Morning: Closed'}
+              Clinic: {editSchedule?.morningEnabled ? `${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Off'}
               {' • '}
-              {editSchedule?.eveningEnabled ? `Evening: ${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Evening: Closed'}
+              {editSchedule?.eveningEnabled ? `${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Off'}
+            </span>
+            <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold block">
+              Video: {editSchedule?.videoEnabled === false
+                ? 'Off'
+                : editSchedule?.videoSameAsClinic !== false
+                ? 'Same as Clinic'
+                : [
+                    editSchedule?.videoMorningEnabled ? `${to12Hour(editSchedule.videoMorningStart)}–${to12Hour(editSchedule.videoMorningEnd)}` : null,
+                    editSchedule?.videoEveningEnabled ? `${to12Hour(editSchedule.videoEveningStart)}–${to12Hour(editSchedule.videoEveningEnd)}` : null
+                  ].filter(Boolean).join(' • ') || 'Off'}
             </span>
           </div>
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5">

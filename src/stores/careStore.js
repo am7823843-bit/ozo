@@ -271,6 +271,8 @@ export const useCareStore = create((set, get) => ({
         return {
           morningBooked: Number(rpcData.morningBooked || 0),
           eveningBooked: Number(rpcData.eveningBooked || 0),
+          videoMorningBooked: Number(rpcData.videoMorningBooked || 0),
+          videoEveningBooked: Number(rpcData.videoEveningBooked || 0),
           nextTokenNumber: Number(rpcData.nextTokenNumber || 1),
           bookedSlots: Array.isArray(rpcData.bookedSlots) ? rpcData.bookedSlots : []
         }
