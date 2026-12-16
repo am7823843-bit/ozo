@@ -37,6 +37,7 @@ import DoctorEarningsView from './views/DoctorEarningsView'
 import DoctorProfileView from './views/DoctorProfileView'
 import WriteRxModal from './components/WriteRxModal'
 import { parseScheduleFromDoctor, serializeScheduleForDb, getTodayISTDate } from '../../utils/doctorSchedule'
+import { isInClinicAllowedForDoctor } from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
@@ -371,7 +372,11 @@ export default function DoctorDashboard() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault()
-    const { available_days, timing_slots } = serializeScheduleForDb(editSchedule)
+    const allowClinicNow = isInClinicAllowedForDoctor(doctor, receptionConfig?.features)
+    const scheduleForSave = allowClinicNow
+      ? editSchedule
+      : { ...(editSchedule || parseScheduleFromDoctor(doctor)), videoSameAsClinic: false }
+    const { available_days, timing_slots } = serializeScheduleForDb(scheduleForSave)
     const updatePayload = {
       consultation_fee: Math.max(0, parseInt(editFee, 10) || 0),
       teleconsult_fee: Math.max(0, parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0),
@@ -427,14 +432,20 @@ export default function DoctorDashboard() {
     setIsOnboarding(true)
     try {
       const { schedule: onboardSchedule, ...restOnboardForm } = onboardForm
-      const { available_days, timing_slots } = serializeScheduleForDb(onboardSchedule)
+      const requirePro = receptionConfig?.features?.require_pro_for_in_clinic !== false
+      const scheduleForOnboard = requirePro
+        ? { ...(onboardSchedule || parseScheduleFromDoctor(null)), videoSameAsClinic: false }
+        : onboardSchedule
+      const { available_days, timing_slots } = serializeScheduleForDb(scheduleForOnboard)
       const normalizedName = formatDoctorName(onboardForm.full_name) || onboardForm.full_name.trim()
+      const teleFee = Math.max(0, parseInt(onboardForm.teleconsult_fee, 10) || 0)
+      const clinicFee = requirePro ? teleFee : Math.max(0, parseInt(onboardForm.consultation_fee, 10) || 0)
       const res = await onboardDoctor({
         ...restOnboardForm,
         full_name: normalizedName,
         experience_years: Math.max(0, parseInt(onboardForm.experience_years, 10) || 0),
-        consultation_fee: Math.max(0, parseInt(onboardForm.consultation_fee, 10) || 0),
-        teleconsult_fee: Math.max(0, parseInt(onboardForm.teleconsult_fee, 10) || 0),
+        consultation_fee: clinicFee,
+        teleconsult_fee: teleFee,
         rating: 5.0,
         total_patients_consulted: 0,
         available_days,
@@ -602,11 +613,13 @@ export default function DoctorDashboard() {
           handleCompleteOnboarding={handleCompleteOnboarding}
           isOnboarding={isOnboarding}
           formatDoctorName={formatDoctorName}
+          requireProForClinic={receptionConfig?.features?.require_pro_for_in_clinic !== false}
         />
       </div>
     )
   }
 
+  const allowClinic = isInClinicAllowedForDoctor(doctor, receptionConfig?.features)
   const displayName = doctor?.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor?.full_name || 'Doctor'}`
 
   const navGroups = [
@@ -619,7 +632,9 @@ export default function DoctorDashboard() {
           icon: LayoutDashboard,
           color: 'text-emerald-600 dark:text-emerald-400',
           bgColor: 'bg-emerald-50 dark:bg-emerald-500/10',
-          subtitle: 'OPD summary, next patient & practice status'
+          subtitle: allowClinic
+            ? 'OPD summary, next patient & practice status'
+            : 'Video queue summary, next patient & practice status'
         },
         {
           id: 'queue',
@@ -628,7 +643,9 @@ export default function DoctorDashboard() {
           count: activeQueueCount,
           color: 'text-sky-600 dark:text-sky-400',
           bgColor: 'bg-sky-50 dark:bg-sky-500/10',
-          subtitle: 'Manage OPD tokens, video consults & write Rx'
+          subtitle: allowClinic
+            ? 'Manage OPD tokens, video consults & write Rx'
+            : 'Manage Video Call queue & write digital Rx'
         },
         {
           id: 'history',
@@ -654,11 +671,13 @@ export default function DoctorDashboard() {
         },
         {
           id: 'profile',
-          label: 'Clinic & Fee Settings',
+          label: allowClinic ? 'Clinic & Fee Settings' : 'Video & Profile Settings',
           icon: Sliders,
           color: 'text-rose-600 dark:text-rose-400',
           bgColor: 'bg-rose-50 dark:bg-rose-500/10',
-          subtitle: 'Consultation fees, clinic address & OPD timings'
+          subtitle: allowClinic
+            ? 'Consultation fees, clinic address & OPD timings'
+            : 'Video call fee, timings & Clinic Pro upgrade'
         }
       ]
     }
@@ -955,6 +974,7 @@ export default function DoctorDashboard() {
             {activeTab === 'overview' && (
               <DoctorOverviewView
                 doctor={doctor}
+                allowClinic={allowClinic}
                 appointments={appointments}
                 issuedPrescriptions={issuedPrescriptions}
                 todayRevenue={todayRevenue}
@@ -997,6 +1017,7 @@ export default function DoctorDashboard() {
             {activeTab === 'earnings' && (
               <DoctorEarningsView
                 doctor={doctor}
+                allowClinic={allowClinic}
                 appointments={appointments}
                 payoutAccount={payoutAccount}
                 payoutHistory={payoutHistory}

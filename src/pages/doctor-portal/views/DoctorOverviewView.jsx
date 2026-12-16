@@ -17,6 +17,7 @@ import { buildSessionsForDoctor, getTodayISTDate } from '../../../utils/doctorSc
 
 export default function DoctorOverviewView({
   doctor,
+  allowClinic = true,
   appointments,
   issuedPrescriptions,
   todayRevenue,
@@ -41,7 +42,7 @@ export default function DoctorOverviewView({
 
   const statCards = [
     {
-      label: 'Active OPD Queue',
+      label: allowClinic ? 'Active OPD Queue' : 'Active Video Queue',
       value: activeQueue.length,
       sub: `${bookedQueue.length} waiting • ${inConsultation.length} in room`,
       icon: Users,
@@ -70,7 +71,9 @@ export default function DoctorOverviewView({
     {
       label: 'Rx Issued',
       value: issuedPrescriptions.length,
-      sub: `OPD Fee ₹${doctor?.consultation_fee ?? 0} • Video ₹${doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0}`,
+      sub: allowClinic
+        ? `OPD Fee ₹${doctor?.consultation_fee ?? 0} • Video ₹${doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0}`
+        : `Video Consult Fee ₹${doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0}`,
       icon: FileText,
       color: 'text-purple-600 dark:text-purple-400',
       bg: 'bg-purple-50 dark:bg-purple-500/10',
@@ -206,7 +209,11 @@ export default function DoctorOverviewView({
               <div className="py-12 text-center rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-dashed border-gray-200 dark:border-white/10">
                 <Users className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
                 <p className="text-base font-bold text-gray-700 dark:text-gray-300">No active patients waiting</p>
-                <p className="text-sm text-gray-400 mt-1">New OPD &amp; teleconsultation tokens will appear here live.</p>
+                <p className="text-sm text-gray-400 mt-1">
+                  {allowClinic
+                    ? 'New OPD & teleconsultation tokens will appear here live.'
+                    : 'New Video Consultation tokens will appear here live.'}
+                </p>
               </div>
             )}
           </div>
@@ -239,16 +246,29 @@ export default function DoctorOverviewView({
             </div>
             <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-gray-500 dark:text-gray-400 font-semibold">OPD Timings</span>
+                <span className="text-gray-500 dark:text-gray-400 font-semibold">
+                  {allowClinic ? 'OPD & Video Timings' : 'Video Call Timings'}
+                </span>
                 <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                   {scheduleSummary.activeDays.join(', ')}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">
-                {scheduleSummary.morningEnabled ? `Morning: ${scheduleSummary.morningLabel}` : 'Morning: Closed'}
-                {' • '}
-                {scheduleSummary.eveningEnabled ? `Evening: ${scheduleSummary.eveningLabel}` : 'Evening: Closed'}
-              </p>
+              {allowClinic ? (
+                <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">
+                  {scheduleSummary.morningEnabled ? `Morning: ${scheduleSummary.morningLabel}` : 'Morning: Closed'}
+                  {' • '}
+                  {scheduleSummary.eveningEnabled ? `Evening: ${scheduleSummary.eveningLabel}` : 'Evening: Closed'}
+                </p>
+              ) : (
+                <p className="text-xs sm:text-sm font-bold text-sky-600 dark:text-sky-400">
+                  {!scheduleSummary.videoEnabled
+                    ? 'Video Calls Off'
+                    : [
+                        scheduleSummary.videoMorningLabel !== 'Closed' ? scheduleSummary.videoMorningLabel : null,
+                        scheduleSummary.videoEveningLabel !== 'Closed' ? scheduleSummary.videoEveningLabel : null
+                      ].filter(Boolean).join(' • ') || 'Video Calls Off'}
+                </p>
+              )}
             </div>
           </div>
 

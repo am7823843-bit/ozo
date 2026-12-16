@@ -676,42 +676,39 @@ export default function BookAppointment() {
                   <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block mb-2.5">
                     1. Choose Consultation Mode
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      disabled={!inClinicAllowed}
-                      onClick={() => inClinicAllowed && setConsultationType('clinic_visit')}
-                      className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                        !inClinicAllowed
-                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
-                          : consultationType === 'clinic_visit'
+                  <div className={`grid grid-cols-1 ${inClinicAllowed ? 'sm:grid-cols-2' : ''} gap-3`}>
+                    {inClinicAllowed && (
+                      <button
+                        type="button"
+                        onClick={() => setConsultationType('clinic_visit')}
+                        className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
+                          consultationType === 'clinic_visit'
                             ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm ring-2 ring-emerald-500/20'
                             : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                      }`}
-                    >
-                      <div className={`p-2.5 rounded-xl shrink-0 ${
-                        consultationType === 'clinic_visit' && inClinicAllowed
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
-                      }`}>
-                        <Building2 size={20} />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-display font-black text-sm text-slate-900 dark:text-white">
-                            Clinic Visit
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                            {inClinicAllowed ? `₹${doctor.consultation_fee || 500}` : 'Video Only'}
-                          </span>
+                        }`}
+                      >
+                        <div className={`p-2.5 rounded-xl shrink-0 ${
+                          consultationType === 'clinic_visit'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
+                        }`}>
+                          <Building2 size={20} />
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                          {inClinicAllowed
-                            ? `Meet doctor at ${doctor.clinic_name || 'clinic'}.`
-                            : 'In-clinic visits unavailable; book Video Call.'}
-                        </p>
-                      </div>
-                    </button>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-display font-black text-sm text-slate-900 dark:text-white">
+                              Clinic Visit
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                              ₹{doctor.consultation_fee || 500}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                            Meet doctor at {doctor.clinic_name || 'clinic'}.
+                          </p>
+                        </div>
+                      </button>
+                    )}
 
                     <button
                       type="button"

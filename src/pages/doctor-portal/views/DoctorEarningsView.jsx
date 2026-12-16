@@ -32,6 +32,7 @@ const maskAccountNumber = (num = '') => {
 
 export default function DoctorEarningsView({
   doctor,
+  allowClinic = true,
   appointments,
   payoutAccount,
   payoutHistory = [],
@@ -623,7 +624,11 @@ export default function DoctorEarningsView({
             Active Consultation Fee &amp; Commission Split
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            In-Clinic OPD: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.consultation_fee ?? 0}</strong> (0% fee) •
+            {allowClinic && (
+              <>
+                In-Clinic OPD: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.consultation_fee ?? 0}</strong> (0% fee) •{' '}
+              </>
+            )}
             Video Teleconsult: <strong className="text-gray-800 dark:text-gray-200">₹{doctor?.teleconsult_fee || doctor?.consultation_fee || 0}</strong> •
             Your Share (Online): <strong className="text-emerald-600 dark:text-emerald-400">{(100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')}%</strong> •
             Platform Commission: <strong className="text-purple-600 dark:text-purple-400">{platformCommissionPct}%</strong>

@@ -404,7 +404,7 @@ export default function DoctorProfilePage() {
               >
                 <Building2 size={14} className="shrink-0" />
                 <span className="sm:hidden">Timings</span>
-                <span className="hidden sm:inline">Clinic &amp; Timings</span>
+                <span className="hidden sm:inline">{inClinicAllowed ? 'Clinic & Timings' : 'Video & Timings'}</span>
               </button>
 
               <button
@@ -680,16 +680,23 @@ export default function DoctorProfilePage() {
                     <span className="text-xs font-display font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
                       Transparent Pricing
                     </span>
-                    <span className="text-xs font-bold text-slate-400">Zero Advance Required</span>
+                    <span className="text-xs font-bold text-slate-400">
+                      {inClinicAllowed ? 'Zero Advance Required' : 'Online Video Consultation'}
+                    </span>
                   </div>
                   <h3 className="text-xl font-display font-black text-slate-900 dark:text-white mt-1">
                     Consultation Fees & Perks
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Clear doctor consultation charges with direct payment at clinic</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {inClinicAllowed
+                      ? 'Clear doctor consultation charges with direct payment at clinic or online video'
+                      : 'Private 1-on-1 video consultation with instant digital e-Prescription (Rx)'}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className={`grid grid-cols-1 ${inClinicAllowed ? 'sm:grid-cols-2' : ''} gap-4`}>
                   {/* Mode 1: In-Clinic OPD Visit */}
+                  {inClinicAllowed && (
                   <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border-2 border-emerald-500/50 space-y-3 relative overflow-hidden">
                     <div className="flex items-center justify-between">
                       <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
@@ -727,6 +734,7 @@ export default function DoctorProfilePage() {
                       </li>
                     </ul>
                   </div>
+                  )}
 
                   {/* Mode 2: Video Call Teleconsultation */}
                   <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3">
@@ -821,31 +829,30 @@ export default function DoctorProfilePage() {
               </div>
 
               {/* Consultation Modes Toggle */}
-              <div className="grid grid-cols-2 gap-2 text-xs font-sans">
-                <button
-                  type="button"
-                  disabled={!inClinicAllowed}
-                  onClick={() => inClinicAllowed && setSelectedConsultMode('opd')}
-                  className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border ${
-                    !inClinicAllowed
-                      ? 'bg-slate-50/50 dark:bg-white/[0.015] border-slate-200/50 dark:border-white/5 opacity-55 cursor-not-allowed'
-                      : effectiveConsultMode === 'opd'
-                        ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm cursor-pointer'
-                        : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300 cursor-pointer'
-                  }`}
-                >
-                  <span className={`text-[10px] font-bold flex items-center gap-1 ${
-                    effectiveConsultMode === 'opd' && inClinicAllowed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
-                  }`}>
-                    <Building2 size={12} className="shrink-0" /> In-Clinic OPD
-                  </span>
-                  <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
-                    ₹{doctor.consultation_fee || 500}
-                  </p>
-                  <p className="text-[10px] text-slate-400 leading-tight">
-                    {inClinicAllowed ? 'Pay at clinic' : 'Video Only'}
-                  </p>
-                </button>
+              <div className={`grid ${inClinicAllowed ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs font-sans`}>
+                {inClinicAllowed && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedConsultMode('opd')}
+                    className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border cursor-pointer ${
+                      effectiveConsultMode === 'opd'
+                        ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm'
+                        : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className={`text-[10px] font-bold flex items-center gap-1 ${
+                      effectiveConsultMode === 'opd' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                    }`}>
+                      <Building2 size={12} className="shrink-0" /> In-Clinic OPD
+                    </span>
+                    <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
+                      ₹{doctor.consultation_fee || 500}
+                    </p>
+                    <p className="text-[10px] text-slate-400 leading-tight">
+                      Pay at clinic
+                    </p>
+                  </button>
+                )}
 
                 <button
                   type="button"
