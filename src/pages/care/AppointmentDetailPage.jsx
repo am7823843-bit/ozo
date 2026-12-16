@@ -436,46 +436,47 @@ Details: ${issueDetails.trim()}`
         </div>
 
         {/* Mobile-Optimized Segmented Tab Switcher */}
-        <div className="p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs flex items-center gap-1.5">
+        <div className={`w-full p-1 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs grid ${rx ? 'grid-cols-3' : 'grid-cols-2'} gap-1 overflow-hidden`}>
           <button
             type="button"
             onClick={() => setActiveTab('details')}
-            className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`min-w-0 w-full py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${
               activeTab === 'details'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <Calendar size={14} className="shrink-0" />
-            <span>Overview</span>
+            <Calendar size={13} className="shrink-0" />
+            <span className="truncate">Overview</span>
           </button>
 
           {rx && (
             <button
               type="button"
               onClick={() => setActiveTab('rx')}
-              className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+              className={`min-w-0 w-full py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'rx'
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
-              <FileText size={14} className="shrink-0" />
-              <span>Digital Rx ({rx.medicines?.length || 0})</span>
+              <FileText size={13} className="shrink-0" />
+              <span className="truncate xs:hidden">Rx ({rx.medicines?.length || 0})</span>
+              <span className="truncate hidden xs:inline">Digital Rx ({rx.medicines?.length || 0})</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setActiveTab('help')}
-            className={`flex-1 py-2.5 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`min-w-0 w-full py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${
               activeTab === 'help'
                 ? 'bg-rose-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400'
             }`}
           >
-            <Headphones size={14} className="shrink-0" />
-            <span>Get Help</span>
+            <Headphones size={13} className="shrink-0" />
+            <span className="truncate">Get Help</span>
           </button>
         </div>
 
