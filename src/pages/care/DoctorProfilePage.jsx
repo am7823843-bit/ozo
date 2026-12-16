@@ -139,7 +139,7 @@ export default function DoctorProfilePage() {
     : (doctor.teleconsult_fee || doctor.consultation_fee || 450)
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0c1015] text-slate-900 dark:text-white pb-24 font-sans text-left transition-colors">
+    <div className="min-h-screen overflow-x-hidden bg-[#f8fafc] dark:bg-[#0c1015] text-slate-900 dark:text-white pb-24 font-sans text-left transition-colors">
       
       {/* 1. TOP HEADER & BREADCRUMBS */}
       <div className="sticky top-0 z-30 bg-white/90 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
@@ -326,53 +326,57 @@ export default function DoctorProfilePage() {
         </div>
 
         {/* 3. MODERN SEGMENTED PILL NAVIGATION BAR */}
-        <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 overflow-x-auto shadow-xs">
+        <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs w-full sm:w-auto select-none">
           <button
+            type="button"
             onClick={() => setActiveTab('about')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
               activeTab === 'about'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <User size={15} />
-            <span>Overview & Bio</span>
+            <User size={15} className="shrink-0" />
+            <span className="truncate">Overview &amp; Bio</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('clinic')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
               activeTab === 'clinic'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <Building2 size={15} />
-            <span>Clinic & Timings</span>
+            <Building2 size={15} className="shrink-0" />
+            <span className="truncate">Clinic &amp; Timings</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('pricing')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
               activeTab === 'pricing'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <Award size={15} />
-            <span>Consultation Charges</span>
+            <Award size={15} className="shrink-0" />
+            <span className="truncate">Charges</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('reviews')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
               activeTab === 'reviews'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <MessageSquare size={15} />
-            <span>Patient Reviews</span>
+            <MessageSquare size={15} className="shrink-0" />
+            <span className="truncate">Patient Reviews</span>
           </button>
         </div>
 
@@ -380,7 +384,7 @@ export default function DoctorProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
           {/* Left Column (Content per Tab) - 7 cols */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 min-w-0 space-y-6">
             
             {/* TAB 1: OVERVIEW & BIO */}
             {activeTab === 'about' && (
@@ -676,7 +680,7 @@ export default function DoctorProfilePage() {
           </div>
 
           {/* Right Column: Sticky Booking Card - 5 cols */}
-          <div className="lg:col-span-5 sticky top-24">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-24">
             <div className="bg-white dark:bg-[#121820] rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-white/10 shadow-xl space-y-6">
               
               {/* Header */}
