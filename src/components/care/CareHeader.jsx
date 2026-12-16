@@ -73,6 +73,16 @@ export default function CareHeader() {
     setIsMobileMenuOpen(false)
   }, [location.pathname])
 
+  // Prevent background page scroll while mobile side drawer is open
+  useEffect(() => {
+    if (!isMobileMenuOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [isMobileMenuOpen])
+
   // Close on outside clicks
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -529,138 +539,239 @@ export default function CareHeader() {
             </button>
           )}
         </div>
+      </header>
 
-        {/* Mobile Slide-down Drawer */}
-        <AnimatePresence>
-          {isMobileMenuOpen && (
+      {/* Mobile Slide-In Side Drawer */}
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <>
+            {/* Backdrop Overlay */}
             <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              className="lg:hidden border-t border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0c1015] px-4 py-4 space-y-4 text-left font-sans"
-            >
-              {isAuthenticated ? (
-                <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5">
-                  <UserAvatar 
-                    profile={profile} 
-                    user={user} 
-                    className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold shadow-sm flex items-center justify-center text-sm uppercase flex-shrink-0"
-                    imgClassName="w-full h-full object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display font-black text-sm text-slate-900 dark:text-white truncate">
-                      {profile?.full_name || user?.user_metadata?.full_name || 'Patient'}
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {user?.phone || user?.email}
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleLogout}
-                    className="text-xs font-bold text-rose-500 hover:text-rose-600 px-2 py-1"
-                  >
-                    Logout
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  to="/auth"
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-display font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20"
-                >
-                  <User size={15} />
-                  <span>Login / Register as Patient</span>
-                </Link>
-              )}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] md:hidden"
+            />
 
-              <div className="space-y-1 text-xs font-semibold">
+            {/* Drawer Panel sliding in from right */}
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 26, stiffness: 240 }}
+              className="fixed top-0 right-0 bottom-0 w-[84%] max-w-[320px] bg-white dark:bg-[#0c1015] z-[101] shadow-2xl flex flex-col md:hidden border-l border-slate-200/80 dark:border-white/10 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] font-sans text-left"
+            >
+              {/* Drawer Top Header */}
+              <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between shrink-0">
                 <Link
                   to="/care"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
+                  className="flex items-center gap-2 focus:outline-none"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Stethoscope size={15} className="text-emerald-500" />
-                    <span>Find & Book Doctors</span>
-                  </div>
+                  <OzoLogo size="sm" verticalMode="care" />
                 </Link>
-
-                {CARE_MEDICINES_ENABLED && (
-                  <Link
-                    to="/care/order-medicines"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Pill size={15} className="text-teal-500" />
-                      <span>Order Medicines (30m Delivery)</span>
-                    </div>
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
-                      Chemist
-                    </span>
-                  </Link>
-                )}
-
-                <Link
-                  to="/care/my-appointments"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Calendar size={15} className="text-emerald-500" />
-                    <span>My Tokens & Appointments</span>
-                  </div>
-                  {activeTokensCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px]">
-                      {activeTokensCount} Active
-                    </span>
-                  )}
-                </Link>
-
-                <Link
-                  to="/doctor"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Stethoscope size={15} className="text-sky-500" />
-                    <span>Doctor Consultation Workstation</span>
-                  </div>
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-500">
-                    OPD
-                  </span>
-                </Link>
-
-                {CARE_MEDICINES_ENABLED && (
-                  <Link
-                    to="/pharmacy"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Building2 size={15} className="text-amber-500" />
-                      <span>Chemist Partner Portal</span>
-                    </div>
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500">
-                      Rx
-                    </span>
-                  </Link>
-                )}
-
                 <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Drawer Scrollable Body */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                {/* Account Card */}
+                {isAuthenticated ? (
+                  <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
+                    <UserAvatar 
+                      profile={profile} 
+                      user={user} 
+                      className="w-11 h-11 rounded-xl overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold shadow-sm flex items-center justify-center text-sm uppercase flex-shrink-0"
+                      imgClassName="w-full h-full object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display font-black text-sm text-slate-900 dark:text-white truncate">
+                        {profile?.full_name || user?.user_metadata?.full_name || 'Patient'}
+                      </p>
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {user?.phone || user?.email}
+                      </p>
+                      <div className="flex items-center gap-3 mt-1">
+                        <Link
+                          to="/profile"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                        >
+                          Profile
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileMenuOpen(false)
+                            handleLogout()
+                          }}
+                          className="text-[11px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
+                        >
+                          Logout
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <Link
+                    to="/auth"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-display font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20"
+                  >
+                    <User size={15} />
+                    <span>Login / Register as Patient</span>
+                  </Link>
+                )}
+
+                {/* Navigation Section */}
+                <div className="space-y-1 text-xs font-semibold">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 pb-1">
+                    OzoCare Menu
+                  </p>
+
+                  {hasAdminPermission && (
+                    <Link
+                      to="/admin/care"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <ShieldCheck size={16} className="text-emerald-500 shrink-0" />
+                        <span>Care Admin Panel</span>
+                      </div>
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/care"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Stethoscope size={16} className="text-emerald-500 shrink-0" />
+                      <span>Find &amp; Book Doctors</span>
+                    </div>
+                  </Link>
+
+                  {CARE_MEDICINES_ENABLED && (
+                    <Link
+                      to="/care/order-medicines"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Pill size={16} className="text-teal-500 shrink-0" />
+                        <span>Order Medicines (30m)</span>
+                      </div>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+                        Chemist
+                      </span>
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/care/my-appointments"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Calendar size={16} className="text-emerald-500 shrink-0" />
+                      <span>My Tokens &amp; Appointments</span>
+                    </div>
+                    {activeTokensCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px]">
+                        {activeTokensCount} Active
+                      </span>
+                    )}
+                  </Link>
+
+                  <Link
+                    to="/doctor"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Stethoscope size={16} className="text-sky-500 shrink-0" />
+                      <span>Doctor Workstation</span>
+                    </div>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-500">
+                      OPD
+                    </span>
+                  </Link>
+
+                  {CARE_MEDICINES_ENABLED && (
+                    <Link
+                      to="/pharmacy"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Building2 size={16} className="text-amber-500 shrink-0" />
+                        <span>Chemist Partner Portal</span>
+                      </div>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500">
+                        Rx
+                      </span>
+                    </Link>
+                  )}
+
+                  {isAuthenticated && (
+                    <Link
+                      to="/notifications"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Bell size={16} className="text-emerald-500 shrink-0" />
+                        <span>Notifications</span>
+                      </div>
+                      {unreadCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px]">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/help"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileText size={16} className="text-slate-400 shrink-0" />
+                      <span>Help &amp; Support Center</span>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Drawer Footer Emergency CTA */}
+              <div className="p-4 border-t border-slate-200/80 dark:border-white/10 shrink-0">
+                <button
+                  type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false)
                     setShowEmergencyModal(true)
                   }}
-                  className="w-full flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold text-rose-600 dark:text-rose-400"
+                  className="w-full py-3 px-4 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 font-bold text-xs text-rose-600 dark:text-rose-400 flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Activity size={15} className="animate-pulse" />
-                  <span>24x7 Emergency Assistance</span>
+                  <Activity size={15} className="animate-pulse shrink-0" />
+                  <span>24×7 Emergency Assistance</span>
                 </button>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Emergency Assistance Modal */}
       {showEmergencyModal && (
