@@ -26,7 +26,8 @@ import {
   Video,
   BadgeCheck,
   ShieldAlert,
-  Phone
+  Phone,
+  Info
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import {
@@ -47,6 +48,30 @@ const clampPct = (val, max = 90) => {
   const num = Number(val)
   if (!Number.isFinite(num)) return 0
   return Math.max(0, Math.min(max, Math.round(num * 10) / 10))
+}
+
+function InfoTip({ title, text }) {
+  return (
+    <span
+      className="relative inline-flex items-center group/tip align-middle shrink-0"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={title || 'More info'}
+        className="w-4 h-4 rounded-full inline-flex items-center justify-center text-gray-400 hover:text-emerald-500 hover:bg-emerald-500/10 focus:outline-none focus:text-emerald-500 transition-colors cursor-help"
+      >
+        <Info size={13} />
+      </span>
+      <span className="pointer-events-none opacity-0 translate-y-1 group-hover/tip:opacity-100 group-hover/tip:translate-y-0 group-focus-within/tip:opacity-100 group-focus-within/tip:translate-y-0 transition-all duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 sm:w-72 p-3 rounded-2xl bg-slate-900 dark:bg-[#0d1016] text-white border border-white/15 shadow-2xl z-50 text-left">
+        {title && <span className="block text-[11px] font-black text-emerald-400 mb-0.5">{title}</span>}
+        <span className="block text-[11px] font-medium text-slate-200 leading-relaxed normal-case tracking-normal">
+          {text}
+        </span>
+      </span>
+    </span>
+  )
 }
 
 function CommissionSlider({ value, onChange, max = 50 }) {
@@ -673,17 +698,13 @@ export default function CareDoctorPayoutsAdmin() {
               </button>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2">
-            Doctor Payouts &amp; Commission Engine
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2 flex items-center gap-2 flex-wrap">
+            <span>Doctor Payouts &amp; Commission Engine</span>
+            <InfoTip
+              title="How Platform Flow Works"
+              text={`Patient online payments collect 100% into your Razorpay/Cashfree account first, then ${globalPctNum}% platform commission is deducted, and you settle the doctor's share via UPI / Bank UTR.`}
+            />
           </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1 flex flex-wrap items-center gap-1.5">
-            <Lock size={14} className="text-emerald-500 inline" />
-            <span>Patient online payments collect 100% into <strong>your platform account</strong> first</span>
-            <ArrowRight size={13} />
-            <span>Commission deducted ({globalPctNum}%)</span>
-            <ArrowRight size={13} />
-            <span>You settle Doctor share via UPI / Bank UTR.</span>
-          </p>
         </div>
 
         <div className="flex items-center gap-2 self-start lg:self-center">
@@ -743,22 +764,24 @@ export default function CareDoctorPayoutsAdmin() {
 
       {activeViewTab === 'overview' && (
         <>
-          {/* Separate OzoCare Payment & Policy Controls */}
-          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/10">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-                    <CreditCard className="w-5 h-5 text-emerald-500" />
-                    <span>Online &amp; Clinic Payment Settings</span>
-                  </h3>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                    100% Platform Collection • Mart Untouched
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-0.5">
-                  Independently control doctor consultation payment methods and server gateway routing.
-                </p>
+          {/* SECTION 1: PAYMENT GATEWAYS */}
+          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-black inline-flex items-center justify-center">
+                  01
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-500" />
+                  <span>Payment Gateways</span>
+                </h3>
+                <InfoTip
+                  title="Online & Clinic Payment Routing"
+                  text="Independently control OzoCare consultation payment methods (Cashfree, Razorpay, or Pay at Clinic cash) without affecting OZO Mart checkout settings."
+                />
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                  Mart Untouched
+                </span>
               </div>
 
               <button
@@ -773,33 +796,31 @@ export default function CareDoctorPayoutsAdmin() {
                       nextOnline && !carePayConfig.cashfree_enabled && !carePayConfig.razorpay_enabled
                         ? true
                         : carePayConfig.cashfree_enabled,
-                    // If turning Online OFF while Pay at Clinic is OFF, keep Pay at Clinic ON so patients aren't blocked
                     pay_at_clinic_enabled: !nextOnline && !carePayConfig.pay_at_clinic_enabled ? true : carePayConfig.pay_at_clinic_enabled
                   }
                   saveCarePaymentSettings(next)
                 }}
-                className={`px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-sm disabled:opacity-50 ${
+                className={`px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-sm disabled:opacity-50 ${
                   carePayConfig.online_payment_enabled
                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
                     : 'bg-gray-200 dark:bg-white/15 hover:bg-gray-300 dark:hover:bg-white/20 text-gray-800 dark:text-white'
                 }`}
               >
-                <span className={`w-2.5 h-2.5 rounded-full ${carePayConfig.online_payment_enabled ? 'bg-white animate-pulse' : 'bg-gray-400'}`} />
-                <span>{carePayConfig.online_payment_enabled ? 'Care Online Payment: ON' : 'Care Online Payment: OFF'}</span>
+                <span className={`w-2 h-2 rounded-full ${carePayConfig.online_payment_enabled ? 'bg-white animate-pulse' : 'bg-gray-400'}`} />
+                <span>{carePayConfig.online_payment_enabled ? 'Online Payment: ON' : 'Online Payment: OFF'}</span>
               </button>
             </div>
 
             {carePayConfig.online_payment_enabled && gatewayHealth && selectedOnlineGatewayConfigured === false && (
-              <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/40 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-                <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
-                <div>
-                  <strong>Gateway Secret Missing on Server:</strong> The active gateway&apos;s API keys are not set in Supabase Edge Function Secrets for <code className="font-mono">care-payment</code>. Patient online checkout will fail until secrets are added.
-                </div>
+              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/40 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+                <AlertTriangle size={15} className="text-amber-500 shrink-0" />
+                <span>
+                  Active gateway secrets are missing on <code className="font-mono">care-payment</code> Edge Function.
+                </span>
               </div>
             )}
 
-            {/* Gateway Switches */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <button
                 type="button"
                 disabled={savingCarePayConfig}
@@ -811,30 +832,33 @@ export default function CareDoctorPayoutsAdmin() {
                   }
                   saveCarePaymentSettings(next)
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.cashfree_enabled
                     ? 'bg-emerald-50/80 dark:bg-emerald-500/15 border-emerald-500/50 shadow-sm'
                     : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-black text-gray-900 dark:text-white">Cashfree (Platform A/C)</span>
+                  <span className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>Cashfree</span>
+                    <InfoTip
+                      title="Cashfree Platform Collection"
+                      text="Patients pay into your Cashfree merchant account via UPI, Cards, or Netbanking. Server verifies order_status before confirming the appointment."
+                    />
+                  </span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
                     carePayConfig.cashfree_enabled ? 'bg-emerald-600 text-white' : 'bg-gray-300 dark:bg-white/15 text-gray-700 dark:text-gray-200'
                   }`}>
                     {carePayConfig.cashfree_enabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1.5">
-                  Patient pays into your Cashfree merchant account
-                </p>
                 {gatewayHealth?.cashfree && (
                   <p className={`text-[11px] font-bold mt-2 ${
                     gatewayHealth.cashfree.configured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                   }`}>
                     {gatewayHealth.cashfree.configured
-                      ? `✓ Server Keys Ready (${gatewayHealth.cashfree.mode})`
-                      : '⚠ Cashfree Server Keys Not Set'}
+                      ? `✓ Keys Ready (${gatewayHealth.cashfree.mode})`
+                      : '⚠ Keys Not Set'}
                   </p>
                 )}
               </button>
@@ -850,30 +874,33 @@ export default function CareDoctorPayoutsAdmin() {
                   }
                   saveCarePaymentSettings(next)
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.razorpay_enabled
                     ? 'bg-sky-50/80 dark:bg-sky-500/15 border-sky-500/50 shadow-sm'
                     : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-black text-gray-900 dark:text-white">Razorpay (Platform A/C)</span>
+                  <span className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>Razorpay</span>
+                    <InfoTip
+                      title="Razorpay Platform Collection"
+                      text="Patients pay into your Razorpay account first. Used for consultations and doctor Reception Desk subscription renewals."
+                    />
+                  </span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
                     carePayConfig.razorpay_enabled ? 'bg-sky-600 text-white' : 'bg-gray-300 dark:bg-white/15 text-gray-700 dark:text-gray-200'
                   }`}>
                     {carePayConfig.razorpay_enabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1.5">
-                  Patient pays into your Razorpay merchant account
-                </p>
                 {gatewayHealth?.razorpay && (
                   <p className={`text-[11px] font-bold mt-2 ${
                     gatewayHealth.razorpay.configured ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'
                   }`}>
                     {gatewayHealth.razorpay.configured
-                      ? `✓ Server Keys Ready (${gatewayHealth.razorpay.mode})`
-                      : '⚠ Razorpay Server Keys Not Set'}
+                      ? `✓ Keys Ready (${gatewayHealth.razorpay.mode})`
+                      : '⚠ Keys Not Set'}
                   </p>
                 )}
               </button>
@@ -885,84 +912,95 @@ export default function CareDoctorPayoutsAdmin() {
                   const next = { ...carePayConfig, pay_at_clinic_enabled: !carePayConfig.pay_at_clinic_enabled }
                   saveCarePaymentSettings(next)
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.pay_at_clinic_enabled
                     ? 'bg-amber-50/80 dark:bg-amber-500/15 border-amber-500/50 shadow-sm'
                     : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-black text-gray-900 dark:text-white">Pay at Clinic (OPD Cash)</span>
+                  <span className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>Pay at Clinic</span>
+                    <InfoTip
+                      title="Cash at Clinic Counter"
+                      text="Allows patients booking In-Clinic OPD tokens to pay cash directly at the doctor's reception counter with 0% platform deduction."
+                    />
+                  </span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
                     carePayConfig.pay_at_clinic_enabled ? 'bg-amber-600 text-white' : 'bg-gray-300 dark:bg-white/15 text-gray-700 dark:text-gray-200'
                   }`}>
                     {carePayConfig.pay_at_clinic_enabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1.5">
-                  Patient pays cash at clinic counter (0% platform cut)
-                </p>
                 <p className="text-[11px] font-bold text-gray-500 dark:text-gray-400 mt-2">
                   {carePayConfig.online_payment_enabled
-                    ? (carePayConfig.pay_at_clinic_enabled ? 'Active for In-Clinic OPD visits' : 'Disabled — All bookings prepaid online')
-                    : 'Required fallback while Online Payment is OFF'}
+                    ? (carePayConfig.pay_at_clinic_enabled ? 'OPD Cash Enabled (0% cut)' : 'All Visits Prepaid Online')
+                    : 'Required Fallback Active'}
                 </p>
               </button>
             </div>
+          </div>
 
-            {/* YouTube-Style Commission, Hold Window & Security Policies */}
-            <div className="pt-4 border-t border-gray-100 dark:border-white/10 space-y-4">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div>
-                  <h4 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
-                    <Sliders size={16} className="text-purple-500" />
-                    <span>Commission, Withdrawal Threshold &amp; Security Policies</span>
-                  </h4>
-                  <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-0.5">
-                    Increase or decrease platform commission (`0%–90%`), hold period, and server-enforced payout rules.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
-                  <button
-                    type="button"
-                    disabled={syncingGlobalRates || savingCarePayConfig}
-                    onClick={handleSyncGlobalUnpaidVisits}
-                    className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 border border-gray-200 dark:border-white/15 text-gray-800 dark:text-white text-xs font-black cursor-pointer disabled:opacity-50"
-                    title="Recalculate unsettled visits for doctors without a custom override"
-                  >
-                    {syncingGlobalRates ? 'Syncing...' : `Sync Unpaid Visits to ${globalPctNum}%`}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingCarePayConfig}
-                    onClick={() =>
-                      saveCarePaymentSettings(
-                        carePayConfig,
-                        `Saved Commission (${globalPctNum}%), Threshold (₹${Number(carePayConfig.min_payout_threshold || 0)}), Hold (${carePayConfig.payout_hold_hours}h) & Policies`
-                      )
-                    }
-                    className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-black shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50"
-                  >
-                    {savingCarePayConfig ? 'Saving...' : 'Save All Payout Settings'}
-                  </button>
-                </div>
+          {/* SECTION 2: COMMISSION & PAYOUT RULES */}
+          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 text-[11px] font-black inline-flex items-center justify-center">
+                  02
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Sliders size={16} className="text-purple-500" />
+                  <span>Commission &amp; Payout Rules</span>
+                </h3>
+                <InfoTip
+                  title="Commission & Settlement Engine"
+                  text="Set global platform commission (0%–90%), minimum withdrawal limit, cooling hold period after each completed visit, and security checks before doctors can request payout."
+                />
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* Commission Slider + Steppers */}
-                <div className="lg:col-span-7 flex flex-col justify-between space-y-4 bg-gray-50 dark:bg-[#22242b] p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-white/15">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200 block">
-                        Global Commission Rate (%)
-                      </span>
-                      <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                        {stats.customRatesCount > 0
-                          ? `${stats.customRatesCount} doctor(s) have custom overrides`
-                          : 'Applies to all doctors unless customized below'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                <button
+                  type="button"
+                  disabled={syncingGlobalRates || savingCarePayConfig}
+                  onClick={handleSyncGlobalUnpaidVisits}
+                  className="px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 border border-gray-200 dark:border-white/15 text-gray-800 dark:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                >
+                  {syncingGlobalRates ? 'Syncing...' : `Sync Unpaid (${globalPctNum}%)`}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingCarePayConfig}
+                  onClick={() =>
+                    saveCarePaymentSettings(
+                      carePayConfig,
+                      `Saved Commission (${globalPctNum}%), Threshold (₹${Number(carePayConfig.min_payout_threshold || 0)}), Hold (${carePayConfig.payout_hold_hours}h) & Policies`
+                    )
+                  }
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50"
+                >
+                  {savingCarePayConfig ? 'Saving...' : 'Save Commission Rules'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              {/* Commission Slider + Steppers */}
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-4 bg-gray-50 dark:bg-[#22242b] p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-white/15">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                      Global Commission Rate (%)
+                    </span>
+                    <InfoTip
+                      title="Global Platform Fee"
+                      text={
+                        stats.customRatesCount > 0
+                          ? `Applies to all doctors except ${stats.customRatesCount} doctor(s) with a custom rate override. Adjust anytime from 0% to 90%.`
+                          : 'Default platform commission deducted from every paid online visit. You can also set per-doctor custom rates inside any doctor drawer below.'
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1067,186 +1105,195 @@ export default function CareDoctorPayoutsAdmin() {
                   </div>
                 </div>
 
-                {/* Threshold + Hold Window */}
-                <div className="lg:col-span-5 flex flex-col justify-between space-y-4 bg-gray-50 dark:bg-[#22242b] p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-white/15">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200 block">
-                          Minimum Payout Limit (₹)
-                        </span>
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Doctor can request money only after earning this much
-                        </span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shrink-0">
-                        YouTube Style
+              {/* Threshold + Hold Window */}
+              <div className="lg:col-span-5 flex flex-col justify-between space-y-4 bg-gray-50 dark:bg-[#22242b] p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-white/15">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                        Minimum Payout Limit (₹)
                       </span>
-                    </div>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-3.5 text-base font-black text-gray-500 dark:text-gray-400">₹</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="100"
-                        value={carePayConfig.min_payout_threshold}
-                        onChange={(e) =>
-                          setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: e.target.value }))
-                        }
-                        className="w-full pl-8 pr-4 py-2 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+                      <InfoTip
+                        title="Withdrawal Threshold"
+                        text="Doctors can submit a payout request only after their completed net balance reaches this minimum amount (YouTube-style threshold)."
                       />
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[0, 500, 1000, 2000, 5000].map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: amt }))}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer transition-colors ${
-                            Number(carePayConfig.min_payout_threshold) === amt
-                              ? 'bg-emerald-600 text-white shadow-sm'
-                              : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
-                          }`}
-                        >
-                          {amt === 0 ? 'No Limit (₹0)' : `₹${amt.toLocaleString('en-IN')}`}
-                        </button>
-                      ))}
-                    </div>
                   </div>
-
-                  {/* Settlement Cooling Hold */}
-                  <div className="pt-3 border-t border-gray-200/80 dark:border-white/10 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200 block">
-                          Waiting Time Before Payout
-                        </span>
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Safety hold after visit before doctor can withdraw (0h = Immediately)
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        { h: 0, label: 'Immediate (0h)' },
-                        { h: 24, label: '1 Day (24h)' },
-                        { h: 48, label: '2 Days (48h)' },
-                        { h: 168, label: '7 Days' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.h}
-                          type="button"
-                          onClick={() => setCarePayConfig((prev) => ({ ...prev, payout_hold_hours: opt.h }))}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer transition-colors ${
-                            Number(carePayConfig.payout_hold_hours) === opt.h
-                              ? 'bg-sky-600 text-white shadow-sm'
-                              : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Enforcement Security Toggles */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <label className="p-4 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-4 cursor-pointer">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
-                      <Video size={17} />
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
-                        Require Online Pay for Video Calls
-                      </p>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        Patients must pay online before booking a Video Consultation (no Pay at Clinic for video calls).
-                      </p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={carePayConfig.teleconsult_prepaid_only}
-                    onChange={(e) =>
-                      setCarePayConfig((prev) => ({ ...prev, teleconsult_prepaid_only: e.target.checked }))
-                    }
-                    className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
-                  />
-                </label>
-
-                <label className="p-4 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-4 cursor-pointer">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-                      <BadgeCheck size={17} />
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
-                        Verify Doctor&apos;s Bank / UPI First
-                      </p>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        Doctors can request money only after you approve their saved UPI ID or Bank Account.
-                      </p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={carePayConfig.require_verified_payout_account}
-                    onChange={(e) =>
-                      setCarePayConfig((prev) => ({ ...prev, require_verified_payout_account: e.target.checked }))
-                    }
-                    className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              {/* Clinic Reception Desk (Call / WhatsApp) Paid Subscription Plans */}
-              <div className="pt-4 border-t border-gray-200/80 dark:border-white/10 space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center shrink-0 mt-0.5">
-                      <Phone size={17} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
-                          Clinic Reception Desk Add-On Plans (Call &amp; WhatsApp)
-                        </h4>
-                        {subRevenueStats.paidCount > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-                            ₹{subRevenueStats.totalRevenue.toLocaleString('en-IN')} earned ({subRevenueStats.paidCount} paid)
-                          </span>
-                        )}
-                      </div>
-          <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                        Control pricing doctors pay to unlock direct <strong>Call Clinic</strong> &amp; <strong>WhatsApp</strong> buttons on their public profile. Click <strong>Save All Payout Settings</strong> above after editing.{' '}
-                        <button
-                          type="button"
-                          onClick={() => setActiveViewTab('subscriptions')}
-                          className="text-teal-600 dark:text-teal-400 font-black hover:underline cursor-pointer"
-                        >
-                          View Active Subscribers &amp; Billing History →
-                        </button>
-                      </p>
-                    </div>
-                  </div>
-
-                  <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 text-xs font-black text-gray-800 dark:text-white cursor-pointer shrink-0 self-start sm:self-center">
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 text-base font-black text-gray-500 dark:text-gray-400">₹</span>
                     <input
-                      type="checkbox"
-                      checked={carePayConfig.reception_desk_addon_enabled !== false}
+                      type="number"
+                      min="0"
+                      step="100"
+                      value={carePayConfig.min_payout_threshold}
                       onChange={(e) =>
-                        setCarePayConfig((prev) => ({ ...prev, reception_desk_addon_enabled: e.target.checked }))
+                        setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: e.target.value }))
                       }
-                      className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
+                      className="w-full pl-8 pr-4 py-2 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white outline-none focus:border-emerald-500"
                     />
-                    <span>Paid Add-On {carePayConfig.reception_desk_addon_enabled !== false ? 'Enabled' : 'Disabled'}</span>
-                  </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[0, 500, 1000, 2000, 5000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setCarePayConfig((prev) => ({ ...prev, min_payout_threshold: amt }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer transition-colors ${
+                          Number(carePayConfig.min_payout_threshold) === amt
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
+                        }`}
+                      >
+                        {amt === 0 ? 'No Limit (₹0)' : `₹${amt.toLocaleString('en-IN')}`}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {/* Settlement Cooling Hold */}
+                <div className="pt-3 border-t border-gray-200/80 dark:border-white/10 space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                      Waiting Time Before Payout
+                    </span>
+                    <InfoTip
+                      title="Cooling Safety Hold"
+                      text="Safety hold duration after a consultation is marked completed before the doctor can withdraw those funds (0h = Immediately withdrawable)."
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { h: 0, label: 'Immediate (0h)' },
+                      { h: 24, label: '1 Day (24h)' },
+                      { h: 48, label: '2 Days (48h)' },
+                      { h: 168, label: '7 Days' }
+                    ].map((opt) => (
+                      <button
+                        key={opt.h}
+                        type="button"
+                        onClick={() => setCarePayConfig((prev) => ({ ...prev, payout_hold_hours: opt.h }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer transition-colors ${
+                          Number(carePayConfig.payout_hold_hours) === opt.h
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Enforcement Security Toggles */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+                    <Video size={16} />
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>Require Online Pay for Video Calls</span>
+                    <InfoTip
+                      title="Prepaid Teleconsult Enforcement"
+                      text="When enabled, patients must pay online before a Video Call appointment is booked (Pay at Clinic cash is blocked for video calls)."
+                    />
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={carePayConfig.teleconsult_prepaid_only}
+                  onChange={(e) =>
+                    setCarePayConfig((prev) => ({ ...prev, teleconsult_prepaid_only: e.target.checked }))
+                  }
+                  className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
+                />
+              </label>
+
+              <label className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                    <BadgeCheck size={16} />
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>Verify Doctor&apos;s Bank / UPI First</span>
+                    <InfoTip
+                      title="Verified Payout Account Gate"
+                      text="Requires Admin verification of a doctor's saved UPI ID or Bank Account before the doctor is allowed to submit any withdrawal request."
+                    />
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={carePayConfig.require_verified_payout_account}
+                  onChange={(e) =>
+                    setCarePayConfig((prev) => ({ ...prev, require_verified_payout_account: e.target.checked }))
+                  }
+                  className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* SECTION 3: CLINIC RECEPTION DESK SUBSCRIPTION PLANS */}
+          <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="w-6 h-6 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 text-[11px] font-black inline-flex items-center justify-center">
+                  03
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Phone size={16} className="text-teal-500" />
+                  <span>Clinic Reception Desk Plans</span>
+                </h3>
+                <InfoTip
+                  title="Call Clinic & WhatsApp Paid Add-On"
+                  text="Doctors subscribe to one of these plans to display direct Call Clinic and WhatsApp buttons on their public profile before booking. Days stack on renewal, and Admin can also grant free days in Care Doctors Edit modal."
+                />
+                {subRevenueStats.paidCount > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                    ₹{subRevenueStats.totalRevenue.toLocaleString('en-IN')} earned ({subRevenueStats.paidCount} paid)
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => setActiveViewTab('subscriptions')}
+                  className="px-3 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-600 dark:text-teal-300 text-xs font-black cursor-pointer transition-colors"
+                >
+                  Subscribers ({doctors.filter((d) => hasActiveReceptionSubscription(d)).length}) →
+                </button>
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 text-xs font-black text-gray-800 dark:text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={carePayConfig.reception_desk_addon_enabled !== false}
+                    onChange={(e) =>
+                      setCarePayConfig((prev) => ({ ...prev, reception_desk_addon_enabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
+                  />
+                  <span>{carePayConfig.reception_desk_addon_enabled !== false ? 'Enabled' : 'Disabled'}</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={savingCarePayConfig}
+                  onClick={() =>
+                    saveCarePaymentSettings(
+                      carePayConfig,
+                      'Saved Clinic Reception Desk subscription pricing & plan settings'
+                    )
+                  }
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shadow-md shadow-teal-600/20 cursor-pointer disabled:opacity-50"
+                >
+                  {savingCarePayConfig ? 'Saving...' : 'Save Plans'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                   {(carePayConfig.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((plan) => (
                     <div
                       key={plan.id}
@@ -1333,9 +1380,21 @@ export default function CareDoctorPayoutsAdmin() {
                       </div>
                     </div>
                   ))}
-                </div>
-              </div>
             </div>
+          </div>
+
+          {/* SECTION 4: PAYOUT OVERVIEW & DOCTOR BALANCES */}
+          <div className="flex items-center gap-2.5 pt-2">
+            <span className="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-black inline-flex items-center justify-center">
+              04
+            </span>
+            <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white">
+              Payout Summary &amp; Doctor Balances
+            </h3>
+            <InfoTip
+              title="Earnings & Settlements Summary"
+              text="Shows completed unpaid balances due to doctors, settled payouts, total online collections, and your platform commission earned. Click any doctor below to review visits, override commission, or settle via UTR."
+            />
           </div>
 
           {/* KPI Grid */}
