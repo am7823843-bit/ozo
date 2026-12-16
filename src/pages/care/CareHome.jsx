@@ -19,7 +19,7 @@ import {
   ChevronDown
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
-import { useLocationStore } from '../../stores/locationStore'
+// import { useLocationStore } from '../../stores/locationStore'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import SpecialtyIcon, { CARE_SPECIALTIES } from '../../utils/careIcons'
 import DoctorCardHome from '../../components/care/DoctorCardHome'
@@ -30,8 +30,9 @@ export default function CareHome() {
   const doctorsSectionRef = useRef(null)
   const specialtiesSectionRef = useRef(null)
   const [showAllSpecialties, setShowAllSpecialties] = useState(true)
-  const { addressDetails, nearestCity } = useLocationStore()
-  const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
+  // City label temporarily hidden from Verified Doctors heading until multi-city filtering is enabled
+  // const { addressDetails, nearestCity } = useLocationStore()
+  // const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
   const {
     doctors,
     selectedSpecialty,
@@ -247,9 +248,9 @@ export default function CareHome() {
             <h2 className="text-lg xs:text-xl sm:text-2xl font-display font-black text-gray-900 dark:text-white tracking-tight">
               {currentSpecialty ? `${currentSpecialty.title} Specialists` : 'Verified Doctors'}
             </h2>
-            <span className="text-xs sm:text-sm font-sans text-gray-500 dark:text-gray-400">
+            {/* <span className="text-xs sm:text-sm font-sans text-gray-500 dark:text-gray-400">
               in {activeCityName}
-            </span>
+            </span> */}
             <span className="text-[11px] sm:text-xs font-display font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
               {doctors.length} {doctors.length === 1 ? 'Doctor' : 'Doctors'}
             </span>
@@ -314,7 +315,7 @@ export default function CareHome() {
               <>
                 <h3 className="text-base font-display font-black text-gray-800 dark:text-gray-200">
                   {currentSpecialty 
-                    ? `No ${currentSpecialty.title} Listed in ${activeCityName} Yet`
+                    ? `No ${currentSpecialty.title} Listed Yet` // previously included: in ${activeCityName}
                     : 'No Doctors Match Your Search'}
                 </h3>
                 <p className="text-xs font-sans text-gray-400 mt-1 max-w-sm mx-auto">
