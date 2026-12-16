@@ -19,29 +19,34 @@ if (!CRYPTO_SECRET) {
   console.warn("VITE_CRYPTO_SECRET is missing. Secure proxy decryption will fail.");
 }
 
-// Read raw body from the request stream (replaces Cloudflare's `await request.text()`)
-function getRawBody(req: IncomingMessage & { body?: any }): Promise<string> {
-  // If Vite's localApiPlugin has already read the request stream and populated req.body, use it
+// Read raw body as Buffer from the request stream so binary uploads stay intact
+function getRawBuffer(req: IncomingMessage & { body?: any }): Promise<Buffer> {
   if (req.body !== undefined && req.body !== null) {
-    if (typeof req.body === 'string') {
+    if (Buffer.isBuffer(req.body)) {
       return Promise.resolve(req.body);
     }
-    if (Buffer.isBuffer(req.body)) {
-      return Promise.resolve(req.body.toString('utf-8'));
+    if (typeof req.body === 'string') {
+      return Promise.resolve(Buffer.from(req.body, 'utf-8'));
     }
     try {
-      return Promise.resolve(JSON.stringify(req.body));
-    } catch (e) {
-      return Promise.resolve('');
+      return Promise.resolve(Buffer.from(JSON.stringify(req.body), 'utf-8'));
+    } catch {
+      return Promise.resolve(Buffer.alloc(0));
     }
   }
 
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+// Read raw body from the request stream (replaces Cloudflare's `await request.text()`)
+async function getRawBody(req: IncomingMessage & { body?: any }): Promise<string> {
+  const buf = await getRawBuffer(req);
+  return buf.toString('utf-8');
 }
 
 // Helper functions for AES-GCM encryption/decryption
@@ -142,6 +147,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const SUPABASE_URL = process.env.VITE_SUPABASE_DIRECT_URL || "https://ungxccwdondssatixzlz.supabase.co";
+  const VAULT_SUPABASE_URL = process.env.VITE_CARE_VAULT_SUPABASE_URL || "https://kxcfxuzphhppeifelizw.supabase.co";
 
   try {
     const url = new URL(req.url || '', 'http://localhost');
@@ -159,7 +165,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).send("WebSocket not supported. Use direct Supabase URL for realtime.");
     }
 
-    const targetUrl = `${SUPABASE_URL}${cleanPath}${url.search}`;
+    const isVaultProxy = cleanPath === '/__vault' || cleanPath.startsWith('/__vault/');
+    const upstreamPath = isVaultProxy ? (cleanPath.replace(/^\/__vault/, '') || '/') : cleanPath;
+    const targetUrl = `${isVaultProxy ? VAULT_SUPABASE_URL : SUPABASE_URL}${upstreamPath}${url.search}`;
     
     // Construct proxy headers to forward to Supabase
     const proxyHeaders = new Headers();
@@ -173,7 +181,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'x-original-content-type',
       'user-agent',
       'x-forwarded-for',
-      'x-admin-token'
+      'x-admin-token',
+      'x-main-authorization',
+      'x-upsert'
     ];
 
     headersToForward.forEach(header => {
@@ -208,40 +218,46 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       redirect: "manual",
     };
 
-    // Read raw body and decrypt if encrypted (exactly like Cloudflare Worker)
+    // Read raw body safely (preserve binary buffers for multipart/audio/image uploads & vault proxy)
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method || '')) {
-      let reqBody = await getRawBody(req);
-      
-      const isRequestEncrypted = req.headers["x-encrypted"] === "true";
-      if (isRequestEncrypted && reqBody) {
-        if (!CRYPTO_SECRET) {
-          console.error("Cannot decrypt: VITE_CRYPTO_SECRET is empty on server.");
-          return res.status(500).json({ error: "Server encryption key not configured." });
-        }
-        try {
-          reqBody = await decryptText(reqBody, CRYPTO_SECRET);
-        } catch (err) {
-          console.error("Failed to decrypt request body:", err);
-          // Return 400 immediately — forwarding an encrypted blob to Supabase
-          // produces misleading 502 errors and triggers infinite SDK retries.
-          return res.status(400).json({ error: "Request decryption failed." });
-        }
-      }
-      fetchOptions.body = reqBody;
+      const incomingCt = String(req.headers['content-type'] || '').toLowerCase();
+      const isBinaryOrMultipart =
+        isVaultProxy ||
+        incomingCt.includes('multipart/form-data') ||
+        incomingCt.includes('application/octet-stream') ||
+        incomingCt.startsWith('image/') ||
+        incomingCt.startsWith('audio/') ||
+        incomingCt.startsWith('application/pdf');
 
-      // If the client encrypted the body, it switched Content-Type to
-      // text/plain (to avoid Vercel's edge parsing the hex as JSON).
-      // Restore the original Content-Type so Supabase/PostgREST gets
-      // the correct application/json header.
-      if (isRequestEncrypted) {
-        const origCt = req.headers['x-original-content-type'];
-        if (origCt) {
-          proxyHeaders.set('content-type', Array.isArray(origCt) ? origCt.join(', ') : origCt);
-        } else {
-          proxyHeaders.set('content-type', 'application/json');
+      const isRequestEncrypted = !isBinaryOrMultipart && req.headers["x-encrypted"] === "true";
+
+      if (isBinaryOrMultipart && !isRequestEncrypted) {
+        fetchOptions.body = await getRawBuffer(req);
+      } else {
+        let reqBody = await getRawBody(req);
+        if (isRequestEncrypted && reqBody) {
+          if (!CRYPTO_SECRET) {
+            console.error("Cannot decrypt: VITE_CRYPTO_SECRET is empty on server.");
+            return res.status(500).json({ error: "Server encryption key not configured." });
+          }
+          try {
+            reqBody = await decryptText(reqBody, CRYPTO_SECRET);
+          } catch (err) {
+            console.error("Failed to decrypt request body:", err);
+            return res.status(400).json({ error: "Request decryption failed." });
+          }
         }
-        // Remove internal header — not meant for Supabase
-        proxyHeaders.delete('x-original-content-type');
+        fetchOptions.body = reqBody;
+
+        if (isRequestEncrypted) {
+          const origCt = req.headers['x-original-content-type'];
+          if (origCt) {
+            proxyHeaders.set('content-type', Array.isArray(origCt) ? origCt.join(', ') : origCt);
+          } else {
+            proxyHeaders.set('content-type', 'application/json');
+          }
+          proxyHeaders.delete('x-original-content-type');
+        }
       }
     }
 
@@ -317,12 +333,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.setHeader(key, value);
     });
 
-    // Encrypt response payload if it is JSON
+    // Encrypt response payload if it is JSON (skip for __vault direct responses)
     if (!isHead) {
       const contentType = responseHeaders.get("content-type") || "";
       if (contentType.includes("application/json")) {
         try {
           const rawText = await response.text();
+          if (isVaultProxy || !CRYPTO_SECRET) {
+            return res.status(response.status).send(rawText);
+          }
           try {
             const encryptedHex = await encryptText(rawText, CRYPTO_SECRET);
             res.setHeader("content-type", "text/plain");
@@ -332,12 +351,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(response.status).send(rawText);
           }
         } catch {
-          // response.text() can only be called once — body is already consumed.
-          // Fall back to an empty error placeholder.
           return res.status(response.status).send('{"error":"Failed to read response body"}');
         }
       } else {
-        // For binary content (images, audio, documents), send Buffer to preserve byte integrity
         const arrayBuffer = await response.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
         return res.status(response.status).send(buffer);

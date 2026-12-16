@@ -63,14 +63,25 @@ const MAX_CERT_BYTES = 10 * 1024 * 1024 // 10 MB (matches care-documents bucket 
  * to the `care-documents` Supabase storage bucket and returns its public URL.
  */
 export async function uploadDoctorCertificate(file) {
+  return uploadDoctorAsset(file, 'doctor-certificates', ['jpg', 'jpeg', 'png', 'webp', 'pdf'])
+}
+
+export async function uploadDoctorImageAsset(file, prefix = 'doctor-avatars') {
+  return uploadDoctorAsset(file, 'doctor-certificates', ['jpg', 'jpeg', 'png', 'webp'], prefix)
+}
+
+async function uploadDoctorAsset(file, folder = 'doctor-certificates', allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'pdf'], namePrefix = 'cert') {
   if (!file) throw new Error('No file selected')
 
-  const isAllowedMime = ALLOWED_CERT_MIME_TYPES.has((file.type || '').toLowerCase())
+  const mime = (file.type || '').toLowerCase()
   const ext = (file.name || '').split('.').pop()?.toLowerCase() || ''
-  const isAllowedExt = ['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)
+  const isAllowedExt = allowedExts.includes(ext)
+  const isAllowedMime =
+    ALLOWED_CERT_MIME_TYPES.has(mime) &&
+    (allowedExts.includes('pdf') || mime !== 'application/pdf')
 
   if (!isAllowedMime && !isAllowedExt) {
-    throw new Error('Only JPG, PNG, WebP images or PDF files are allowed')
+    throw new Error(`Allowed formats: ${allowedExts.map((e) => e.toUpperCase()).join(', ')}`)
   }
 
   if (file.size > MAX_CERT_BYTES) {
@@ -78,18 +89,18 @@ export async function uploadDoctorCertificate(file) {
   }
 
   const safeExt = isAllowedExt ? ext : (file.type === 'application/pdf' ? 'pdf' : 'jpg')
-  const filePath = `doctor-certificates/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
+  const filePath = `${folder}/${namePrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`
   const contentType = file.type || (safeExt === 'pdf' ? 'application/pdf' : 'image/jpeg')
 
   const { publicUrl } = await uploadCareAssetWithOverflow({
-    folder: 'doctor-certificates',
+    folder,
     file,
     filePath,
     contentType
   })
 
   if (!publicUrl) {
-    throw new Error('Failed to generate certificate public URL')
+    throw new Error('Failed to generate uploaded file URL')
   }
 
   return publicUrl

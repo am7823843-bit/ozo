@@ -1,10 +1,34 @@
 import React, { useState } from 'react'
-import { ShieldCheck, Building2, Clock, IndianRupee, Save, Upload, FileText, ExternalLink, RefreshCw } from 'lucide-react'
-import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../../utils/medicalCouncils'
+import {
+  ShieldCheck,
+  Building2,
+  Clock,
+  IndianRupee,
+  Save,
+  Upload,
+  FileText,
+  ExternalLink,
+  RefreshCw,
+  Camera,
+  PenTool,
+  CalendarOff,
+  Plus,
+  X,
+  Stethoscope,
+  MapPin,
+  Phone,
+  Award,
+  Languages
+} from 'lucide-react'
+import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../../utils/medicalCouncils'
+import { CARE_SPECIALTIES } from '../../../utils/careIcons'
 import PortalSelect from '../components/PortalSelect'
 import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
-import { parseScheduleFromDoctor, to12Hour } from '../../../utils/doctorSchedule'
+import DoctorSpecialtyModal from '../DoctorSpecialtyModal'
+import { parseScheduleFromDoctor, to12Hour, getTodayISTDate } from '../../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
+
+const LANGUAGE_CHIPS = ['Hindi', 'English', 'Urdu', 'Maithili', 'Bhojpuri', 'Bengali']
 
 export default function DoctorProfileView({
   doctor,
@@ -16,6 +40,28 @@ export default function DoctorProfileView({
   setEditClinicName,
   editClinicAddress,
   setEditClinicAddress,
+  editCity,
+  setEditCity,
+  editPhone,
+  setEditPhone,
+  editQualification,
+  setEditQualification,
+  editSpecialtySlug,
+  setEditSpecialtySlug,
+  editExperienceYears,
+  setEditExperienceYears,
+  editBio,
+  setEditBio,
+  editLanguages,
+  setEditLanguages,
+  editAvatarUrl,
+  setEditAvatarUrl,
+  editSignatureUrl,
+  setEditSignatureUrl,
+  editBlockedDates,
+  setEditBlockedDates,
+  editRegNumber,
+  setEditRegNumber,
   editSchedule,
   setEditSchedule,
   editCouncilState,
@@ -28,20 +74,173 @@ export default function DoctorProfileView({
   isSaving
 }) {
   const [isUploadingCert, setIsUploadingCert] = useState(false)
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
+  const [isUploadingSig, setIsUploadingSig] = useState(false)
+  const [newLeaveDate, setNewLeaveDate] = useState('')
+  const [isSpecialtyOpen, setIsSpecialtyOpen] = useState(false)
+
+  const selectedSpec = CARE_SPECIALTIES.find((s) => s.slug === editSpecialtySlug) || CARE_SPECIALTIES[0]
+  const languagesArr = Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English']
+  const blockedArr = Array.isArray(editBlockedDates) ? editBlockedDates : []
+
+  const toggleLanguage = (lang) => {
+    if (languagesArr.includes(lang)) {
+      if (languagesArr.length === 1) return
+      setEditLanguages(languagesArr.filter((l) => l !== lang))
+    } else {
+      setEditLanguages([...languagesArr, lang])
+    }
+  }
+
+  const handleAddLeaveDate = () => {
+    if (!newLeaveDate) return
+    if (blockedArr.includes(newLeaveDate)) {
+      toast('Date already marked as leave')
+      return
+    }
+    setEditBlockedDates([...blockedArr, newLeaveDate].sort())
+    setNewLeaveDate('')
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Main Form */}
       <div className="lg:col-span-2 bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-6 shadow-sm space-y-6">
         <div className="pb-4 border-b border-gray-100 dark:border-white/5">
           <h3 className="text-lg font-black text-gray-900 dark:text-white">
-            Clinical Profile, Fees &amp; OPD Timings
+            Clinical Profile, Fees, Signature &amp; OPD Timings
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Keep your clinic address, timings, and consultation fees updated for patients on OzoCare.
+            Keep your photo, digital signature, clinic address, leave dates, and consultation fees updated for patients on OzoCare.
           </p>
         </div>
 
-        <form onSubmit={onSaveProfile} className="space-y-4 text-sm">
+        <form onSubmit={onSaveProfile} className="space-y-5 text-sm">
+          {/* Avatar + Digital Signature Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10">
+            <div className="flex items-center gap-3.5">
+              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-emerald-600 text-white font-black flex items-center justify-center text-xl shrink-0 border border-gray-200 dark:border-white/10">
+                {editAvatarUrl ? (
+                  <img src={editAvatarUrl} alt="Doctor avatar" className="w-full h-full object-cover" />
+                ) : (
+                  (doctor?.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)
+                )}
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <p className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                  <Camera size={14} className="text-emerald-500" /> Profile Photo
+                </p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-200 hover:border-emerald-500 cursor-pointer">
+                  {isUploadingAvatar ? <RefreshCw size={12} className="animate-spin" /> : <Upload size={12} />}
+                  <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    disabled={isUploadingAvatar}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setIsUploadingAvatar(true)
+                      try {
+                        const url = await uploadDoctorImageAsset(file, 'avatar')
+                        setEditAvatarUrl(url)
+                        toast.success('Photo uploaded! Click Save Clinical Settings to apply.')
+                      } catch (err) {
+                        toast.error(err.message || 'Avatar upload failed')
+                      } finally {
+                        setIsUploadingAvatar(false)
+                        e.target.value = ''
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3.5">
+              <div className="w-24 h-16 rounded-2xl overflow-hidden bg-white dark:bg-black/40 border border-dashed border-gray-300 dark:border-white/20 flex items-center justify-center shrink-0 p-1">
+                {editSignatureUrl ? (
+                  <img src={editSignatureUrl} alt="Doctor signature" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="text-[11px] font-bold text-gray-400 text-center px-1">No Signature</span>
+                )}
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <p className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                  <PenTool size={14} className="text-emerald-500" /> Rx Digital Signature
+                </p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-200 hover:border-emerald-500 cursor-pointer">
+                  {isUploadingSig ? <RefreshCw size={12} className="animate-spin" /> : <Upload size={12} />}
+                  <span>{isUploadingSig ? 'Uploading...' : editSignatureUrl ? 'Update Sign' : 'Upload Sign PNG'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    disabled={isUploadingSig}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setIsUploadingSig(true)
+                      try {
+                        const url = await uploadDoctorImageAsset(file, 'signature')
+                        setEditSignatureUrl(url)
+                        toast.success('Signature uploaded! Click Save Clinical Settings to stamp future Rx.')
+                      } catch (err) {
+                        toast.error(err.message || 'Signature upload failed')
+                      } finally {
+                        setIsUploadingSig(false)
+                        e.target.value = ''
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Qualification, Specialty, Experience */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <Award size={14} className="text-emerald-500" /> Qualification
+              </label>
+              <input
+                type="text"
+                value={editQualification}
+                onChange={(e) => setEditQualification(e.target.value)}
+                placeholder="MBBS, MD"
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                <Stethoscope size={14} className="text-emerald-500" /> Specialty
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsSpecialtyOpen(true)}
+                className="w-full text-left bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:border-emerald-500 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold truncate cursor-pointer"
+              >
+                {selectedSpec.title}
+              </button>
+            </div>
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">Experience (Years)</label>
+              <input
+                type="number"
+                min="0"
+                max="70"
+                value={editExperienceYears}
+                onChange={(e) => setEditExperienceYears(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-bold"
+              />
+            </div>
+          </div>
+
+          {/* Registration & State Council */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
@@ -49,14 +248,22 @@ export default function DoctorProfileView({
               </label>
               <input
                 type="text"
-                value={doctor?.council_registration_number || doctor?.registration_number || '-'}
-                disabled
-                className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-500 dark:text-gray-400 font-mono font-bold"
+                value={editRegNumber}
+                onChange={(e) => setEditRegNumber(e.target.value)}
+                disabled={Boolean(doctor?.is_verified)}
+                className={`w-full border rounded-xl p-3 text-sm sm:text-base font-mono font-bold ${
+                  doctor?.is_verified
+                    ? 'bg-gray-100 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400'
+                    : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-900 dark:text-white'
+                }`}
               />
               <span className={`text-xs sm:text-sm mt-1.5 inline-flex items-center gap-1.5 font-semibold ${
                 doctor?.is_verified ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
               }`}>
-                <ShieldCheck size={15} /> {doctor?.is_verified ? 'Verified with State / NMC Medical Council' : 'Pending Admin Verification'}
+                <ShieldCheck size={15} />
+                {doctor?.is_verified
+                  ? 'Verified with State / NMC Medical Council (locked)'
+                  : 'Pending Verification (you can fix typos until verified)'}
               </span>
             </div>
 
@@ -175,16 +382,43 @@ export default function DoctorProfileView({
             </div>
           </div>
 
-          <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
-              <Building2 size={14} className="text-emerald-500" /> Clinic / Hospital Name
-            </label>
-            <input
-              type="text"
-              value={editClinicName}
-              onChange={(e) => setEditClinicName(e.target.value)}
-              className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1.5">
+                <Building2 size={14} className="text-emerald-500" /> Clinic / Hospital Name
+              </label>
+              <input
+                type="text"
+                value={editClinicName}
+                onChange={(e) => setEditClinicName(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm sm:text-base text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                  <MapPin size={14} className="text-emerald-500" /> City
+                </label>
+                <input
+                  type="text"
+                  value={editCity}
+                  onChange={(e) => setEditCity(e.target.value)}
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5 flex items-center gap-1">
+                  <Phone size={14} className="text-emerald-500" /> Contact Phone
+                </label>
+                <input
+                  type="tel"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-mono font-semibold"
+                />
+              </div>
+            </div>
           </div>
 
           <div>
@@ -199,6 +433,47 @@ export default function DoctorProfileView({
             />
           </div>
 
+          {/* Bio & Languages */}
+          <div className="space-y-3">
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                About Doctor / Clinical Bio (Shown to Patients)
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Brief summary of clinical expertise, hospital attachments, and patient focus..."
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
+                <Languages size={14} className="text-emerald-500" /> Languages Spoken
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {LANGUAGE_CHIPS.map((lang) => {
+                  const active = languagesArr.includes(lang)
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => toggleLanguage(lang)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}{lang}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
           <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
             <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
               <Clock size={16} className="text-emerald-500" /> OPD Weekly Schedule &amp; Token Capacity
@@ -210,6 +485,56 @@ export default function DoctorProfileView({
               schedule={editSchedule || parseScheduleFromDoctor(doctor)}
               onChange={setEditSchedule}
             />
+          </div>
+
+          {/* Holiday / Leave Blocked Dates */}
+          <div className="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-500/[0.05] border border-amber-200/80 dark:border-amber-500/20 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <CalendarOff size={15} className="text-amber-600 dark:text-amber-400" /> Leave / Holiday Dates
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Block specific dates so patients cannot book tokens while you are away.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  min={getTodayISTDate()}
+                  value={newLeaveDate}
+                  onChange={(e) => setNewLeaveDate(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddLeaveDate}
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={13} /> Block Date
+                </button>
+              </div>
+            </div>
+
+            {blockedArr.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {blockedArr.map((dt) => (
+                  <span
+                    key={dt}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-amber-300 dark:border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300"
+                  >
+                    {dt}
+                    <button
+                      type="button"
+                      onClick={() => setEditBlockedDates(blockedArr.filter((x) => x !== dt))}
+                      className="text-gray-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <button
@@ -235,13 +560,13 @@ export default function DoctorProfileView({
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5">
             <span className="text-gray-400 block text-xs uppercase font-bold mb-0.5">Qualification &amp; Specialty</span>
             <span className="font-bold text-gray-800 dark:text-gray-200">
-              {doctor?.qualification || 'MBBS'} • {doctor?.specialty_slug || 'General Physician'}
+              {editQualification || doctor?.qualification || 'MBBS'} • {selectedSpec.title}
             </span>
           </div>
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5">
             <span className="text-gray-400 block text-xs uppercase font-bold mb-0.5">City &amp; Contact</span>
             <span className="font-bold text-gray-800 dark:text-gray-200 block">
-              {doctor?.city || 'Local Hub'} • {doctor?.phone || 'N/A'}
+              {editCity || doctor?.city || 'Local Hub'} • {editPhone || doctor?.phone || 'N/A'}
             </span>
           </div>
           <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
@@ -263,6 +588,13 @@ export default function DoctorProfileView({
           </div>
         </div>
       </div>
+
+      <DoctorSpecialtyModal
+        isOpen={isSpecialtyOpen}
+        onClose={() => setIsSpecialtyOpen(false)}
+        selectedSlug={editSpecialtySlug}
+        onSelect={(slug) => setEditSpecialtySlug(slug)}
+      />
     </div>
   )
 }

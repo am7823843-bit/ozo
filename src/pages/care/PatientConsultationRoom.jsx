@@ -24,20 +24,30 @@ export default function PatientConsultationRoom() {
   const localVideoRef = useRef(null)
   const remoteVideoRef = useRef(null)
 
-  // Fetch appointment details
+  // Fetch appointment details via secure room lookup RPC
   useEffect(() => {
     const fetchApt = async () => {
       setIsLoading(true)
       try {
-        const { data, error } = await supabase
-          .from('care_appointments')
-          .select('*, care_doctors(*), care_prescriptions(*)')
-          .or(`id.eq.${appointmentId},appointment_number.eq.${appointmentId}`)
-          .single()
+        let data = null
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('get_care_consultation_room', {
+          p_lookup: appointmentId
+        })
 
-        if (error) throw error
+        if (!rpcErr && rpcData) {
+          data = rpcData
+        } else {
+          const fallback = await supabase
+            .from('care_appointments')
+            .select('*, care_doctors(*), care_prescriptions(*)')
+            .or(`id.eq.${appointmentId},appointment_number.eq.${appointmentId}`)
+            .single()
+          if (fallback.error) throw fallback.error
+          data = fallback.data
+        }
+
         setAppointment(data)
-        if (data.care_prescriptions && data.care_prescriptions.length > 0) {
+        if (data?.care_prescriptions && data.care_prescriptions.length > 0) {
           setLivePrescription(data.care_prescriptions[0])
         }
       } catch (err) {

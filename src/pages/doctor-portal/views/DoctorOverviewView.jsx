@@ -13,6 +13,7 @@ import {
   Calendar,
   TrendingUp
 } from 'lucide-react'
+import { buildSessionsForDoctor, getTodayISTDate } from '../../../utils/doctorSchedule'
 
 export default function DoctorOverviewView({
   doctor,
@@ -25,7 +26,8 @@ export default function DoctorOverviewView({
   onStartTeleconsult,
   onOpenRxModal
 }) {
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = getTodayISTDate()
+  const scheduleSummary = buildSessionsForDoctor(doctor)
   const activeQueue = appointments.filter(a => a.status === 'booked' || a.status === 'in_consultation')
   const bookedQueue = appointments.filter(a => a.status === 'booked')
   const inConsultation = appointments.filter(a => a.status === 'in_consultation')
@@ -235,11 +237,18 @@ export default function DoctorOverviewView({
                 {doctor?.council_registration_number || doctor?.registration_number || 'N/A'}
               </span>
             </div>
-            <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 flex items-center justify-between gap-2">
-              <span className="text-gray-500 dark:text-gray-400 font-semibold">Clinic Timings</span>
-              <span className="font-bold text-gray-800 dark:text-white truncate max-w-[190px]">
-                {typeof doctor?.timings === 'string' ? doctor.timings : '10:00 AM - 08:00 PM'}
-              </span>
+            <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-gray-500 dark:text-gray-400 font-semibold">OPD Timings</span>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                  {scheduleSummary.activeDays.join(', ')}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-white">
+                {scheduleSummary.morningEnabled ? `Morning: ${scheduleSummary.morningLabel}` : 'Morning: Closed'}
+                {' • '}
+                {scheduleSummary.eveningEnabled ? `Evening: ${scheduleSummary.eveningLabel}` : 'Evening: Closed'}
+              </p>
             </div>
           </div>
 

@@ -1,15 +1,28 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
+import { getTodayISTDate } from '../utils/doctorSchedule'
 import toast from 'react-hot-toast'
+
+async function notifyPatientPush({ userId, title, message, url = '/care/my-appointments' }) {
+  if (!userId) return
+  try {
+    await supabase.functions.invoke('send-push-notification', {
+      body: { userId, title, message, url }
+    })
+  } catch {
+    // Non-blocking best-effort patient notification
+  }
+}
 
 export const useDoctorStore = create((set, get) => ({
   doctor: null,
   isDoctorLoaded: false,
   isLoading: false,
+  isSavingProfile: false,
 
   // Appointments Queue
   appointments: [],
-  selectedDate: new Date().toISOString().split('T')[0],
+  selectedDate: getTodayISTDate(),
   activeFilter: 'today', // 'today' | 'upcoming' | 'completed' | 'all'
   isLoadingAppointments: false,
 
@@ -41,23 +54,27 @@ export const useDoctorStore = create((set, get) => ({
       }
 
       // 1. Fetch by user_id
-      let { data, error } = await supabase
+      let { data } = await supabase
         .from('care_doctors')
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle()
 
-      // 2. Fallback check by phone/email if not matched by user_id
-      if (!data && (user.phone || user.email)) {
-        const query = supabase.from('care_doctors').select('*')
-        if (user.phone) query.eq('phone', user.phone)
-        else if (user.email) query.eq('email', user.email)
-        
-        const fallbackRes = await query.maybeSingle()
-        if (fallbackRes.data) {
-          data = fallbackRes.data
-          // Link user_id
-          await supabase.from('care_doctors').update({ user_id: user.id }).eq('id', data.id)
+      // 2. Securely claim admin-created profile via RPC (fallback to phone/email match)
+      if (!data) {
+        const { data: claimed, error: claimErr } = await supabase.rpc('claim_my_doctor_profile')
+        if (!claimErr && claimed?.id) {
+          data = claimed
+        } else if (user.phone || user.email) {
+          const query = supabase.from('care_doctors').select('*')
+          if (user.phone) query.eq('phone', user.phone)
+          else if (user.email) query.eq('email', user.email)
+
+          const fallbackRes = await query.maybeSingle()
+          if (fallbackRes.data) {
+            data = fallbackRes.data
+            await supabase.from('care_doctors').update({ user_id: user.id }).eq('id', data.id)
+          }
         }
       }
 
@@ -109,7 +126,7 @@ export const useDoctorStore = create((set, get) => ({
     const { doctor } = get()
     if (!doctor) return false
 
-    set({ isLoading: true })
+    set({ isSavingProfile: true })
     try {
       const { data, error } = await supabase
         .from('care_doctors')
@@ -125,10 +142,10 @@ export const useDoctorStore = create((set, get) => ({
       return true
     } catch (err) {
       console.error('[DoctorStore] Update error:', err)
-      toast.error('Failed to update profile')
+      toast.error('Failed to update profile: ' + (err.message || 'Error'))
       return false
     } finally {
-      set({ isLoading: false })
+      set({ isSavingProfile: false })
     }
   },
 
@@ -180,6 +197,8 @@ export const useDoctorStore = create((set, get) => ({
   },
 
   updateAppointmentStatus: async (appointmentId, newStatus) => {
+    const targetApt = get().appointments.find((a) => a.id === appointmentId)
+    const { doctor } = get()
     try {
       const { error } = await supabase
         .from('care_appointments')
@@ -194,6 +213,18 @@ export const useDoctorStore = create((set, get) => ({
         )
       }))
 
+      if (newStatus === 'in_consultation' && targetApt?.patient_user_id) {
+        const isTele = targetApt.consultation_type === 'teleconsult' || targetApt.consultation_mode === 'teleconsult'
+        notifyPatientPush({
+          userId: targetApt.patient_user_id,
+          title: isTele ? 'Video Consultation Ready' : `Token #${targetApt.token_number} Called`,
+          message: isTele
+            ? `${doctor?.full_name || 'Your doctor'} has started the video consultation room. Tap to join now.`
+            : `${doctor?.full_name || 'Your doctor'} is ready for your OPD checkup (Token #${targetApt.token_number}).`,
+          url: isTele ? `/care/room/${appointmentId}` : '/care/my-appointments'
+        })
+      }
+
       toast.success(`Patient marked as ${newStatus.replace('_', ' ')}`)
       return true
     } catch (err) {
@@ -202,64 +233,160 @@ export const useDoctorStore = create((set, get) => ({
     }
   },
 
+  saveClinicalNotes: async (appointmentId, notes) => {
+    if (!appointmentId) return false
+    try {
+      const { error: rpcErr } = await supabase.rpc('save_care_appointment_clinical_notes', {
+        p_appointment_id: appointmentId,
+        p_notes: notes
+      })
+      if (rpcErr) {
+        const errText = String(rpcErr.message || rpcErr.code || '')
+        const isMissing = rpcErr.code === 'PGRST202' || rpcErr.code === '42883' || /Could not find the function/i.test(errText)
+        if (!isMissing) throw rpcErr
+        const { error } = await supabase
+          .from('care_appointments')
+          .update({ doctor_notes: notes })
+          .eq('id', appointmentId)
+        if (error) throw error
+      }
+      set((state) => ({
+        appointments: state.appointments.map((a) =>
+          a.id === appointmentId ? { ...a, doctor_notes: notes } : a
+        )
+      }))
+      return true
+    } catch (err) {
+      console.error('[DoctorStore] Save clinical notes error:', err)
+      toast.error('Failed to save clinical notes')
+      return false
+    }
+  },
+
+  saveCallTelemetry: async (appointmentId, callStatus, durationSec = null) => {
+    if (!appointmentId) return false
+    try {
+      await supabase.rpc('update_care_call_telemetry', {
+        p_appointment_id: appointmentId,
+        p_call_status: callStatus,
+        p_duration_sec: durationSec != null ? Math.max(0, Math.round(durationSec)) : null
+      })
+      return true
+    } catch {
+      return false
+    }
+  },
+
   // 3. CLINICAL DIGITAL PRESCRIPTIONS (Rx)
 
-  createPrescription: async (appointment, rxData) => {
+  createPrescription: async (appointment, rxData, existingPrescriptionId = null) => {
     const { doctor } = get()
     if (!doctor || !appointment) return null
 
     try {
-      const payload = {
-        appointment_id: appointment.id,
-        doctor_id: doctor.id,
-        patient_name: appointment.patient_name,
-        diagnosis: rxData.diagnosis || 'General Clinical Observation',
-        medicines: rxData.medicines || [],
-        general_advice: rxData.general_advice || 'Plenty of fluids & rest',
-        follow_up_date: rxData.follow_up_date || null,
-        created_at: new Date().toISOString()
+      let newRx = null
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('issue_care_prescription', {
+        p_appointment_id: appointment.id,
+        p_diagnosis: rxData.diagnosis || 'General Clinical Observation',
+        p_medicines: rxData.medicines || [],
+        p_general_advice: rxData.general_advice || 'Plenty of fluids & rest',
+        p_follow_up_date: rxData.follow_up_date || null,
+        p_vitals: rxData.vitals || null,
+        p_investigations: Array.isArray(rxData.investigations) ? rxData.investigations : [],
+        p_prescription_id: existingPrescriptionId || null
+      })
+
+      if (!rpcErr && rpcData) {
+        newRx = rpcData
+      } else {
+        const errText = String(rpcErr?.message || rpcErr?.code || '')
+        const isMissing = rpcErr?.code === 'PGRST202' || rpcErr?.code === '42883' || /Could not find the function/i.test(errText)
+        if (!isMissing && rpcErr) throw rpcErr
+
+        if (existingPrescriptionId) {
+          const { data: updRx, error: updErr } = await supabase
+            .from('care_prescriptions')
+            .update({
+              diagnosis: rxData.diagnosis || 'General Clinical Observation',
+              medicines: rxData.medicines || [],
+              general_advice: rxData.general_advice || 'Plenty of fluids & rest',
+              follow_up_date: rxData.follow_up_date || null,
+              vitals: rxData.vitals || null,
+              investigations: Array.isArray(rxData.investigations) ? rxData.investigations : [],
+              doctor_signature_url: doctor.signature_url || null,
+              updated_at: new Date().toISOString()
+            })
+            .eq('id', existingPrescriptionId)
+            .select()
+            .single()
+          if (updErr) throw updErr
+          newRx = updRx
+        } else {
+          const payload = {
+            appointment_id: appointment.id,
+            doctor_id: doctor.id,
+            patient_name: appointment.patient_name,
+            diagnosis: rxData.diagnosis || 'General Clinical Observation',
+            medicines: rxData.medicines || [],
+            general_advice: rxData.general_advice || 'Plenty of fluids & rest',
+            follow_up_date: rxData.follow_up_date || null,
+            vitals: rxData.vitals || null,
+            investigations: Array.isArray(rxData.investigations) ? rxData.investigations : [],
+            doctor_signature_url: doctor.signature_url || null,
+            created_at: new Date().toISOString()
+          }
+          const { data: insRx, error: rxError } = await supabase
+            .from('care_prescriptions')
+            .insert([payload])
+            .select()
+            .single()
+          if (rxError) throw rxError
+          newRx = insRx
+
+          await supabase
+            .from('care_appointments')
+            .update({ prescription_id: newRx.id, status: 'completed' })
+            .eq('id', appointment.id)
+
+          if (appointment.status !== 'completed') {
+            await supabase
+              .from('care_doctors')
+              .update({ total_patients_consulted: (doctor.total_patients_consulted || 0) + 1 })
+              .eq('id', doctor.id)
+          }
+        }
       }
 
-      // 1. Insert Rx
-      const { data: newRx, error: rxError } = await supabase
-        .from('care_prescriptions')
-        .insert([payload])
-        .select()
-        .single()
-
-      if (rxError) throw rxError
-
-      // 2. Link prescription_id and mark appointment as completed
-      await supabase
-        .from('care_appointments')
-        .update({
-          prescription_id: newRx.id,
-          status: 'completed'
-        })
-        .eq('id', appointment.id)
-
-      // 3. Increment doctor's total_patients_consulted
-      await supabase
-        .from('care_doctors')
-        .update({
-          total_patients_consulted: (doctor.total_patients_consulted || 0) + 1
-        })
-        .eq('id', doctor.id)
-
-      // Update state
+      const wasCompleted = appointment.status === 'completed'
       set((state) => ({
         appointments: state.appointments.map((a) =>
           a.id === appointment.id
-            ? { ...a, status: 'completed', prescription_id: newRx.id }
+            ? {
+                ...a,
+                status: 'completed',
+                prescription_id: newRx.id,
+                care_prescriptions: existingPrescriptionId
+                  ? (a.care_prescriptions || []).map((p) => (p.id === newRx.id ? newRx : p))
+                  : [newRx, ...(a.care_prescriptions || [])]
+              }
             : a
         ),
-        doctor: {
-          ...doctor,
-          total_patients_consulted: (doctor.total_patients_consulted || 0) + 1
-        }
+        doctor:
+          !existingPrescriptionId && !wasCompleted
+            ? { ...doctor, total_patients_consulted: (doctor.total_patients_consulted || 0) + 1 }
+            : doctor
       }))
 
-      toast.success('Digital Prescription (Rx) generated & sent to patient!')
+      if (!existingPrescriptionId && appointment.patient_user_id) {
+        notifyPatientPush({
+          userId: appointment.patient_user_id,
+          title: 'Digital Prescription (Rx) Issued',
+          message: `${doctor.full_name || 'Your doctor'} has signed your digital prescription. View & order medicines now.`,
+          url: '/care/my-appointments'
+        })
+      }
+
+      toast.success(existingPrescriptionId ? 'Prescription updated!' : 'Digital Prescription (Rx) generated & sent to patient!')
       return newRx
     } catch (err) {
       console.error('[DoctorStore] Create Rx error:', err)

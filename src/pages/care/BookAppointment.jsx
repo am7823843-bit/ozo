@@ -269,7 +269,7 @@ export default function BookAppointment() {
 
     if (useOnline && !user) {
       toast.error('Please sign in first to pay online securely')
-      navigate(`/auth?redirect=/care/book/${doctor.id}`)
+      navigate(`/auth?redirect=/care/book-appointment/${doctor.id}`)
       return
     }
 
@@ -315,7 +315,7 @@ export default function BookAppointment() {
       })
 
       if (orderErr || !orderData?.success) {
-        await cancelAppointment(apt.id)
+        await cancelAppointment(apt.id, bookingPayload.patient_phone)
         throw new Error(orderErr?.message || orderData?.error || 'Could not initialize online payment')
       }
 
@@ -331,7 +331,7 @@ export default function BookAppointment() {
         })
 
         if (result?.error || !result?.paymentDetails) {
-          await cancelAppointment(apt.id)
+          await cancelAppointment(apt.id, bookingPayload.patient_phone)
           toast.error('Payment cancelled. Booking was not confirmed.')
           setIsSubmitting(false)
           return
@@ -347,7 +347,7 @@ export default function BookAppointment() {
         })
 
         if (vErr || !vData?.verified) {
-          await cancelAppointment(apt.id)
+          await cancelAppointment(apt.id, bookingPayload.patient_phone)
           throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
         }
 
@@ -384,7 +384,7 @@ export default function BookAppointment() {
                 }
               })
               if (vErr || !vData?.verified) {
-                await cancelAppointment(apt.id)
+                await cancelAppointment(apt.id, bookingPayload.patient_phone)
                 toast.error(vErr?.message || vData?.error || 'Payment verification failed')
                 setIsSubmitting(false)
                 return
@@ -392,7 +392,7 @@ export default function BookAppointment() {
               toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
               setConfirmedBooking(vData.appointment || { ...apt, payment_status: 'paid', payment_id: vData.payment_id })
             } catch (err) {
-              await cancelAppointment(apt.id)
+              await cancelAppointment(apt.id, bookingPayload.patient_phone)
               toast.error(err.message || 'Verification failed')
             } finally {
               setIsSubmitting(false)
@@ -400,7 +400,7 @@ export default function BookAppointment() {
           },
           modal: {
             ondismiss: async () => {
-              await cancelAppointment(apt.id)
+              await cancelAppointment(apt.id, bookingPayload.patient_phone)
               toast.error('Payment cancelled. Slot released.')
               setIsSubmitting(false)
             }
@@ -409,7 +409,7 @@ export default function BookAppointment() {
         rzp.open()
       }
     } catch (err) {
-      await cancelAppointment(apt.id)
+      await cancelAppointment(apt.id, bookingPayload.patient_phone)
       toast.error(err.message || 'Online payment failed')
       setIsSubmitting(false)
     }

@@ -38,6 +38,7 @@ export const useCareStore = create((set, get) => ({
 
   // Appointments
   myAppointments: [],
+  lastSearchedPhone: '',
   isLoadingAppointments: false,
 
   // Prescriptions Vault
@@ -261,6 +262,21 @@ export const useCareStore = create((set, get) => ({
       return { morningBooked: 0, eveningBooked: 0, nextTokenNumber: 1, bookedSlots: [] }
     }
     try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_care_session_queue_stats', {
+        p_doctor_id: doctorId,
+        p_date: date
+      })
+
+      if (!rpcErr && rpcData) {
+        return {
+          morningBooked: Number(rpcData.morningBooked || 0),
+          eveningBooked: Number(rpcData.eveningBooked || 0),
+          nextTokenNumber: Number(rpcData.nextTokenNumber || 1),
+          bookedSlots: Array.isArray(rpcData.bookedSlots) ? rpcData.bookedSlots : []
+        }
+      }
+
+      // Fallback until migration is applied
       const { data, error } = await supabase
         .from('care_appointments')
         .select('time_slot, slot_time, token_number, status, payment_status, created_at')
@@ -304,30 +320,8 @@ export const useCareStore = create((set, get) => ({
 
   fetchBookedSlots: async (doctorId, date) => {
     if (!doctorId || !date) return []
-    try {
-      const { data, error } = await supabase
-        .from('care_appointments')
-        .select('time_slot, slot_time, status, payment_status, created_at')
-        .eq('doctor_id', doctorId)
-        .eq('appointment_date', date)
-        .in('status', ['booked', 'in_consultation', 'completed'])
-
-      if (error) throw error
-      const fifteenMinsAgo = Date.now() - 15 * 60 * 1000
-      const booked = (data || [])
-        .filter((item) => {
-          if (item.payment_status === 'pending' && item.created_at) {
-            return new Date(item.created_at).getTime() > fifteenMinsAgo
-          }
-          return true
-        })
-        .map(item => item.time_slot || item.slot_time)
-        .filter(Boolean)
-      return booked
-    } catch (err) {
-      console.warn('[OzoCare] Error fetching booked slots:', err)
-      return []
-    }
+    const stats = await get().fetchSessionQueueStats(doctorId, date)
+    return stats.bookedSlots || []
   },
 
   fetchCarePaymentConfig: async () => {
@@ -416,13 +410,26 @@ export const useCareStore = create((set, get) => ({
         created_at: new Date().toISOString()
       }
 
-      const { data, error } = await supabase
-        .from('care_appointments')
-        .insert([payload])
-        .select('*, care_doctors(*)')
-        .single()
+      let data = null
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('create_care_appointment', {
+        p_payload: payload
+      })
 
-      if (error) throw error
+      if (!rpcErr && rpcData) {
+        data = rpcData
+      } else {
+        const errText = String(rpcErr?.message || rpcErr?.code || '')
+        const isMissingRpc = rpcErr?.code === 'PGRST202' || rpcErr?.code === '42883' || /Could not find the function/i.test(errText)
+        if (!isMissingRpc && rpcErr) throw rpcErr
+
+        const fallback = await supabase
+          .from('care_appointments')
+          .insert([payload])
+          .select('*, care_doctors(*)')
+          .single()
+        if (fallback.error) throw fallback.error
+        data = fallback.data
+      }
 
       if (!isOnlineIntent) {
         const assignedToken = data?.token_number || tokenNumber
@@ -438,8 +445,17 @@ export const useCareStore = create((set, get) => ({
 
   fetchMyAppointments: async (patientPhone) => {
     if (!patientPhone) return []
-    set({ isLoadingAppointments: true })
+    set({ isLoadingAppointments: true, lastSearchedPhone: patientPhone })
     try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_care_appointments_by_phone', {
+        p_phone: patientPhone
+      })
+
+      if (!rpcErr && Array.isArray(rpcData)) {
+        set({ myAppointments: rpcData })
+        return rpcData
+      }
+
       const { data, error } = await supabase
         .from('care_appointments')
         .select('*, care_doctors(*), care_prescriptions(*)')
@@ -457,14 +473,24 @@ export const useCareStore = create((set, get) => ({
     }
   },
 
-  cancelAppointment: async (appointmentId) => {
+  cancelAppointment: async (appointmentId, phoneOverride = null) => {
     try {
-      const { error } = await supabase
-        .from('care_appointments')
-        .update({ status: 'cancelled' })
-        .eq('id', appointmentId)
+      const { error: rpcErr } = await supabase.rpc('cancel_care_appointment', {
+        p_appointment_id: appointmentId,
+        p_phone: phoneOverride || get().lastSearchedPhone || null
+      })
 
-      if (error) throw error
+      if (rpcErr) {
+        const errText = String(rpcErr.message || rpcErr.code || '')
+        const isMissingRpc = rpcErr.code === 'PGRST202' || rpcErr.code === '42883' || /Could not find the function/i.test(errText)
+        if (!isMissingRpc) throw rpcErr
+
+        const { error } = await supabase
+          .from('care_appointments')
+          .update({ status: 'cancelled' })
+          .eq('id', appointmentId)
+        if (error) throw error
+      }
 
       set((state) => ({
         myAppointments: state.myAppointments.map((a) =>
@@ -487,6 +513,15 @@ export const useCareStore = create((set, get) => ({
     if (!patientPhone) return []
     set({ isLoadingPrescriptions: true })
     try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_care_prescriptions_by_phone', {
+        p_phone: patientPhone
+      })
+
+      if (!rpcErr && Array.isArray(rpcData)) {
+        set({ myPrescriptions: rpcData })
+        return rpcData
+      }
+
       const { data, error } = await supabase
         .from('care_prescriptions')
         .select('*, care_doctors(*), care_appointments(*)')

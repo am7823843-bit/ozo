@@ -1,12 +1,22 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 
-const ICE_SERVERS = {
-  iceServers: [
+function getIceServers() {
+  const defaultStun = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' }
   ]
+  try {
+    const raw = import.meta.env.VITE_WEBRTC_ICE_SERVERS
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return { iceServers: [...defaultStun, ...parsed] }
+      }
+    }
+  } catch {}
+  return { iceServers: defaultStun }
 }
 
 export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant' }) {
@@ -27,6 +37,10 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
   const screenTrackRef = useRef(null)
   const originalVideoTrackRef = useRef(null)
   const pendingCandidatesRef = useRef([])
+  const userNameRef = useRef(userName)
+  useEffect(() => {
+    userNameRef.current = userName
+  }, [userName])
 
   // 1. Initialize Local Media Stream
   const initLocalMedia = useCallback(async () => {
@@ -64,7 +78,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
       peerConnectionRef.current.close()
     }
 
-    const pc = new RTCPeerConnection(ICE_SERVERS)
+    const pc = new RTCPeerConnection(getIceServers())
     peerConnectionRef.current = pc
 
     // Add local tracks to peer connection
@@ -90,7 +104,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
           payload: {
             type: 'candidate',
             candidate: event.candidate,
-            sender: userName
+            sender: userNameRef.current
           }
         })
       }
@@ -102,6 +116,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
       setConnectionState(state)
 
       if (state === 'connected') {
+        setErrorMessage(null)
         // Start call duration timer
         if (!timerIntervalRef.current) {
           timerIntervalRef.current = setInterval(() => {
@@ -117,7 +132,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
     }
 
     return pc
-  }, [userName])
+  }, [])
 
   // Process pending ICE candidates once remote description is set
   const processPendingCandidates = async () => {
@@ -133,15 +148,17 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
   }
 
   // 3. Initiate Offer (Caller Side)
-  const sendOffer = useCallback(async () => {
+  const sendOffer = useCallback(async (iceRestart = false) => {
     const pc = peerConnectionRef.current
     if (!pc || !channelRef.current) return
+    if (!iceRestart && pc.signalingState !== 'stable') return
 
     try {
       setConnectionState('connecting')
       const offer = await pc.createOffer({
         offerToReceiveAudio: true,
-        offerToReceiveVideo: true
+        offerToReceiveVideo: true,
+        iceRestart
       })
       await pc.setLocalDescription(offer)
 
@@ -151,13 +168,13 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
         payload: {
           type: 'offer',
           sdp: offer,
-          sender: userName
+          sender: userNameRef.current
         }
       })
     } catch (err) {
       console.error('[WebRTC] Error creating offer:', err)
     }
-  }, [userName])
+  }, [])
 
   // 4. Handle Received Offer & Send Answer
   const handleOffer = useCallback(async (offer, sender) => {
@@ -179,13 +196,13 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
         payload: {
           type: 'answer',
           sdp: answer,
-          sender: userName
+          sender: userNameRef.current
         }
       })
     } catch (err) {
       console.error('[WebRTC] Error responding to offer:', err)
     }
-  }, [userName])
+  }, [])
 
   // 5. Handle Received Answer
   const handleAnswer = useCallback(async (answer, sender) => {
@@ -261,6 +278,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
               break
 
             case 'call-ended':
+              setRemoteStream(null)
               setConnectionState('ended')
               break
 
@@ -277,7 +295,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
               event: 'webrtc-signal',
               payload: {
                 type: 'peer-ready',
-                sender: userName
+                sender: userNameRef.current
               }
             })
 
@@ -308,7 +326,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
         clearInterval(timerIntervalRef.current)
       }
     }
-  }, [roomId, isInitiator, userName, initLocalMedia, createPeerConnection, sendOffer, handleOffer, handleAnswer, handleCandidate])
+  }, [roomId, isInitiator, initLocalMedia, createPeerConnection, sendOffer, handleOffer, handleAnswer, handleCandidate])
 
   // 8. Media Toggle Controls
   const toggleAudio = useCallback(() => {
@@ -373,6 +391,18 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
     }
   }, [isScreenSharing])
 
+  const reconnectCall = useCallback(async () => {
+    if (isInitiator) {
+      await sendOffer(true)
+    } else if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'webrtc-signal',
+        payload: { type: 'peer-ready', sender: userNameRef.current }
+      })
+    }
+  }, [isInitiator, sendOffer])
+
   const endCall = useCallback(async () => {
     if (channelRef.current) {
       try {
@@ -381,7 +411,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
           event: 'webrtc-signal',
           payload: {
             type: 'call-ended',
-            sender: userName
+            sender: userNameRef.current
           }
         })
       } catch (err) {
@@ -399,8 +429,9 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
       clearInterval(timerIntervalRef.current)
     }
 
+    setRemoteStream(null)
     setConnectionState('ended')
-  }, [userName])
+  }, [])
 
   // Format call duration MM:SS
   const formatDuration = (totalSeconds) => {
@@ -423,6 +454,7 @@ export function useWebRTC({ roomId, isInitiator = false, userName = 'Participant
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
+    reconnectCall,
     endCall
   }
 }

@@ -35,7 +35,7 @@ import {
   Download,
   Trash2
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabaseAdmin as supabase } from '../../lib/supabase'
 import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecording } from '../../utils/careVault'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'

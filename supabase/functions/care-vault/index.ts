@@ -67,9 +67,24 @@ Deno.serve(async (req: Request) => {
       global: { headers: forwardHeaders }
     })
 
-    // ── ACTION: get_document_upload_url (Public care-documents: patient reports / doctor certificates) ──
+    // Check caller auth / admin identity upfront
+    const [{ data: userData }, { data: isAdmin }] = await Promise.all([
+      mainAuth ? mainClient.auth.getUser() : Promise.resolve({ data: { user: null } }),
+      mainClient.rpc('is_admin')
+    ])
+
+    const callerUser = userData?.user || null
+
+    // ── ACTION: get_document_upload_url (Care documents: doctor certificates require auth, patient-docs require valid mime/folder) ──
     if (action === 'get_document_upload_url') {
       const folder = body.folder === 'doctor-certificates' ? 'doctor-certificates' : 'patient-docs'
+      if (folder === 'doctor-certificates' && !callerUser && !isAdmin) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Authentication required to upload doctor certificates or signatures' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
       const rawMime = String(body.mimeType || 'image/jpeg').split(';')[0].trim().toLowerCase()
       const cleanMime = DOC_MIME_TO_EXT[rawMime] ? rawMime : 'image/jpeg'
       const ext = DOC_MIME_TO_EXT[cleanMime]
@@ -103,12 +118,6 @@ Deno.serve(async (req: Request) => {
     }
 
     // All recording actions require valid caller auth or Admin token
-    const [{ data: userData }, { data: isAdmin }] = await Promise.all([
-      mainAuth ? mainClient.auth.getUser() : Promise.resolve({ data: { user: null } }),
-      mainClient.rpc('is_admin')
-    ])
-
-    const callerUser = userData?.user || null
     if (!callerUser && !isAdmin) {
       return new Response(
         JSON.stringify({ success: false, error: 'Unauthorized session' }),

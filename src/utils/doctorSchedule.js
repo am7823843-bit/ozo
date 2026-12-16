@@ -1,5 +1,38 @@
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+export function getTodayISTDate(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date)
+  } catch {
+    const utcMs = date.getTime() + 330 * 60 * 1000
+    return new Date(utcMs).toISOString().split('T')[0]
+  }
+}
+
+export function getCurrentISTMinutes(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(date)
+    const [h, m] = parts.split(':').map((n) => parseInt(n, 10))
+    if (!Number.isNaN(h) && !Number.isNaN(m)) return h * 60 + m
+  } catch {}
+  return date.getHours() * 60 + date.getMinutes()
+}
+
+export function isDateBlockedForDoctor(dateStr, doc) {
+  if (!dateStr || !Array.isArray(doc?.blocked_dates)) return false
+  return doc.blocked_dates.includes(dateStr)
+}
+
 const FULL_TO_SHORT_DAY = {
   monday: 'Mon',
   mon: 'Mon',
@@ -193,9 +226,7 @@ export const buildBookableSlotsForDoctor = buildSessionsForDoctor
 
 export function isSessionEndedToday(end24, selectedDate, todayStr) {
   if (!selectedDate || !todayStr || selectedDate !== todayStr || !end24) return false
-  const now = new Date()
-  const currentMins = now.getHours() * 60 + now.getMinutes()
-  return currentMins >= toMinutes(end24)
+  return getCurrentISTMinutes() >= toMinutes(end24)
 }
 
 export function getWeekdayShortForDate(dateStr) {
@@ -209,6 +240,7 @@ export function getWeekdayShortForDate(dateStr) {
 }
 
 export function isDateAvailableForDoctor(dateStr, doc) {
+  if (isDateBlockedForDoctor(dateStr, doc)) return false
   const activeDays = normalizeAvailableDays(doc?.available_days)
   const dayShort = getWeekdayShortForDate(dateStr)
   return activeDays.includes(dayShort)

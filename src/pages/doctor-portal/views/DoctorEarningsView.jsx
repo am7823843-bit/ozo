@@ -16,9 +16,13 @@ import {
   Receipt,
   Lock,
   ArrowRight,
-  Send
+  Send,
+  Download,
+  XCircle
 } from 'lucide-react'
 import PortalSelect from '../components/PortalSelect'
+import { getTodayISTDate } from '../../../utils/doctorSchedule'
+import toast from 'react-hot-toast'
 
 const maskAccountNumber = (num = '') => {
   const s = String(num || '').trim()
@@ -83,7 +87,7 @@ export default function DoctorEarningsView({
     return Number(isTele ? (doctor?.teleconsult_fee || doctor?.consultation_fee || 0) : (doctor?.consultation_fee || 0))
   }
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = getTodayISTDate()
   const monthPrefix = todayStr.slice(0, 7)
 
   const stats = useMemo(() => {
@@ -102,10 +106,16 @@ export default function DoctorEarningsView({
     let onlineCommission = 0
     let unpaidOnlinePayout = 0
     let unpaidOnlineCount = 0
+    let clearingHoldBalance = 0
+    let clearingHoldCount = 0
     let settledOnlinePayout = 0
     let inEscrowBalance = 0
     let inEscrowCount = 0
     let clinicCashTotal = 0
+    let clinicCashPendingCollect = 0
+
+    const holdMs = Math.max(0, Number(payoutHoldHours || 0)) * 3600 * 1000
+    const nowMs = Date.now()
 
     pending.forEach((apt) => {
       if (apt.payment_status === 'paid') {
@@ -142,11 +152,21 @@ export default function DoctorEarningsView({
         if (apt.payout_status === 'settled') {
           settledOnlinePayout += net
         } else {
-          unpaidOnlinePayout += net
-          unpaidOnlineCount += 1
+          const paidAnchor = apt.paid_at || apt.updated_at || apt.created_at
+          const paidMs = paidAnchor ? new Date(paidAnchor).getTime() : 0
+          const isMatured = holdMs === 0 || (paidMs > 0 && nowMs - paidMs >= holdMs)
+          if (isMatured) {
+            unpaidOnlinePayout += net
+            unpaidOnlineCount += 1
+          } else {
+            clearingHoldBalance += net
+            clearingHoldCount += 1
+          }
         }
-      } else {
+      } else if (apt.payment_status === 'collected_at_clinic') {
         clinicCashTotal += fee
+      } else {
+        clinicCashPendingCollect += fee
       }
     })
 
@@ -167,12 +187,15 @@ export default function DoctorEarningsView({
       onlineCommission,
       unpaidOnlinePayout,
       unpaidOnlineCount,
+      clearingHoldBalance,
+      clearingHoldCount,
       settledOnlinePayout,
       inEscrowBalance,
       inEscrowCount,
-      clinicCashTotal
+      clinicCashTotal,
+      clinicCashPendingCollect
     }
-  }, [appointments, doctor, todayStr, monthPrefix])
+  }, [appointments, doctor, todayStr, monthPrefix, payoutHoldHours])
 
   const ledgerItems = useMemo(() => {
     return stats.completed.filter((apt) => {
@@ -186,10 +209,59 @@ export default function DoctorEarningsView({
   const handleSaveAccount = async (e) => {
     e.preventDefault()
     if (!onSavePayoutAccount) return
+    if (accountForm.preferred_method === 'upi') {
+      const upi = String(accountForm.upi_id || '').trim()
+      if (!/^[\w.-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upi)) {
+        toast.error('Please enter a valid UPI ID (e.g. name@oksbi)')
+        return
+      }
+    } else {
+      const ac = String(accountForm.account_number || '').replace(/\s+/g, '')
+      const ifsc = String(accountForm.ifsc_code || '').trim().toUpperCase()
+      if (!/^\d{6,18}$/.test(ac)) {
+        toast.error('Please enter a valid bank account number (6–18 digits)')
+        return
+      }
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+        toast.error('Please enter a valid 11-character IFSC code (e.g. SBIN0001234)')
+        return
+      }
+    }
     setIsSavingAccount(true)
     const ok = await onSavePayoutAccount(accountForm)
     setIsSavingAccount(false)
     if (ok) setIsEditingAccount(false)
+  }
+
+  const handleExportCsv = () => {
+    const header = ['Token', 'Patient', 'Date', 'Mode', 'Payment Status', 'Gross Fee', 'Platform Commission', 'Doctor Net', 'Payout Status', 'UTR Reference']
+    const rows = ledgerItems.map((apt) => {
+      const fee = getAptFee(apt)
+      const isOnlinePaid = apt.payment_status === 'paid'
+      const comm = isOnlinePaid ? Number(apt.platform_commission_amount || 0) : 0
+      const net = isOnlinePaid ? (apt.doctor_net_amount != null ? Number(apt.doctor_net_amount) : Math.max(0, fee - comm)) : fee
+      return [
+        `#${apt.token_number || '-'}`,
+        `"${String(apt.patient_name || '').replace(/"/g, '""')}"`,
+        apt.appointment_date || (apt.created_at || '').slice(0, 10),
+        (apt.consultation_type || apt.consultation_mode || 'clinic_visit'),
+        apt.payment_status || 'pay_at_clinic',
+        fee,
+        comm,
+        net,
+        apt.payout_status || 'n/a',
+        apt.payout_reference || ''
+      ].join(',')
+    })
+    const csv = [header.join(','), ...rows].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `ozocare-earnings-${filterPeriod}-${todayStr}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success('Earnings statement downloaded!')
   }
 
   const handleMarkCollected = async (aptId) => {
@@ -248,7 +320,8 @@ export default function DoctorEarningsView({
             ₹{stats.unpaidOnlinePayout.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            Settled so far: ₹{stats.settledOnlinePayout.toLocaleString('en-IN')}
+            Settled: ₹{stats.settledOnlinePayout.toLocaleString('en-IN')}
+            {stats.clearingHoldBalance > 0 ? ` • ₹${stats.clearingHoldBalance.toLocaleString('en-IN')} clearing (${payoutHoldHours}h)` : ''}
             {stats.inEscrowBalance > 0 ? ` • ₹${stats.inEscrowBalance.toLocaleString('en-IN')} in escrow` : ''}
           </p>
         </div>
@@ -285,7 +358,8 @@ export default function DoctorEarningsView({
             ₹{stats.clinicCashTotal.toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-            {stats.inClinicCount} OPD visits • ₹{doctor?.consultation_fee ?? 0}/visit
+            {stats.inClinicCount} OPD visits
+            {stats.clinicCashPendingCollect > 0 ? ` • ₹${stats.clinicCashPendingCollect.toLocaleString('en-IN')} unmarked` : ` • ₹${doctor?.consultation_fee ?? 0}/visit`}
           </p>
         </div>
 
@@ -593,7 +667,7 @@ export default function DoctorEarningsView({
           </div>
 
           {ledgerTab === 'consultations' && (
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
               {[
                 { id: 'all', label: 'All Time' },
                 { id: 'month', label: 'This Month' },
@@ -612,6 +686,15 @@ export default function DoctorEarningsView({
                   {p.label}
                 </button>
               ))}
+              {ledgerItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:border-emerald-500/40 text-gray-700 dark:text-gray-200 font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download size={14} /> CSV
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -717,53 +800,93 @@ export default function DoctorEarningsView({
               </table>
             </div>
           )
-        ) : payoutHistory.length === 0 ? (
-          <div className="py-12 text-center">
-            <Receipt className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
-            <p className="text-base font-bold text-gray-700 dark:text-gray-300">No payouts settled yet</p>
-            <p className="text-sm text-gray-400 mt-1">
-              When OzoCare Admin transfers online-collected consultation fees to your UPI/Bank, UTR receipts appear here.
-            </p>
-          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 dark:border-white/5 text-xs uppercase tracking-wider text-gray-400">
-                  <th className="py-3 pr-4">Settled Date</th>
-                  <th className="py-3 pr-4">Consultations</th>
-                  <th className="py-3 pr-4">Method &amp; Destination</th>
-                  <th className="py-3 pr-4">UTR Reference</th>
-                  <th className="py-3 text-right">Net Settled</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                {payoutHistory.map((p) => (
-                  <tr key={p.id}>
-                    <td className="py-3.5 pr-4 text-gray-600 dark:text-gray-300">
-                      {new Date(p.created_at).toLocaleDateString('en-IN')}
-                    </td>
-                    <td className="py-3.5 pr-4 font-bold text-gray-900 dark:text-white">
-                      {p.appointment_ids?.length || 0} visits
-                    </td>
-                    <td className="py-3.5 pr-4 text-gray-500 dark:text-gray-400 uppercase text-xs font-bold">
-                      {p.payout_method?.replace('_', ' ')} • {p.payout_destination || 'Account'}
-                    </td>
-                    <td className="py-3.5 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {p.utr_reference}
-                    </td>
-                    <td className="py-3.5 text-right font-black text-gray-900 dark:text-white">
-                      ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
-                      {p.commission_amount > 0 && (
-                        <span className="block text-xs font-normal text-gray-400">
-                          Gross ₹{p.gross_amount} − ₹{p.commission_amount} fee
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-6">
+            {payoutRequests.length > 0 && (
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-black uppercase tracking-wider text-gray-400">
+                  Withdrawal Requests History ({payoutRequests.length})
+                </h4>
+                <div className="space-y-2">
+                  {payoutRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
+                    >
+                      <div>
+                        <p className="font-bold text-gray-900 dark:text-white">
+                          ₹{Number(req.requested_amount || 0).toLocaleString('en-IN')} • {req.payout_destination}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Requested {new Date(req.created_at).toLocaleDateString('en-IN')}
+                          {req.admin_note ? ` • Admin Note: ${req.admin_note}` : ''}
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase inline-flex items-center gap-1 self-start sm:self-center ${
+                        req.status === 'paid' || req.status === 'settled' || req.status === 'approved'
+                          ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                          : req.status === 'rejected'
+                          ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                          : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      }`}>
+                        {req.status === 'rejected' ? <XCircle size={12} /> : <CheckCircle2 size={12} />}
+                        {req.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {payoutHistory.length === 0 ? (
+              <div className="py-12 text-center">
+                <Receipt className="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+                <p className="text-base font-bold text-gray-700 dark:text-gray-300">No payouts settled yet</p>
+                <p className="text-sm text-gray-400 mt-1">
+                  When OzoCare Admin transfers online-collected consultation fees to your UPI/Bank, UTR receipts appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-100 dark:border-white/5 text-xs uppercase tracking-wider text-gray-400">
+                      <th className="py-3 pr-4">Settled Date</th>
+                      <th className="py-3 pr-4">Consultations</th>
+                      <th className="py-3 pr-4">Method &amp; Destination</th>
+                      <th className="py-3 pr-4">UTR Reference</th>
+                      <th className="py-3 text-right">Net Settled</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {payoutHistory.map((p) => (
+                      <tr key={p.id}>
+                        <td className="py-3.5 pr-4 text-gray-600 dark:text-gray-300">
+                          {new Date(p.created_at).toLocaleDateString('en-IN')}
+                        </td>
+                        <td className="py-3.5 pr-4 font-bold text-gray-900 dark:text-white">
+                          {p.appointment_ids?.length || 0} visits
+                        </td>
+                        <td className="py-3.5 pr-4 text-gray-500 dark:text-gray-400 uppercase text-xs font-bold">
+                          {p.payout_method?.replace('_', ' ')} • {p.payout_destination || 'Account'}
+                        </td>
+                        <td className="py-3.5 pr-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {p.utr_reference}
+                        </td>
+                        <td className="py-3.5 text-right font-black text-gray-900 dark:text-white">
+                          ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                          {p.commission_amount > 0 && (
+                            <span className="block text-xs font-normal text-gray-400">
+                              Gross ₹{p.gross_amount} − ₹{p.commission_amount} fee
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </div>

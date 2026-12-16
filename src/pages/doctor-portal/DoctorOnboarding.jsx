@@ -22,7 +22,7 @@ import {
   X
 } from 'lucide-react'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
-import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate } from '../../utils/medicalCouncils'
+import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../utils/medicalCouncils'
 import DoctorSpecialtyModal from './DoctorSpecialtyModal'
 import PortalSelect from './components/PortalSelect'
 import DoctorScheduleEditor from './components/DoctorScheduleEditor'
@@ -82,6 +82,11 @@ export default function DoctorOnboarding({
       }
       if (!onboardForm.city?.trim()) {
         toast.error('Please specify your operating city')
+        return
+      }
+      const phoneDigits = String(onboardForm.phone || '').replace(/\D/g, '')
+      if (phoneDigits.length < 10) {
+        toast.error('Please enter a valid 10-digit contact phone number')
         return
       }
     }
@@ -603,15 +608,38 @@ export default function DoctorOnboarding({
                 </button>
               </div>
 
-              <div className="relative group mt-2">
-                <Camera className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
-                <input
-                  type="url"
-                  placeholder="Or paste custom photo URL (optional)"
-                  value={onboardForm.avatar_url}
-                  onChange={(e) => setOnboardForm({ ...onboardForm, avatar_url: e.target.value })}
-                  className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3 pl-11 pr-4 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                />
+              <div className="relative group mt-2 flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Camera className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none z-10" />
+                  <input
+                    type="url"
+                    placeholder="Or paste custom photo URL (optional)"
+                    value={onboardForm.avatar_url}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, avatar_url: e.target.value })}
+                    className="w-full bg-gray-50/90 dark:bg-[#121220]/90 border border-gray-200 dark:border-[#1e1e35] rounded-2xl py-3 pl-11 pr-4 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                  />
+                </div>
+                <label className="px-3.5 py-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer shrink-0 hover:bg-emerald-100">
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        const url = await uploadDoctorImageAsset(file, 'avatar')
+                        setOnboardForm((prev) => ({ ...prev, avatar_url: url }))
+                        toast.success('Profile photo uploaded!')
+                      } catch (err) {
+                        toast.error(err.message || 'Upload failed')
+                      } finally {
+                        e.target.value = ''
+                      }
+                    }}
+                  />
+                </label>
               </div>
             </div>
 

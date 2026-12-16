@@ -20,11 +20,13 @@ import {
   ChevronRight,
   TrendingUp,
   ExternalLink,
-  Home
+  Home,
+  LogOut
 } from 'lucide-react'
 import { useDoctorStore } from '../../stores/doctorStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useThemeStore } from '../../stores/themeStore'
+import { supabase } from '../../lib/supabase'
 import DoctorTeleconsultWorkstation from '../../components/care/DoctorTeleconsultWorkstation'
 import DoctorPortalBackground from './DoctorPortalBackground'
 import DoctorOnboarding from './DoctorOnboarding'
@@ -34,12 +36,12 @@ import PrescriptionsVaultView from './views/PrescriptionsVaultView'
 import DoctorEarningsView from './views/DoctorEarningsView'
 import DoctorProfileView from './views/DoctorProfileView'
 import WriteRxModal from './components/WriteRxModal'
-import { parseScheduleFromDoctor, serializeScheduleForDb } from '../../utils/doctorSchedule'
+import { parseScheduleFromDoctor, serializeScheduleForDb, getTodayISTDate } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const { user, signOut } = useAuthStore()
   const { theme, toggleTheme } = useThemeStore()
   const {
     doctor,
@@ -66,12 +68,14 @@ export default function DoctorDashboard() {
     savePayoutAccount,
     requestDoctorPayout,
     markClinicFeeCollected,
-    isLoading
+    isLoading,
+    isSavingProfile
   } = useDoctorStore()
 
   const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'queue' | 'history' | 'earnings' | 'profile'
   const [activeQueueFilter, setActiveQueueFilter] = useState('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [queueSearchQuery, setQueueSearchQuery] = useState('')
+  const [rxSearchQuery, setRxSearchQuery] = useState('')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [activeTeleconsultAppointment, setActiveTeleconsultAppointment] = useState(null)
 
@@ -99,9 +103,12 @@ export default function DoctorDashboard() {
 
   // Rx Modal State
   const [selectedAppointmentForRx, setSelectedAppointmentForRx] = useState(null)
+  const [editingRxRecord, setEditingRxRecord] = useState(null)
   const [rxDiagnosis, setRxDiagnosis] = useState('')
   const [rxAdvice, setRxAdvice] = useState('')
   const [rxFollowUpDate, setRxFollowUpDate] = useState('')
+  const [rxVitals, setRxVitals] = useState({ bp: '', pulse: '', temp: '', spo2: '', weight: '' })
+  const [rxInvestigations, setRxInvestigations] = useState([])
   const [rxMedicines, setRxMedicines] = useState([
     { name: '', dosage: '1-0-1', duration: '5 Days', instructions: 'After food' }
   ])
@@ -112,11 +119,21 @@ export default function DoctorDashboard() {
   const [editTeleconsultFee, setEditTeleconsultFee] = useState('')
   const [editClinicName, setEditClinicName] = useState('')
   const [editClinicAddress, setEditClinicAddress] = useState('')
+  const [editCity, setEditCity] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editQualification, setEditQualification] = useState('')
+  const [editSpecialtySlug, setEditSpecialtySlug] = useState('general-physician')
+  const [editExperienceYears, setEditExperienceYears] = useState('')
+  const [editBio, setEditBio] = useState('')
+  const [editLanguages, setEditLanguages] = useState(['Hindi', 'English'])
+  const [editAvatarUrl, setEditAvatarUrl] = useState('')
+  const [editSignatureUrl, setEditSignatureUrl] = useState('')
+  const [editBlockedDates, setEditBlockedDates] = useState([])
+  const [editRegNumber, setEditRegNumber] = useState('')
   const [editSchedule, setEditSchedule] = useState(() => parseScheduleFromDoctor(null))
   const [editCouncilState, setEditCouncilState] = useState('Bihar')
   const [editHprId, setEditHprId] = useState('')
   const [editCertificateUrl, setEditCertificateUrl] = useState('')
-  const [isSavingProfile, setIsSavingProfile] = useState(false)
 
   useEffect(() => {
     fetchDoctorProfile().then((doc) => {
@@ -125,32 +142,72 @@ export default function DoctorDashboard() {
         setEditTeleconsultFee(doc.teleconsult_fee ?? doc.consultation_fee ?? 450)
         setEditClinicName(doc.clinic_name || '')
         setEditClinicAddress(doc.clinic_address || '')
+        setEditCity(doc.city || '')
+        setEditPhone(doc.phone || '')
+        setEditQualification(doc.qualification || '')
+        setEditSpecialtySlug(doc.specialty_slug || 'general-physician')
+        setEditExperienceYears(doc.experience_years ?? '')
+        setEditBio(doc.bio || '')
+        setEditLanguages(Array.isArray(doc.languages) && doc.languages.length > 0 ? doc.languages : ['Hindi', 'English'])
+        setEditAvatarUrl(doc.avatar_url || '')
+        setEditSignatureUrl(doc.signature_url || '')
+        setEditBlockedDates(Array.isArray(doc.blocked_dates) ? doc.blocked_dates : [])
+        setEditRegNumber(doc.council_registration_number || doc.registration_number || '')
         setEditSchedule(parseScheduleFromDoctor(doc))
         setEditCouncilState(doc.council_state || 'Bihar')
         setEditHprId(doc.hpr_id || '')
         setEditCertificateUrl(doc.council_certificate_url || '')
       }
     })
-  }, [])
+  }, [user?.id])
 
   useEffect(() => {
-    if (doctor) {
+    if (doctor?.id) {
       fetchAppointments()
       fetchIssuedPrescriptions()
       fetchPayoutData()
     }
-  }, [doctor])
+  }, [doctor?.id])
 
-  // Real-time polling fallback / refresh every 15s for queue
+  // Real-time Postgres push + 15s polling fallback for queue
   useEffect(() => {
+    if (!doctor?.id) return
+
+    const channel = supabase
+      .channel(`doctor_queue_${doctor.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'care_appointments', filter: `doctor_id=eq.${doctor.id}` },
+        (payload) => {
+          fetchAppointments()
+          const pName = payload?.new?.patient_name
+          const tok = payload?.new?.token_number
+          if (pName) {
+            toast.success(`New patient booked: ${pName}${tok ? ` (Token #${tok})` : ''}`, { duration: 5000 })
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'care_appointments', filter: `doctor_id=eq.${doctor.id}` },
+        () => {
+          fetchAppointments()
+        }
+      )
+      .subscribe()
+
     const interval = setInterval(() => {
-      if (doctor) fetchAppointments()
+      fetchAppointments()
     }, 15000)
-    return () => clearInterval(interval)
-  }, [doctor])
+
+    return () => {
+      supabase.removeChannel(channel)
+      clearInterval(interval)
+    }
+  }, [doctor?.id])
 
   const { activeQueueCount, todayRevenue, totalRevenue } = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = getTodayISTDate()
     let activeCount = 0
     let todayRev = 0
     let totalRev = 0
@@ -197,13 +254,49 @@ export default function DoctorDashboard() {
   }
 
   const handleOpenRxModal = (apt) => {
+    setEditingRxRecord(null)
     setSelectedAppointmentForRx(apt)
     setRxDiagnosis(apt.symptoms ? `Observation for: ${apt.symptoms}` : 'General Examination')
     setRxAdvice('Take complete rest, drink plenty of warm fluids.')
     setRxFollowUpDate('')
+    setRxVitals({ bp: '', pulse: '', temp: '', spo2: '', weight: '' })
+    setRxInvestigations([])
     setRxMedicines([
-      { name: 'Paracetamol 650mg', dosage: '1-0-1', duration: '3 Days', instructions: 'After meals' }
+      { name: 'Paracetamol 650mg (Dolo 650)', dosage: '1-0-1', duration: '3 Days', instructions: 'After food' }
     ])
+  }
+
+  const handleOpenAmendRx = (rx) => {
+    const apt = appointments.find((a) => a.id === rx.appointment_id) || {
+      id: rx.appointment_id,
+      patient_name: rx.patient_name,
+      token_number: rx.care_appointments?.token_number || '-',
+      symptoms: rx.care_appointments?.symptoms || ''
+    }
+    setEditingRxRecord(rx)
+    setSelectedAppointmentForRx(apt)
+    setRxDiagnosis(rx.diagnosis || '')
+    setRxAdvice(rx.general_advice || '')
+    setRxFollowUpDate(rx.follow_up_date || '')
+    setRxVitals(rx.vitals || { bp: '', pulse: '', temp: '', spo2: '', weight: '' })
+    setRxInvestigations(Array.isArray(rx.investigations) ? rx.investigations : [])
+    setRxMedicines(
+      Array.isArray(rx.medicines) && rx.medicines.length > 0
+        ? rx.medicines.map((m) => ({
+            name: m.name || '',
+            dosage: m.dosage || '1-0-1',
+            duration: m.duration || '5 Days',
+            instructions: m.instructions || 'After food'
+          }))
+        : [{ name: '', dosage: '1-0-1', duration: '5 Days', instructions: 'After food' }]
+    )
+  }
+
+  const handleApplyRxTemplate = (tpl) => {
+    setRxDiagnosis(tpl.diagnosis)
+    setRxMedicines(tpl.medicines.map((m) => ({ ...m })))
+    setRxAdvice(tpl.advice)
+    toast.success(`Applied "${tpl.label}" preset`)
   }
 
   const handleSubmitRx = async (e) => {
@@ -219,19 +312,26 @@ export default function DoctorDashboard() {
       return
     }
 
+    const cleanVitals = Object.fromEntries(
+      Object.entries(rxVitals || {}).filter(([, v]) => String(v || '').trim().length > 0)
+    )
+
     setIsSubmittingRx(true)
     const rxPayload = {
       diagnosis: rxDiagnosis.trim(),
       medicines: validMedicines,
       general_advice: rxAdvice.trim(),
-      follow_up_date: rxFollowUpDate || null
+      follow_up_date: rxFollowUpDate || null,
+      vitals: Object.keys(cleanVitals).length > 0 ? cleanVitals : null,
+      investigations: Array.isArray(rxInvestigations) ? rxInvestigations : []
     }
 
-    const res = await createPrescription(selectedAppointmentForRx, rxPayload)
+    const res = await createPrescription(selectedAppointmentForRx, rxPayload, editingRxRecord?.id || null)
     setIsSubmittingRx(false)
 
     if (res) {
       setSelectedAppointmentForRx(null)
+      setEditingRxRecord(null)
       fetchAppointments()
       fetchIssuedPrescriptions()
     }
@@ -239,20 +339,32 @@ export default function DoctorDashboard() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault()
-    setIsSavingProfile(true)
     const { available_days, timing_slots } = serializeScheduleForDb(editSchedule)
-    await updateDoctorProfile({
-      consultation_fee: parseInt(editFee, 10) || 0,
-      teleconsult_fee: parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0,
+    const updatePayload = {
+      consultation_fee: Math.max(0, parseInt(editFee, 10) || 0),
+      teleconsult_fee: Math.max(0, parseInt(editTeleconsultFee, 10) || parseInt(editFee, 10) || 0),
       clinic_name: editClinicName,
       clinic_address: editClinicAddress,
+      city: editCity.trim() || doctor?.city,
+      phone: editPhone.trim() || doctor?.phone,
+      qualification: editQualification.trim() || doctor?.qualification,
+      specialty_slug: editSpecialtySlug || doctor?.specialty_slug,
+      experience_years: Math.max(0, parseInt(editExperienceYears, 10) || 0),
+      bio: editBio.trim() || null,
+      languages: Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English'],
+      avatar_url: editAvatarUrl.trim() || null,
+      signature_url: editSignatureUrl.trim() || null,
+      blocked_dates: Array.isArray(editBlockedDates) ? editBlockedDates : [],
       available_days,
       timing_slots,
       council_state: editCouncilState || 'Bihar',
       hpr_id: editHprId.trim() || null,
       council_certificate_url: editCertificateUrl.trim() || null
-    })
-    setIsSavingProfile(false)
+    }
+    if (!doctor?.is_verified && editRegNumber.trim()) {
+      updatePayload.council_registration_number = editRegNumber.trim()
+    }
+    await updateDoctorProfile(updatePayload)
   }
 
   const handleStartTeleconsult = (apt) => {
@@ -277,19 +389,20 @@ export default function DoctorDashboard() {
     try {
       const { schedule: onboardSchedule, ...restOnboardForm } = onboardForm
       const { available_days, timing_slots } = serializeScheduleForDb(onboardSchedule)
+      const normalizedName = formatDoctorName(onboardForm.full_name) || onboardForm.full_name.trim()
       const res = await onboardDoctor({
         ...restOnboardForm,
-        full_name: onboardForm.full_name.startsWith('Dr.') ? onboardForm.full_name : `Dr. ${onboardForm.full_name}`,
-        experience_years: parseInt(onboardForm.experience_years, 10) || 0,
-        consultation_fee: parseInt(onboardForm.consultation_fee, 10) || 0,
-        teleconsult_fee: parseInt(onboardForm.teleconsult_fee, 10) || 0,
+        full_name: normalizedName,
+        experience_years: Math.max(0, parseInt(onboardForm.experience_years, 10) || 0),
+        consultation_fee: Math.max(0, parseInt(onboardForm.consultation_fee, 10) || 0),
+        teleconsult_fee: Math.max(0, parseInt(onboardForm.teleconsult_fee, 10) || 0),
         rating: 5.0,
         total_patients_consulted: 0,
         available_days,
         timing_slots
       })
       if (res) {
-        toast.success('Doctor practice registered and activated!')
+        toast.success('Application submitted! Pending NMC verification by OzoCare Admin.')
       }
     } finally {
       setIsOnboarding(false)
@@ -572,8 +685,12 @@ export default function DoctorDashboard() {
         {/* Doctor Profile & Duty Status Card */}
         <div className="p-4 border-b border-gray-200 dark:border-white/5 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-base uppercase shrink-0">
-              {(doctor?.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)}
+            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-base uppercase shrink-0 overflow-hidden">
+              {doctor?.avatar_url ? (
+                <img src={doctor.avatar_url} alt={displayName} className="w-full h-full object-cover" />
+              ) : (
+                (doctor?.full_name || 'D').replace(/^Dr\.?\s*/i, '').charAt(0)
+              )}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-base font-bold truncate text-gray-900 dark:text-white">{displayName}</p>
@@ -667,6 +784,17 @@ export default function DoctorDashboard() {
             <Home className="w-4 h-4 text-gray-500" />
             <span>Back to OZO Home</span>
           </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut?.()
+              navigate('/care')
+            }}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 transition-all text-sm font-bold cursor-pointer text-left"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
 
@@ -804,19 +932,26 @@ export default function DoctorDashboard() {
                 appointments={appointments}
                 activeQueueFilter={activeQueueFilter}
                 setActiveQueueFilter={setActiveQueueFilter}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
+                searchQuery={queueSearchQuery}
+                setSearchQuery={setQueueSearchQuery}
                 onUpdateStatus={updateAppointmentStatus}
                 onStartTeleconsult={handleStartTeleconsult}
                 onOpenRxModal={handleOpenRxModal}
+                onMarkClinicCollected={markClinicFeeCollected}
+                onViewIssuedRx={(rx) => {
+                  setRxSearchQuery(rx.patient_name || '')
+                  setActiveTab('history')
+                }}
               />
             )}
 
             {activeTab === 'history' && (
               <PrescriptionsVaultView
+                doctor={doctor}
                 issuedPrescriptions={issuedPrescriptions}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
+                searchQuery={rxSearchQuery}
+                setSearchQuery={setRxSearchQuery}
+                onAmendRx={handleOpenAmendRx}
               />
             )}
 
@@ -850,6 +985,28 @@ export default function DoctorDashboard() {
                 setEditClinicName={setEditClinicName}
                 editClinicAddress={editClinicAddress}
                 setEditClinicAddress={setEditClinicAddress}
+                editCity={editCity}
+                setEditCity={setEditCity}
+                editPhone={editPhone}
+                setEditPhone={setEditPhone}
+                editQualification={editQualification}
+                setEditQualification={setEditQualification}
+                editSpecialtySlug={editSpecialtySlug}
+                setEditSpecialtySlug={setEditSpecialtySlug}
+                editExperienceYears={editExperienceYears}
+                setEditExperienceYears={setEditExperienceYears}
+                editBio={editBio}
+                setEditBio={setEditBio}
+                editLanguages={editLanguages}
+                setEditLanguages={setEditLanguages}
+                editAvatarUrl={editAvatarUrl}
+                setEditAvatarUrl={setEditAvatarUrl}
+                editSignatureUrl={editSignatureUrl}
+                setEditSignatureUrl={setEditSignatureUrl}
+                editBlockedDates={editBlockedDates}
+                setEditBlockedDates={setEditBlockedDates}
+                editRegNumber={editRegNumber}
+                setEditRegNumber={setEditRegNumber}
                 editSchedule={editSchedule}
                 setEditSchedule={setEditSchedule}
                 editCouncilState={editCouncilState}
@@ -869,18 +1026,27 @@ export default function DoctorDashboard() {
       {/* Digital Prescription (Rx) Writer Modal */}
       <WriteRxModal
         appointment={selectedAppointmentForRx}
+        editingRx={editingRxRecord}
         rxDiagnosis={rxDiagnosis}
         setRxDiagnosis={setRxDiagnosis}
         rxMedicines={rxMedicines}
         onAddMedicineRow={handleAddMedicineRow}
         onMedicineChange={handleMedicineChange}
         onRemoveMedicineRow={handleRemoveMedicineRow}
+        onApplyTemplate={handleApplyRxTemplate}
+        rxVitals={rxVitals}
+        setRxVitals={setRxVitals}
+        rxInvestigations={rxInvestigations}
+        setRxInvestigations={setRxInvestigations}
         rxAdvice={rxAdvice}
         setRxAdvice={setRxAdvice}
         rxFollowUpDate={rxFollowUpDate}
         setRxFollowUpDate={setRxFollowUpDate}
         isSubmittingRx={isSubmittingRx}
-        onClose={() => setSelectedAppointmentForRx(null)}
+        onClose={() => {
+          setSelectedAppointmentForRx(null)
+          setEditingRxRecord(null)
+        }}
         onSubmit={handleSubmitRx}
       />
 

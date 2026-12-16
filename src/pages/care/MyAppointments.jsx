@@ -73,7 +73,7 @@ export default function MyAppointments() {
 
   const handleCancel = async (id) => {
     if (window.confirm('Are you sure you want to cancel this appointment token?')) {
-      await cancelAppointment(id)
+      await cancelAppointment(id, searchPhone?.trim() || null)
     }
   }
 

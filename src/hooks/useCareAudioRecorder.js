@@ -21,11 +21,18 @@ function pickSupportedAudioMime() {
  * into a compact (~24 kbps, ~180 KB/min) audio recording and uploads it securely
  * via the `care-recording` Edge Function into private `care-recordings` storage.
  */
-export function useCareAudioRecorder({ appointmentId, localStream, remoteStream, isConnected }) {
+export function useCareAudioRecorder({
+  appointmentId,
+  localStream,
+  remoteStream,
+  isConnected,
+  connectionState = 'initializing'
+}) {
   const [isRecording, setIsRecording] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [recordingStatus, setRecordingStatus] = useState('idle') // 'idle' | 'recording' | 'uploading' | 'saved' | 'error'
   const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [recordingError, setRecordingError] = useState(null)
 
   const audioCtxRef = useRef(null)
   const destNodeRef = useRef(null)
@@ -36,6 +43,8 @@ export function useCareAudioRecorder({ appointmentId, localStream, remoteStream,
   const startedAtRef = useRef(null)
   const timerRef = useRef(null)
   const hasUploadedRef = useRef(false)
+  const lastFailedBlobRef = useRef(null)
+  const lastDurationRef = useRef(0)
 
   const attachAudioStreamTracks = useCallback((stream) => {
     const ctx = audioCtxRef.current
@@ -186,6 +195,9 @@ export function useCareAudioRecorder({ appointmentId, localStream, remoteStream,
 
     setIsUploading(true)
     setRecordingStatus('uploading')
+    setRecordingError(null)
+    lastFailedBlobRef.current = blob
+    lastDurationRef.current = elapsedSec
 
     try {
       const cleanMime = String(mimeTypeRef.current || 'audio/webm').split(';')[0].trim()
@@ -196,16 +208,51 @@ export function useCareAudioRecorder({ appointmentId, localStream, remoteStream,
         durationSec: elapsedSec
       })
 
+      lastFailedBlobRef.current = null
       setRecordingStatus('saved')
       return true
     } catch (err) {
       console.error('[CareAudioRecorder] Upload error:', err)
+      setRecordingError(err?.message || 'Recording upload failed')
       setRecordingStatus('error')
       return false
     } finally {
       setIsUploading(false)
     }
   }, [appointmentId, recordingSeconds, cleanupAudioContext])
+
+  const retryUploadRecording = useCallback(async () => {
+    const blob = lastFailedBlobRef.current
+    if (!blob || !appointmentId) return false
+    setIsUploading(true)
+    setRecordingStatus('uploading')
+    setRecordingError(null)
+    try {
+      const cleanMime = String(mimeTypeRef.current || 'audio/webm').split(';')[0].trim()
+      await uploadConsultationRecording({
+        appointmentId,
+        blob,
+        mimeType: cleanMime,
+        durationSec: lastDurationRef.current || 1
+      })
+      lastFailedBlobRef.current = null
+      setRecordingStatus('saved')
+      return true
+    } catch (err) {
+      setRecordingError(err?.message || 'Retry failed')
+      setRecordingStatus('error')
+      return false
+    } finally {
+      setIsUploading(false)
+    }
+  }, [appointmentId])
+
+  // Auto-upload if patient ends the call or connection fails mid-session
+  useEffect(() => {
+    if ((connectionState === 'ended' || connectionState === 'failed') && isRecording && !hasUploadedRef.current) {
+      stopAndUploadRecording()
+    }
+  }, [connectionState, isRecording, stopAndUploadRecording])
 
   // Safety cleanup on unmount
   useEffect(() => {
@@ -227,6 +274,8 @@ export function useCareAudioRecorder({ appointmentId, localStream, remoteStream,
     isUploading,
     recordingStatus,
     recordingSeconds,
-    stopAndUploadRecording
+    recordingError,
+    stopAndUploadRecording,
+    retryUploadRecording
   }
 }

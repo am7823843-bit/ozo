@@ -1,9 +1,20 @@
 import { supabase, supabaseAdmin } from '../lib/supabase'
 
 export const PRIMARY_STORAGE_LIMIT_BYTES = 200 * 1024 * 1024 // 200 MB cap on primary Supabase
+export const CARE_VAULT_ORIGIN =
+  import.meta.env.VITE_CARE_VAULT_SUPABASE_URL || 'https://kxcfxuzphhppeifelizw.supabase.co'
 export const CARE_VAULT_EDGE_URL =
   import.meta.env.VITE_CARE_VAULT_URL ||
-  'https://kxcfxuzphhppeifelizw.supabase.co/functions/v1/care-vault'
+  `${CARE_VAULT_ORIGIN}/functions/v1/care-vault`
+export const CARE_VAULT_PROXY_PREFIX = '/api/proxy/__vault'
+
+function toVaultProxyUrl(directUrl) {
+  if (!directUrl || typeof directUrl !== 'string') return directUrl
+  if (directUrl.startsWith(CARE_VAULT_ORIGIN)) {
+    return `${CARE_VAULT_PROXY_PREFIX}${directUrl.slice(CARE_VAULT_ORIGIN.length)}`
+  }
+  return directUrl
+}
 
 async function getCallerAuthHeaders() {
   const headers = { 'Content-Type': 'application/json' }
@@ -24,9 +35,21 @@ async function getCallerAuthHeaders() {
   return headers
 }
 
+async function fetchWithVaultProxyFallback(url, init) {
+  try {
+    return await fetch(url, init)
+  } catch (err) {
+    const proxyUrl = toVaultProxyUrl(url)
+    if (proxyUrl && proxyUrl !== url) {
+      return await fetch(proxyUrl, init)
+    }
+    throw err
+  }
+}
+
 async function invokeVault(payload) {
   const headers = await getCallerAuthHeaders()
-  const res = await fetch(CARE_VAULT_EDGE_URL, {
+  const res = await fetchWithVaultProxyFallback(CARE_VAULT_EDGE_URL, {
     method: 'POST',
     headers,
     body: JSON.stringify(payload)
@@ -39,15 +62,29 @@ async function invokeVault(payload) {
 }
 
 async function uploadBlobToSignedUrl(signedUrl, blob) {
-  const form = new FormData()
-  form.append('cacheControl', '3600')
-  form.append('', blob)
+  const makeForm = () => {
+    const form = new FormData()
+    form.append('cacheControl', '3600')
+    form.append('', blob)
+    return form
+  }
 
-  const res = await fetch(signedUrl, {
-    method: 'PUT',
-    headers: { 'x-upsert': 'true' },
-    body: form
-  })
+  let res
+  try {
+    res = await fetch(signedUrl, {
+      method: 'PUT',
+      headers: { 'x-upsert': 'true' },
+      body: makeForm()
+    })
+  } catch {
+    const proxied = toVaultProxyUrl(signedUrl)
+    if (proxied === signedUrl) throw new Error('Signed upload network error')
+    res = await fetch(proxied, {
+      method: 'PUT',
+      headers: { 'x-upsert': 'true' },
+      body: makeForm()
+    })
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')

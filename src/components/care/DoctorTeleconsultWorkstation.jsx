@@ -8,7 +8,9 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWebRTC } from '../../hooks/useWebRTC'
 import { useCareAudioRecorder } from '../../hooks/useCareAudioRecorder'
+import { useNetworkQuality } from '../../hooks/useNetworkQuality'
 import { useDoctorStore } from '../../stores/doctorStore'
+import { getTodayISTDate } from '../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 const DOSAGE_PRESETS = [
@@ -54,7 +56,8 @@ export default function DoctorTeleconsultWorkstation({
   onClose, 
   onPrescriptionIssued 
 }) {
-  const { createPrescription, doctor } = useDoctorStore()
+  const { createPrescription, saveClinicalNotes, saveCallTelemetry, doctor } = useDoctorStore()
+  const { isOnline, isLowNetwork, effectiveType } = useNetworkQuality()
 
   const [activeSideTab, setActiveSideTab] = useState('records') // 'records' | 'rx' | 'notes'
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -68,6 +71,8 @@ export default function DoctorTeleconsultWorkstation({
       ? `Evaluation for: ${appointment.symptoms || appointment.symptoms_description}` 
       : ''
   )
+  const [vitals, setVitals] = useState({ bp: '', pulse: '', temp: '', spo2: '', weight: '' })
+  const [investigationsInput, setInvestigationsInput] = useState('')
   const [generalAdvice, setGeneralAdvice] = useState('')
   const [followUpDate, setFollowUpDate] = useState('')
   const [medicines, setMedicines] = useState([
@@ -76,8 +81,10 @@ export default function DoctorTeleconsultWorkstation({
   const [isSubmittingRx, setIsSubmittingRx] = useState(false)
   const [rxIssuedSuccess, setRxIssuedSuccess] = useState(false)
 
-  // Clinical Notes State
-  const [clinicalNotes, setClinicalNotes] = useState('')
+  // Clinical Notes State (preloaded & saved to DB)
+  const [clinicalNotes, setClinicalNotes] = useState(appointment?.doctor_notes || '')
+  const [isSavingNotes, setIsSavingNotes] = useState(false)
+  const [notesSavedAt, setNotesSavedAt] = useState(null)
 
   // Video Stream Elements Ref
   const localVideoRef = useRef(null)
@@ -107,6 +114,8 @@ export default function DoctorTeleconsultWorkstation({
 
   const roomId = appointment?.meeting_room_id || `care-room-${appointment?.appointment_number?.toLowerCase() || appointment?.id}`
 
+  const cleanDoctorName = (doctor?.full_name || 'Practitioner').replace(/^Dr\.?\s*/i, '').trim()
+
   const {
     localStream,
     remoteStream,
@@ -114,39 +123,68 @@ export default function DoctorTeleconsultWorkstation({
     isAudioMuted,
     isVideoDisabled,
     isScreenSharing,
+    callDuration,
     formattedDuration,
     errorMessage,
     peerName,
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
+    reconnectCall,
     endCall
   } = useWebRTC({
     roomId,
     isInitiator: true, // Doctor creates the SDP offer
-    userName: `Dr. ${doctor?.full_name || 'Practitioner'}`
+    userName: `Dr. ${cleanDoctorName}`
   })
 
   const {
     isRecording,
     isUploading: isSavingRecording,
     recordingStatus,
-    stopAndUploadRecording
+    recordingError,
+    stopAndUploadRecording,
+    retryUploadRecording
   } = useCareAudioRecorder({
     appointmentId: appointment?.id,
     localStream,
     remoteStream,
-    isConnected: connectionState === 'connected'
+    isConnected: connectionState === 'connected',
+    connectionState
   })
+
+  useEffect(() => {
+    if (!appointment?.id) return
+    if (connectionState === 'connected') {
+      saveCallTelemetry(appointment.id, 'connected')
+    } else if (connectionState === 'ended') {
+      saveCallTelemetry(appointment.id, 'ended', callDuration)
+    }
+  }, [connectionState, appointment?.id])
+
+  const handleSaveNotes = async () => {
+    if (!appointment?.id) return
+    setIsSavingNotes(true)
+    const ok = await saveClinicalNotes(appointment.id, clinicalNotes)
+    setIsSavingNotes(false)
+    if (ok) {
+      setNotesSavedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }))
+      toast.success('Clinical notes saved to patient record')
+    }
+  }
 
   const handleConcludeAndArchive = async () => {
     setShowEndCallModal(false)
+    if (clinicalNotes.trim() && clinicalNotes !== (appointment?.doctor_notes || '')) {
+      saveClinicalNotes(appointment.id, clinicalNotes)
+    }
     if (isRecording || recordingStatus === 'recording') {
       const saved = await stopAndUploadRecording()
       if (saved) {
         toast.success('Consultation audio archived securely in OzoCare Vault')
       }
     }
+    await saveCallTelemetry(appointment.id, 'ended', callDuration)
     endCall()
     onClose()
   }
@@ -157,9 +195,9 @@ export default function DoctorTeleconsultWorkstation({
   }
 
   const copyPatientLink = () => {
-    const link = `${window.location.origin}/care/my-appointments`
+    const link = `${window.location.origin}/care/room/${appointment.id}`
     navigator.clipboard.writeText(link)
-    toast.success('Patient consultation link copied!')
+    toast.success('Direct patient video room link copied!')
   }
 
   // Attach local stream to video tag
@@ -231,17 +269,26 @@ export default function DoctorTeleconsultWorkstation({
 
     setIsSubmittingRx(true)
     try {
+      const cleanVitals = Object.fromEntries(
+        Object.entries(vitals).filter(([, v]) => String(v || '').trim().length > 0)
+      )
+      const parsedInvestigations = investigationsInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+
       const rxPayload = {
         diagnosis: diagnosis.trim(),
         medicines: validMeds,
         general_advice: generalAdvice.trim(),
-        follow_up_date: followUpDate || null
+        follow_up_date: followUpDate || null,
+        vitals: Object.keys(cleanVitals).length > 0 ? cleanVitals : null,
+        investigations: parsedInvestigations
       }
 
       const res = await createPrescription(appointment, rxPayload)
       if (res) {
         setRxIssuedSuccess(true)
-        toast.success(`Digital Rx successfully issued to ${appointment.patient_name}!`)
         if (onPrescriptionIssued) onPrescriptionIssued(res)
       }
     } catch (err) {
@@ -293,7 +340,12 @@ export default function DoctorTeleconsultWorkstation({
         </div>
 
         {/* Call Timer & Status Indicator */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {!isOnline || isLowNetwork ? (
+            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
+              <span>{!isOnline ? 'Offline' : `Slow Net (${effectiveType || '2g'})`}</span>
+            </div>
+          ) : null}
           {isRecording && (
             <div
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold"
@@ -308,6 +360,26 @@ export default function DoctorTeleconsultWorkstation({
               <RefreshCw size={12} className="animate-spin" />
               <span>Saving Audio...</span>
             </div>
+          )}
+          {recordingError && !isSavingRecording && (
+            <button
+              type="button"
+              onClick={retryUploadRecording}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+              title={recordingError}
+            >
+              <RefreshCw size={11} /> Retry Audio Save
+            </button>
+          )}
+          {(connectionState === 'disconnected' || connectionState === 'failed') && (
+            <button
+              type="button"
+              onClick={reconnectCall}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+              title="Retry WebRTC ICE connection"
+            >
+              <RefreshCw size={11} /> Reconnect
+            </button>
           )}
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/80 shadow-inner">
             <div className={`w-2 h-2 rounded-full shrink-0 ${
@@ -351,8 +423,8 @@ export default function DoctorTeleconsultWorkstation({
       {/* 2. DUAL PANEL WORKSPACE BODY */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         
-        {/* LEFT STAGE: WEBRTC VIDEO STAGE (65% width) */}
-        <div className="flex-1 bg-[#090d14] relative flex flex-col justify-between overflow-hidden p-3 sm:p-5">
+        {/* LEFT STAGE: WEBRTC VIDEO STAGE (65% width desktop, fixed mobile top half) */}
+        <div className="h-[44vh] lg:h-auto lg:flex-1 bg-[#090d14] relative flex flex-col justify-between overflow-hidden p-3 sm:p-5 shrink-0 lg:shrink">
           
           {/* Main Remote Video (Patient) & Overlay Stage */}
           <div 
@@ -523,7 +595,7 @@ export default function DoctorTeleconsultWorkstation({
         </div>
 
         {/* RIGHT INTERACTIVE PANEL (35% width, Tabbed: Records | Rx Studio | Notes) */}
-        <div className="w-full lg:w-[440px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col shrink-0">
+        <div className="flex-1 lg:flex-none w-full lg:w-[440px] min-h-0 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col">
           
           {/* Sub Navigation Segmented Tabs */}
           <div className="p-2.5 bg-slate-950/70 border-b border-slate-800/80 flex gap-1.5 shrink-0">
@@ -693,6 +765,28 @@ export default function DoctorTeleconsultWorkstation({
                   className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm placeholder-slate-400 transition-all shadow-inner"
                   required
                 />
+              </div>
+
+              {/* Vitals Strip (Optional) */}
+              <div className="grid grid-cols-5 gap-1.5">
+                {[
+                  { key: 'bp', label: 'BP', ph: '120/80' },
+                  { key: 'pulse', label: 'Pulse', ph: '76' },
+                  { key: 'temp', label: 'Temp°F', ph: '98.6' },
+                  { key: 'spo2', label: 'SpO2%', ph: '99' },
+                  { key: 'weight', label: 'Wt kg', ph: '68' }
+                ].map((v) => (
+                  <div key={v.key}>
+                    <label className="text-[10px] font-bold text-slate-400 block mb-1">{v.label}</label>
+                    <input
+                      type="text"
+                      placeholder={v.ph}
+                      value={vitals[v.key]}
+                      onChange={(e) => setVitals((prev) => ({ ...prev, [v.key]: e.target.value }))}
+                      className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                ))}
               </div>
 
               {/* Medicines List */}
@@ -899,11 +993,24 @@ export default function DoctorTeleconsultWorkstation({
                 </div>
               </div>
 
+              {/* Lab Investigations & Follow-Up */}
+              <div>
+                <label className="font-bold text-slate-200 text-sm block mb-1.5">Lab Tests / Investigations Advised (comma separated)</label>
+                <input
+                  type="text"
+                  value={investigationsInput}
+                  onChange={(e) => setInvestigationsInput(e.target.value)}
+                  placeholder="e.g. CBC, CRP, Urine R/M, Chest X-Ray"
+                  className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm placeholder-slate-400"
+                />
+              </div>
+
               {/* Follow Up Date */}
               <div>
                 <label className="font-bold text-slate-200 text-sm block mb-1.5">Recommended Follow-up (Optional)</label>
                 <input 
                   type="date"
+                  min={getTodayISTDate()}
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
                   className="w-full bg-slate-800/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm cursor-pointer shadow-inner"
@@ -934,9 +1041,14 @@ export default function DoctorTeleconsultWorkstation({
           {/* TAB 3: CLINICAL NOTES */}
           {activeSideTab === 'notes' && (
             <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
-              <div>
-                <h4 className="font-bold text-white text-base">Private Clinical Notes</h4>
-                <p className="text-xs sm:text-sm text-slate-400">Doctor internal remarks for this case.</p>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-bold text-white text-base">Private Clinical Notes</h4>
+                  <p className="text-xs sm:text-sm text-slate-400">Saved securely on this appointment (doctor-only).</p>
+                </div>
+                {notesSavedAt && (
+                  <span className="text-xs text-emerald-400 font-semibold">Saved {notesSavedAt}</span>
+                )}
               </div>
 
               <textarea 
@@ -949,10 +1061,11 @@ export default function DoctorTeleconsultWorkstation({
 
               <button
                 type="button"
-                onClick={() => toast.success('Clinical notes saved locally')}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm"
+                disabled={isSavingNotes}
+                onClick={handleSaveNotes}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-sm cursor-pointer transition-colors"
               >
-                Save Notes
+                {isSavingNotes ? 'Saving Notes...' : 'Save Clinical Notes'}
               </button>
             </div>
           )}
