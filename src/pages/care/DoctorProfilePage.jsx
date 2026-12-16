@@ -306,70 +306,70 @@ export default function DoctorProfilePage() {
           </div>
         </div>
 
-        {/* 3. MODERN SEGMENTED PILL NAVIGATION BAR */}
-        <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs w-full sm:w-auto select-none">
-          <button
-            type="button"
-            onClick={() => setActiveTab('about')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'about'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <User size={14} className="shrink-0" />
-            <span className="sm:hidden">Overview</span>
-            <span className="hidden sm:inline">Overview &amp; Bio</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('clinic')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'clinic'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <Building2 size={14} className="shrink-0" />
-            <span className="sm:hidden">Timings</span>
-            <span className="hidden sm:inline">Clinic &amp; Timings</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('pricing')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'pricing'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <Award size={14} className="shrink-0" />
-            <span className="sm:hidden">Fees</span>
-            <span className="hidden sm:inline">Charges</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('reviews')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'reviews'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <MessageSquare size={14} className="shrink-0" />
-            <span className="sm:hidden">Reviews</span>
-            <span className="hidden sm:inline">Patient Reviews</span>
-          </button>
-        </div>
-
-        {/* 4. MAIN BODY: 2-COLUMN LAYOUT */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* 3. MAIN BODY: 2-COLUMN LAYOUT (Booking card first on mobile, sticky right column on desktop) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           
-          {/* Left Column (Content per Tab) - 7 cols */}
-          <div className="lg:col-span-7 min-w-0 space-y-6">
+          {/* Left Column (Tabs + Content) - 7 cols on desktop, 2nd on mobile */}
+          <div className="lg:col-span-7 order-2 lg:order-1 min-w-0 space-y-4 sm:space-y-6">
+
+            {/* MODERN SEGMENTED PILL NAVIGATION BAR */}
+            <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 shadow-xs w-full sm:w-auto select-none">
+              <button
+                type="button"
+                onClick={() => setActiveTab('about')}
+                className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'about'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <User size={14} className="shrink-0" />
+                <span className="sm:hidden">Overview</span>
+                <span className="hidden sm:inline">Overview &amp; Bio</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('clinic')}
+                className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'clinic'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Building2 size={14} className="shrink-0" />
+                <span className="sm:hidden">Timings</span>
+                <span className="hidden sm:inline">Clinic &amp; Timings</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('pricing')}
+                className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'pricing'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Award size={14} className="shrink-0" />
+                <span className="sm:hidden">Fees</span>
+                <span className="hidden sm:inline">Charges</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('reviews')}
+                className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'reviews'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <MessageSquare size={14} className="shrink-0" />
+                <span className="sm:hidden">Reviews</span>
+                <span className="hidden sm:inline">Patient Reviews</span>
+              </button>
+            </div>
             
             {/* TAB 1: OVERVIEW & BIO */}
             {activeTab === 'about' && (
@@ -680,30 +680,32 @@ export default function DoctorProfilePage() {
             </div>
           </div>
 
-          {/* Right Column: Sticky Booking Card - 5 cols */}
-          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-24">
-            <div className="bg-white dark:bg-[#121820] rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-white/10 shadow-xl space-y-6">
+          {/* Booking Card - First below hero on mobile, Sticky Right Column on desktop */}
+          <div className="lg:col-span-5 order-1 lg:order-2 min-w-0 lg:sticky lg:top-24">
+            <div className="bg-white dark:bg-[#121820] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-white/10 shadow-xl space-y-3.5 sm:space-y-5">
               
               {/* Header */}
-              <div className="pb-4 border-b border-slate-100 dark:border-white/5 flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span className="text-xs font-display font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+              <div className="pb-3 sm:pb-4 border-b border-slate-100 dark:border-white/5 flex items-center sm:items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                    <span className="text-[11px] font-display font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
                       Available Today
                     </span>
                   </div>
-                  <h3 className="text-lg font-display font-black text-slate-900 dark:text-white mt-1">
+                  <h3 className="text-base sm:text-lg font-display font-black text-slate-900 dark:text-white mt-0.5 leading-tight">
                     Book Consultation
                   </h3>
-                  <p className="text-xs text-slate-400 font-sans">
-                    Guaranteed OPD Token • Live Queue
+                  <p className="text-[11px] sm:text-xs text-slate-400 font-sans truncate">
+                    {selectedConsultMode === 'video'
+                      ? 'Private Encrypted Video • Rx Included'
+                      : 'Guaranteed OPD Token • Live Queue'}
                   </p>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="text-[10px] font-display font-bold text-slate-400 uppercase tracking-wider block">Doctor Fee</span>
-                  <div className="text-2xl font-display font-black text-slate-900 dark:text-white">
+                  <div className="text-xl sm:text-2xl font-display font-black text-slate-900 dark:text-white leading-tight">
                     ₹{currentFee}
                   </div>
                 </div>
@@ -714,89 +716,118 @@ export default function DoctorProfilePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedConsultMode('opd')}
-                  className={`p-3 rounded-2xl text-left transition-all border ${
+                  className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border cursor-pointer ${
                     selectedConsultMode === 'opd'
                       ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm'
                       : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300'
                   }`}
                 >
-                  <span className={`text-[10px] font-bold block flex items-center gap-1 ${
+                  <span className={`text-[10px] font-bold flex items-center gap-1 ${
                     selectedConsultMode === 'opd' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
                   }`}>
-                    <Building2 size={13} /> In-Clinic OPD
+                    <Building2 size={12} className="shrink-0" /> In-Clinic OPD
                   </span>
                   <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
                     ₹{doctor.consultation_fee || 500}
                   </p>
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">Pay at clinic</p>
+                  <p className="text-[10px] text-slate-400 truncate">Pay at clinic</p>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setSelectedConsultMode('video')}
-                  className={`p-3 rounded-2xl text-left transition-all border ${
-                    selectedConsultMode === 'video'
-                      ? 'bg-sky-500/10 border-sky-500/50 shadow-sm'
-                      : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300'
+                  disabled={!scheduleMeta.videoEnabled}
+                  onClick={() => scheduleMeta.videoEnabled && setSelectedConsultMode('video')}
+                  className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-left transition-all border ${
+                    !scheduleMeta.videoEnabled
+                      ? 'bg-slate-50/50 dark:bg-white/[0.015] border-slate-200/50 dark:border-white/5 opacity-55 cursor-not-allowed'
+                      : selectedConsultMode === 'video'
+                        ? 'bg-sky-500/10 border-sky-500/50 shadow-sm cursor-pointer'
+                        : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-slate-300 cursor-pointer'
                   }`}
                 >
-                  <span className={`text-[10px] font-bold block flex items-center gap-1 ${
+                  <span className={`text-[10px] font-bold flex items-center gap-1 ${
                     selectedConsultMode === 'video' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400'
                   }`}>
-                    <Video size={13} /> Video Call
+                    <Video size={12} className="shrink-0" /> Video Call
                   </span>
                   <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
                     ₹{doctor.teleconsult_fee || doctor.consultation_fee || 450}
                   </p>
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">Online private call</p>
+                  <p className="text-[10px] text-slate-400 truncate">
+                    {scheduleMeta.videoEnabled ? 'Online private call' : 'Currently Off'}
+                  </p>
                 </button>
               </div>
 
-              {/* Verified Perks Checklist */}
-              <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300 font-sans pt-1">
+              {/* Compact Mobile Perks Grid */}
+              <div className="grid grid-cols-2 gap-1.5 sm:hidden text-[11px] text-slate-600 dark:text-slate-300 font-sans">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
+                  <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
+                  <span className="truncate">{selectedConsultMode === 'video' ? 'Instant Confirm' : 'Zero Advance'}</span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
+                  <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
+                  <span className="truncate">1 Free Follow-Up</span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
+                  <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
+                  <span className="truncate">Live Token Queue</span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5">
+                  <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
+                  <span className="truncate">Verified Digital Rx</span>
+                </div>
+              </div>
+
+              {/* Desktop Perks Checklist */}
+              <div className="hidden sm:block space-y-2 text-xs text-slate-600 dark:text-slate-300 font-sans">
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
-                  <span><strong>Zero Advance Required</strong> — Pay fee at clinic</span>
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
+                  <span>
+                    {selectedConsultMode === 'video'
+                      ? <><strong>Instant Slot Confirm</strong> — Encrypted video room</>
+                      : <><strong>Zero Advance Required</strong> — Pay fee at clinic</>}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
                   <span><strong>1 Free Follow-Up</strong> consultation within 5 days</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
                   <span><strong>Instant Token SMS</strong> with live queue tracking</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
                   <span>Verified digital e-Prescription (Rx) generated</span>
                 </div>
               </div>
 
               {/* Primary Book CTA */}
-              <div className="pt-2">
+              <div className="pt-0.5">
                 <button
                   type="button"
                   onClick={() => navigate(`/care/book-appointment/${doctor.id}?mode=${selectedConsultMode}`)}
-                  className="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-black text-sm shadow-lg shadow-emerald-950/20 transition-all transform active:scale-98 flex items-center justify-center gap-2 hover:brightness-105"
+                  className="w-full py-3.5 px-5 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-black text-sm shadow-lg shadow-emerald-950/20 transition-all transform active:scale-98 flex items-center justify-center gap-2 hover:brightness-105 cursor-pointer"
                 >
                   <span>Book Token / Appointment</span>
                   <ChevronRight size={18} />
                 </button>
-                <p className="text-center text-[11px] text-slate-400 mt-2">
-                  Select your slot & patient details on the next step
+                <p className="hidden sm:block text-center text-[11px] text-slate-400 mt-2">
+                  Select your slot &amp; patient details on the next step
                 </p>
               </div>
 
               {/* Reception / WhatsApp Desk if phone is configured */}
               {doctor.phone ? (
-                <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-2">
-                  <span className="text-[11px] font-display font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-white/5 space-y-2">
+                  <span className="text-[10px] sm:text-[11px] font-display font-bold text-slate-400 uppercase tracking-wider block">
                     Clinic Reception Desk
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <a
                       href={`tel:${doctor.phone}`}
-                      className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
+                      className="py-2 sm:py-2.5 px-3 rounded-xl border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Phone size={13} className="text-emerald-500" />
                       <span>Call Clinic</span>
@@ -806,7 +837,7 @@ export default function DoctorProfilePage() {
                       href={`https://wa.me/91${doctor.phone}?text=${encodeURIComponent(`Hi ${doctorDisplayName}, I want to check OPD consultation token availability.`)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="py-2.5 px-3 rounded-xl border border-teal-500/20 bg-teal-500/5 hover:bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
+                      className="py-2 sm:py-2.5 px-3 rounded-xl border border-teal-500/20 bg-teal-500/5 hover:bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-display font-bold flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <MessageSquare size={13} className="text-teal-500" />
                       <span>WhatsApp</span>
@@ -814,7 +845,7 @@ export default function DoctorProfilePage() {
                   </div>
                 </div>
               ) : (
-                <div className="pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-center gap-2 text-xs text-slate-400">
+                <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-center gap-2 text-xs text-slate-400">
                   <ShieldCheck size={14} className="text-emerald-500" />
                   <span>Verified Medical Partner • OzoCare Protected</span>
                 </div>

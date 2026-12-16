@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { 
   ArrowLeft, 
   Calendar, 
@@ -43,6 +43,8 @@ import toast from 'react-hot-toast'
 export default function BookAppointment() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialMode = searchParams.get('mode')
   const { user } = useAuthStore()
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
@@ -61,7 +63,9 @@ export default function BookAppointment() {
   const [isLoading, setIsLoading] = useState(true)
 
   // Booking Form State
-  const [consultationType, setConsultationType] = useState('clinic_visit') // 'clinic_visit' | 'teleconsult'
+  const [consultationType, setConsultationType] = useState(
+    initialMode === 'video' || initialMode === 'teleconsult' ? 'teleconsult' : 'clinic_visit'
+  ) // 'clinic_visit' | 'teleconsult'
   
   // Date calculation
   const today = new Date().toISOString().split('T')[0]
