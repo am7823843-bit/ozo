@@ -696,7 +696,7 @@ export default function DoctorProfilePage() {
                   <h3 className="text-base sm:text-lg font-display font-black text-slate-900 dark:text-white mt-0.5 leading-tight">
                     Book Consultation
                   </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 font-sans truncate">
+                  <p className="text-[11px] sm:text-xs text-slate-400 font-sans">
                     {selectedConsultMode === 'video'
                       ? 'Private Encrypted Video • Rx Included'
                       : 'Guaranteed OPD Token • Live Queue'}
@@ -730,7 +730,7 @@ export default function DoctorProfilePage() {
                   <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
                     ₹{doctor.consultation_fee || 500}
                   </p>
-                  <p className="text-[10px] text-slate-400 truncate">Pay at clinic</p>
+                  <p className="text-[10px] text-slate-400 leading-tight">Pay at clinic</p>
                 </button>
 
                 <button
@@ -753,7 +753,7 @@ export default function DoctorProfilePage() {
                   <p className="font-display font-bold text-slate-900 dark:text-white text-sm mt-0.5">
                     ₹{doctor.teleconsult_fee || doctor.consultation_fee || 450}
                   </p>
-                  <p className="text-[10px] text-slate-400 truncate">
+                  <p className="text-[10px] text-slate-400 leading-tight">
                     {scheduleMeta.videoEnabled ? 'Online private call' : 'Currently Off'}
                   </p>
                 </button>

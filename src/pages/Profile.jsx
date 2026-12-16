@@ -370,7 +370,7 @@ const Profile = () => {
                     <span className="text-3xl font-black text-gray-200 dark:text-white/5">02</span>
                   </div>
                   <h3 className="text-lg font-black text-gray-900 dark:text-white mb-1">Primary Address</h3>
-                  <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-6 truncate">{profile?.address || 'Set your delivery address'}</p>
+                  <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-6 line-clamp-2">{profile?.address || 'Set your delivery address'}</p>
                   <Link to="/profile/addresses" className="flex items-center gap-2 text-ozo-green font-bold text-sm">
                     Manage Addresses <ChevronRight size={16} />
                   </Link>
@@ -379,7 +379,7 @@ const Profile = () => {
 
             {/* Vertical Portals */}
             <div className="space-y-4 pt-2">
-              <h2 className="text-xl font-black flex items-center gap-3 text-gray-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-black flex items-center gap-3 text-gray-900 dark:text-white leading-snug">
                 <span className={`w-1.5 h-6 ${isCare ? 'bg-emerald-500' : isServices ? 'bg-sky-500' : 'bg-ozo-red'} rounded-full animate-pulse`} />
                 {isCare ? 'OzoCare Healthcare Portals' : isServices ? 'OZO Services Portals' : (isCustomerOnly ? 'Earn with OZO Mart' : 'OZO Mart Portals')}
               </h2>
@@ -388,21 +388,21 @@ const Profile = () => {
                   <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                     <button
                       onClick={() => setIsCityExpanded(!isCityExpanded)}
-                      className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
+                      className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 text-left outline-none"
                     >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 bg-red-50 dark:bg-ozo-red/10 rounded-2xl flex items-center justify-center text-ozo-red flex-shrink-0">
-                          <Shield size={24} />
+                      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 bg-red-50 dark:bg-ozo-red/10 rounded-2xl flex items-center justify-center text-ozo-red flex-shrink-0">
+                          <Shield size={22} />
                         </div>
-                        <div className="min-w-0">
-                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">City Manager Portal</h3>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">City Manager Portal</h3>
                           <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-red-500/10 border border-red-500/20 px-2.5 py-0.5 rounded-full text-ozo-red">City</span>
                         </div>
                       </div>
                       <motion.div
                         animate={{ rotate: isCityExpanded ? 180 : 0 }}
                         transition={{ duration: 0.2 }}
-                        className="text-gray-400"
+                        className="text-gray-400 shrink-0"
                       >
                         <ChevronDown size={20} />
                       </motion.div>
@@ -417,7 +417,7 @@ const Profile = () => {
                           transition={{ duration: 0.25, ease: 'easeInOut' }}
                           className="overflow-hidden"
                         >
-                          <div className="px-6 pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
+                          <div className="px-4 sm:px-6 pb-5 sm:pb-6 pt-2 border-t border-gray-50 dark:border-white/5">
                             <p className="text-sm text-ozo-gray dark:text-gray-400 font-medium mb-4 leading-relaxed">
                               Manage products, orders, reviews, rider settings, and mart settings scoped to your assigned city.
                             </p>
@@ -433,36 +433,36 @@ const Profile = () => {
 
                 {isCare ? (
                   <>
-                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                      <div className="p-6 flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-600 flex-shrink-0">
-                            <Stethoscope size={24} />
+                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[1.75rem] sm:rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
+                      <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+                        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-600 flex-shrink-0">
+                            <Stethoscope size={22} />
                           </div>
-                          <div className="min-w-0">
-                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Doctor Workstation</h3>
-                            <p className="text-xs text-ozo-gray dark:text-gray-400 mt-0.5">Manage OPD queue tokens, teleconsultations & digital Rx.</p>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">Doctor Workstation</h3>
+                            <p className="text-xs sm:text-sm text-ozo-gray dark:text-gray-400 mt-1 leading-relaxed">Manage OPD queue tokens, teleconsultations &amp; digital Rx.</p>
                           </div>
                         </div>
-                        <Link to="/doctor" className="inline-flex items-center gap-1.5 text-emerald-600 font-bold text-xs bg-emerald-50 dark:bg-emerald-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
-                          Open <ChevronRight size={14} />
+                        <Link to="/doctor" className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-emerald-600 font-bold text-xs bg-emerald-50 dark:bg-emerald-500/10 px-4 py-2.5 sm:py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
+                          Open Workstation <ChevronRight size={14} />
                         </Link>
                       </div>
                     </div>
 
-                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
-                      <div className="p-6 flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-12 h-12 bg-teal-50 dark:bg-teal-500/10 rounded-2xl flex items-center justify-center text-teal-600 flex-shrink-0">
-                            <Pill size={24} />
+                    <div className="bg-white dark:bg-[#1a1a1a] rounded-[1.75rem] sm:rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
+                      <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+                        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 bg-teal-50 dark:bg-teal-500/10 rounded-2xl flex items-center justify-center text-teal-600 flex-shrink-0">
+                            <Pill size={22} />
                           </div>
-                          <div className="min-w-0">
-                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">Chemist Portal</h3>
-                            <p className="text-xs text-ozo-gray dark:text-gray-400 mt-0.5">Verify prescriptions & fulfill 30-minute medicine deliveries.</p>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">Chemist Portal</h3>
+                            <p className="text-xs sm:text-sm text-ozo-gray dark:text-gray-400 mt-1 leading-relaxed">Verify prescriptions &amp; fulfill 30-minute medicine deliveries.</p>
                           </div>
                         </div>
-                        <Link to="/pharmacy" className="inline-flex items-center gap-1.5 text-teal-600 font-bold text-xs bg-teal-50 dark:bg-teal-500/10 px-4 py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
-                          Open <ChevronRight size={14} />
+                        <Link to="/pharmacy" className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-teal-600 font-bold text-xs bg-teal-50 dark:bg-teal-500/10 px-4 py-2.5 sm:py-2 rounded-xl hover:opacity-90 transition-opacity flex-shrink-0">
+                          Open Chemist Portal <ChevronRight size={14} />
                         </Link>
                       </div>
                     </div>
@@ -471,14 +471,14 @@ const Profile = () => {
                   <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                     <button
                       onClick={() => setIsServiceExpanded(!isServiceExpanded)}
-                      className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
+                      className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 text-left outline-none"
                     >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 bg-sky-50 dark:bg-sky-500/10 rounded-2xl flex items-center justify-center text-sky-500 flex-shrink-0">
-                          <Wrench size={24} />
+                      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 bg-sky-50 dark:bg-sky-500/10 rounded-2xl flex items-center justify-center text-sky-500 flex-shrink-0">
+                          <Wrench size={22} />
                         </div>
-                        <div className="min-w-0">
-                          <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">
                             {isServiceManager ? 'Service Partner Portal' : 'Become a Service Partner'}
                           </h3>
                           <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full text-sky-500">Doorstep Hub</span>
@@ -487,7 +487,7 @@ const Profile = () => {
                       <motion.div
                         animate={{ rotate: isServiceExpanded ? 180 : 0 }}
                         transition={{ duration: 0.2 }}
-                        className="text-gray-400"
+                        className="text-gray-400 shrink-0"
                       >
                         <ChevronDown size={20} />
                       </motion.div>
@@ -519,14 +519,14 @@ const Profile = () => {
                     <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                       <button
                         onClick={() => setIsRiderExpanded(!isRiderExpanded)}
-                        className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
+                        className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 text-left outline-none"
                       >
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-12 h-12 bg-green-50 dark:bg-ozo-green/10 rounded-2xl flex items-center justify-center text-ozo-green flex-shrink-0">
-                            <Bike size={24} />
+                        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 bg-green-50 dark:bg-ozo-green/10 rounded-2xl flex items-center justify-center text-ozo-green flex-shrink-0">
+                            <Bike size={22} />
                           </div>
-                          <div className="min-w-0">
-                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">
                               {isCaptain ? 'Rider Duty Console' : 'Become a Rider'}
                             </h3>
                             <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-[#00FF66]/10 border border-[#00FF66]/20 px-2.5 py-0.5 rounded-full text-ozo-green">
@@ -537,7 +537,7 @@ const Profile = () => {
                         <motion.div
                           animate={{ rotate: isRiderExpanded ? 180 : 0 }}
                           transition={{ duration: 0.2 }}
-                          className="text-gray-400"
+                          className="text-gray-400 shrink-0"
                         >
                           <ChevronDown size={20} />
                         </motion.div>
@@ -570,14 +570,14 @@ const Profile = () => {
                     <div className="bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-sm border border-gray-100 dark:border-white/5 overflow-hidden transition-all duration-300 hover:shadow-md">
                       <button
                         onClick={() => setIsMartExpanded(!isMartExpanded)}
-                        className="w-full p-6 flex items-center justify-between gap-4 text-left outline-none"
+                        className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 text-left outline-none"
                       >
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
-                            <Store size={24} />
+                        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 bg-indigo-50 dark:bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
+                            <Store size={22} />
                           </div>
-                          <div className="min-w-0">
-                            <h3 className="text-base font-black text-gray-900 dark:text-white truncate">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-black text-gray-900 dark:text-white leading-snug">
                               {isMartOperator ? 'Mart Operator Portal' : 'Apply for Mart'}
                             </h3>
                             <span className="inline-block mt-0.5 text-[9px] font-black uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 rounded-full text-indigo-500">
@@ -588,7 +588,7 @@ const Profile = () => {
                         <motion.div
                           animate={{ rotate: isMartExpanded ? 180 : 0 }}
                           transition={{ duration: 0.2 }}
-                          className="text-gray-400"
+                          className="text-gray-400 shrink-0"
                         >
                           <ChevronDown size={20} />
                         </motion.div>
