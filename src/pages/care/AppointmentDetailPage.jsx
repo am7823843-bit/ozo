@@ -21,12 +21,12 @@ import {
 } from '../../utils/careAppointmentUtils'
 
 const ISSUE_CATEGORIES = [
-  { id: 'doctor_unavailable', label: "Doctor didn't join video consultation" },
-  { id: 'prescription_missing', label: 'Prescription (Rx) not received or incomplete' },
-  { id: 'technical_problem', label: 'Audio / Video technical problem during call' },
-  { id: 'billing_issue', label: 'Payment or consultation fee query' },
-  { id: 'reschedule_followup', label: 'Want to reschedule or question about follow-up' },
-  { id: 'other', label: 'Other consultation issue' }
+  { id: 'doctor_unavailable', label: "Doctor didn't join" },
+  { id: 'prescription_missing', label: 'Rx missing or wrong' },
+  { id: 'technical_problem', label: 'Audio / Video problem' },
+  { id: 'billing_issue', label: 'Payment / Fee query' },
+  { id: 'reschedule_followup', label: 'Reschedule / Follow-up' },
+  { id: 'other', label: 'Other issue' }
 ]
 
 export default function AppointmentDetailPage() {
@@ -263,23 +263,23 @@ Details: ${issueDetails.trim()}`
     if (apt && isAppointmentOver(apt)) {
       if (status === 'cancelled' || status === 'canceled') {
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
             Cancelled
           </span>
         )
       }
       if (status === 'completed') {
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
             <CheckCircle className="w-3 h-3 shrink-0" />
-            <span>Consultation Completed</span>
+            <span>Completed</span>
           </span>
         )
       }
       return (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
           <Clock className="w-3 h-3 shrink-0" />
-          <span>Slot Ended</span>
+          <span>Ended</span>
         </span>
       )
     }
@@ -287,35 +287,35 @@ Details: ${issueDetails.trim()}`
     switch (status) {
       case 'booked':
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
             <Clock className="w-3 h-3 shrink-0" />
-            <span>Token Confirmed</span>
+            <span>Confirmed</span>
           </span>
         )
       case 'in_consultation':
         return (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 animate-pulse">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 animate-pulse">
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span>In Consultation Now</span>
+            <span>In Call</span>
           </span>
         )
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
             <CheckCircle className="w-3 h-3 shrink-0" />
-            <span>Consultation Completed</span>
+            <span>Completed</span>
           </span>
         )
       case 'cancelled':
       case 'canceled':
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border border-slate-200/80 dark:border-white/10">
             Cancelled
           </span>
         )
       default:
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300 capitalize">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300 capitalize">
             {status?.replace(/_/g, ' ')}
           </span>
         )
@@ -408,38 +408,32 @@ Details: ${issueDetails.trim()}`
       {/* Main Content Container */}
       <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-4">
         {/* Hero Summary Card */}
-        <div className="bg-white dark:bg-[#121820] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-xs overflow-hidden">
-          {/* Status & Reference Strip */}
-          <div className="px-4 sm:px-6 py-3 bg-slate-50/90 dark:bg-white/[0.025] border-b border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-[#121820] rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-xs overflow-hidden">
+          {/* Status & Reference Strip (always clean 1-line) */}
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/90 dark:bg-white/[0.025] border-b border-slate-100 dark:border-white/5 flex items-center justify-between gap-2">
             {renderStatusBadge(appointment.status, appointment)}
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              Ref: <strong className="text-slate-800 dark:text-slate-200">{appointment.appointment_number}</strong>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+              #{appointment.appointment_number}
             </span>
           </div>
 
           {/* Doctor & Token Block */}
-          <div className="p-4 sm:p-6 space-y-4">
-            <div className="flex items-start gap-3.5 sm:gap-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 flex flex-col items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 shadow-xs">
-                <span className="text-[9px] font-bold uppercase tracking-wider leading-none opacity-80">Token</span>
-                <span className="text-xl sm:text-2xl font-black leading-tight mt-0.5">#{appointment.token_number || '1'}</span>
+          <div className="p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-start gap-3 sm:gap-4">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 flex flex-col items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 shadow-xs">
+                <span className="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider leading-none opacity-80">Token</span>
+                <span className="text-lg sm:text-xl font-black leading-tight mt-0.5">#{appointment.token_number || '1'}</span>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h1 className="text-lg sm:text-xl font-display font-black text-slate-900 dark:text-white leading-tight truncate">
-                      {formatDoctorName(doctor?.full_name)}
-                    </h1>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                      {doctor?.qualification || 'Registered Medical Practitioner'}
-                    </p>
-                  </div>
-
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h1 className="text-base sm:text-lg font-display font-black text-slate-900 dark:text-white leading-tight truncate">
+                    {formatDoctorName(doctor?.full_name)}
+                  </h1>
                   {doctor?.id && (
                     <Link
                       to={`/care/doctor/${doctor.id}`}
-                      className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap pt-0.5"
+                      className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
                     >
                       <span>Profile</span>
                       <ExternalLink size={11} />
@@ -447,45 +441,43 @@ Details: ${issueDetails.trim()}`
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 capitalize">
-                    {doctor?.specialty_slug?.replace(/_/g, ' ') || 'General Medicine'}
-                  </span>
-                  <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate capitalize">
+                  {[doctor?.specialty_slug?.replace(/_/g, ' ') || 'General', doctor?.qualification].filter(Boolean).join(' • ')}
+                </p>
+
+                <div className="flex items-center gap-2 pt-0.5 min-w-0">
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap ${
                     isVideoConsult
                       ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60'
                       : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/10'
                   }`}>
-                    {isVideoConsult ? <Video size={11} /> : <Stethoscope size={11} />}
-                    <span>{isVideoConsult ? 'Video Teleconsult' : 'Clinic Visit (OPD)'}</span>
+                    {isVideoConsult ? <Video size={10} /> : <Stethoscope size={10} />}
+                    <span>{isVideoConsult ? 'Video' : 'OPD'}</span>
                   </span>
-                </div>
 
-                {(doctor?.clinic_name || doctor?.clinic_address) && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5 pt-0.5 leading-snug">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                    <span>{[doctor?.clinic_name, doctor?.clinic_address].filter(Boolean).join(' • ')}</span>
-                  </p>
-                )}
+                  {(doctor?.clinic_name || doctor?.clinic_address) && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 min-w-0 truncate">
+                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span className="truncate">
+                        {[doctor?.clinic_name, doctor?.clinic_address].filter(Boolean).join(', ')}
+                      </span>
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Live Video Call Banner */}
             {canJoinVideo && (
-              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-600/15 to-teal-600/15 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                    Video Teleconsultation Room Ready
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Token #{appointment.token_number || '1'} • Join directly when your slot begins.
-                  </p>
-                </div>
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-600/15 to-teal-600/15 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  Video Room Ready • Token #{appointment.token_number || '1'}
+                </p>
                 <Link
                   to={`/care/room/${appointment.id}`}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
                 >
-                  <Video size={15} className="animate-pulse" />
+                  <Video size={14} className="animate-pulse" />
                   <span>Join Video Call</span>
                 </Link>
               </div>
@@ -542,37 +534,37 @@ Details: ${issueDetails.trim()}`
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'details' && (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {/* Schedule, Fee & Patient Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Appointment Schedule */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2.5 shadow-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Schedule */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-1.5 shadow-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Appointment Schedule
+                  Schedule
                 </span>
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                  <Calendar size={15} className="text-emerald-500 shrink-0" />
+                  <Calendar size={14} className="text-emerald-500 shrink-0" />
                   <span>{appointment.appointment_date}</span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  <Clock size={14} className="text-slate-400 shrink-0" />
-                  <span>Slot: {appointment.time_slot || 'Standard OPD Queue'}</span>
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <Clock size={13} className="text-slate-400 shrink-0" />
+                  <span>{appointment.time_slot || 'OPD Queue'}</span>
                 </div>
               </div>
 
               {/* Fee & Payment */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2.5 shadow-xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-1.5 shadow-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Consultation Fee &amp; Payment
+                  Fee &amp; Payment
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CreditCard size={15} className="text-emerald-500 shrink-0" />
-                    <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                    <CreditCard size={14} className="text-emerald-500 shrink-0" />
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
                       ₹{Number(appointment.consultation_fee || 500).toLocaleString('en-IN')}
                     </span>
                   </div>
-                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
                     isPaidOnline
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                       : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300'
@@ -580,37 +572,32 @@ Details: ${issueDetails.trim()}`
                     {formatPaymentLabel(appointment.payment_status)}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {isPaidOnline
-                    ? 'Online payment verified via OzoCare.'
-                    : 'Pay directly at the clinic counter / consultation.'}
-                </p>
               </div>
 
-              {/* Patient Information */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2 shadow-xs">
+              {/* Patient */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-1.5 shadow-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Patient Information
+                  Patient
                 </span>
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                  <User size={15} className="text-emerald-500 shrink-0" />
+                  <User size={14} className="text-emerald-500 shrink-0" />
                   <span>
                     {appointment.patient_name}
-                    {appointment.patient_age ? ` (${appointment.patient_age} yrs)` : ''}
+                    {appointment.patient_age ? ` (${appointment.patient_age}y)` : ''}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Gender: {appointment.patient_gender || 'Not specified'} • Phone: {appointment.patient_phone || user?.phone || 'On file'}
+                  {[appointment.patient_gender, appointment.patient_phone || user?.phone].filter(Boolean).join(' • ') || 'On file'}
                 </p>
               </div>
 
-              {/* Reported Symptoms / Reason */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-2 shadow-xs">
+              {/* Symptoms */}
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#121820] border border-slate-200/90 dark:border-white/10 space-y-1.5 shadow-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Reported Symptoms / Reason
+                  Symptoms / Notes
                 </span>
                 <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-                  {appointment.symptoms || appointment.symptoms_description || 'General health consultation & assessment.'}
+                  {appointment.symptoms || appointment.symptoms_description || 'General consultation'}
                 </p>
               </div>
             </div>
@@ -638,30 +625,6 @@ Details: ${issueDetails.trim()}`
                 </div>
               </div>
             )}
-
-            {/* Quick Help Banner */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start sm:items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <Headphones size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    Faced an issue with this consultation?
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Doctor didn&apos;t join, prescription missing, or payment query?
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('help')}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer shrink-0"
-              >
-                Get Help
-              </button>
-            </div>
 
             {/* Secondary Token Actions */}
             <div className="flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-2.5 pt-1">
@@ -936,20 +899,15 @@ Details: ${issueDetails.trim()}`
                   </div>
                 </div>
               ) : (
-              <form onSubmit={handleCreateSupportTicket} className="space-y-4">
-                <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40">
-                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs sm:text-sm mb-1">
-                    <AlertTriangle size={16} />
-                    <span>What issue did you experience?</span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Select a category for Token #{appointment.token_number || '1'} with {formatDoctorName(doctor?.full_name)}:
-                  </p>
+              <form onSubmit={handleCreateSupportTicket} className="space-y-3.5">
+                <div className="px-3.5 py-2.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40 flex items-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span className="truncate">Report Issue • Token #{appointment.token_number || '1'} ({formatDoctorName(doctor?.full_name)})</span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label className="font-bold text-slate-900 dark:text-white text-xs block">
-                    Select Issue Category *
+                    Issue Category *
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {ISSUE_CATEGORIES.map((cat) => (
@@ -957,14 +915,14 @@ Details: ${issueDetails.trim()}`
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedIssueCategory(cat.id)}
-                        className={`p-3 rounded-xl text-left text-xs font-medium border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`px-3.5 py-2.5 rounded-xl text-left text-xs font-medium border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           selectedIssueCategory === cat.id
                             ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-300 shadow-xs'
                             : 'bg-slate-50/70 dark:bg-black/25 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
                         }`}
                       >
                         <span>{cat.label}</span>
-                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                        <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
                           selectedIssueCategory === cat.id ? 'border-rose-500 bg-rose-500' : 'border-slate-400'
                         }`}>
                           {selectedIssueCategory === cat.id && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
@@ -976,33 +934,33 @@ Details: ${issueDetails.trim()}`
 
                 <div>
                   <label className="font-bold text-slate-900 dark:text-white text-xs block mb-1.5">
-                    Brief Description / What Happened? *
+                    Details *
                   </label>
                   <textarea
-                    rows={4}
+                    rows={3}
                     value={issueDetails}
                     onChange={(e) => setIssueDetails(e.target.value)}
-                    placeholder="e.g. Doctor disconnected call early, audio was broken, medicine strength was wrong, refund needed..."
-                    className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 text-slate-900 dark:text-white placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                    placeholder="Briefly describe your issue..."
+                    className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl p-3 text-slate-900 dark:text-white placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
                     required
                   />
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-0.5">
                   <button
                     type="submit"
                     disabled={isSubmittingTicket}
-                    className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
                   >
                     {isSubmittingTicket ? (
                       <>
                         <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Submitting Query...</span>
+                        <span>Submitting...</span>
                       </>
                     ) : (
                       <>
                         <Send size={14} />
-                        <span>Submit Support Ticket</span>
+                        <span>Submit Ticket</span>
                       </>
                     )}
                   </button>
@@ -1010,10 +968,10 @@ Details: ${issueDetails.trim()}`
                   <button
                     type="button"
                     onClick={() => handleOpenLiveChat()}
-                    className="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <MessageCircle size={14} />
-                    <span>Talk with Live Support</span>
+                    <span>Live Chat</span>
                   </button>
                 </div>
               </form>
