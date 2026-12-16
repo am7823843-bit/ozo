@@ -1,7 +1,7 @@
 export const DEFAULT_RECEPTION_DESK_PLANS = [
   {
     id: 'monthly',
-    name: 'Monthly Desk',
+    name: 'Monthly Clinic Pro',
     duration_days: 30,
     price: 299,
     badge: 'Starter',
@@ -9,7 +9,7 @@ export const DEFAULT_RECEPTION_DESK_PLANS = [
   },
   {
     id: 'quarterly',
-    name: 'Quarterly Desk',
+    name: 'Quarterly Clinic Pro',
     duration_days: 90,
     price: 749,
     badge: 'Popular',
@@ -17,12 +17,19 @@ export const DEFAULT_RECEPTION_DESK_PLANS = [
   },
   {
     id: 'yearly',
-    name: 'Annual Desk',
+    name: 'Annual Clinic Pro',
     duration_days: 365,
     price: 2499,
     badge: 'Best Value',
     enabled: true
   }
+]
+
+export const CLINIC_PRO_BENEFITS = [
+  'Show exact Clinic Address, Landmark & 1-Tap Google Maps Directions publicly',
+  'Direct Call Clinic & WhatsApp Reception buttons on profile',
+  'Priority top placement in patient doctor search + Pro Clinic badge',
+  'Custom Public Clinic Notice banner (camps, walk-in hours & clinic updates)'
 ]
 
 /**
@@ -69,12 +76,23 @@ export function getReceptionDaysRemaining(expiresAt) {
 }
 
 /**
- * Public gate for showing pre-booking Call Clinic & WhatsApp links on DoctorProfilePage.
- * Requires a valid phone number, doctor opt-in toggle ON, AND active paid/granted entitlement.
+ * Public gate for showing pre-booking Call Clinic, WhatsApp, exact Clinic Address, Maps Directions & Clinic Notice.
+ * Requires active paid/granted Clinic Pro subscription AND doctor opt-in toggle ON.
  */
 export function shouldShowReceptionDesk(doctor) {
   return Boolean(
     doctor?.phone &&
+    doctor?.show_reception_contact === true &&
+    hasActiveReceptionSubscription(doctor)
+  )
+}
+
+/**
+ * Checks whether the public clinic address & Google Maps navigation link may be shown before booking.
+ */
+export function shouldShowPublicClinicAddress(doctor) {
+  return Boolean(
+    doctor?.clinic_address &&
     doctor?.show_reception_contact === true &&
     hasActiveReceptionSubscription(doctor)
   )

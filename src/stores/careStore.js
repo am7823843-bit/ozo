@@ -132,6 +132,7 @@ export const useCareStore = create((set, get) => ({
         .from('care_doctors_public')
         .select('*')
         .eq('is_verified', true)
+        .order('is_reception_pro', { ascending: false })
         .order('rating', { ascending: false })
 
       if (specialtySlug && specialtySlug !== 'all') {

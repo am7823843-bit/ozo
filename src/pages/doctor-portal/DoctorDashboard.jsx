@@ -141,6 +141,7 @@ export default function DoctorDashboard() {
   const [editCouncilState, setEditCouncilState] = useState('Bihar')
   const [editHprId, setEditHprId] = useState('')
   const [editCertificateUrl, setEditCertificateUrl] = useState('')
+  const [editClinicNotice, setEditClinicNotice] = useState('')
 
   useEffect(() => {
     fetchDoctorProfile().then((doc) => {
@@ -164,6 +165,7 @@ export default function DoctorDashboard() {
         setEditCouncilState(doc.council_state || 'Bihar')
         setEditHprId(doc.hpr_id || '')
         setEditCertificateUrl(doc.council_certificate_url || '')
+        setEditClinicNotice(doc.clinic_notice || '')
       }
     })
   }, [user?.id])
@@ -368,6 +370,7 @@ export default function DoctorDashboard() {
       city: editCity.trim() || doctor?.city,
       phone: editPhone.trim() || doctor?.phone,
       bio: editBio.trim() || null,
+      clinic_notice: editClinicNotice.trim() || null,
       languages: Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English'],
       avatar_url: editAvatarUrl.trim() || null,
       signature_url: editSignatureUrl.trim() || null,
@@ -1037,6 +1040,8 @@ export default function DoctorDashboard() {
                 setEditHprId={setEditHprId}
                 editCertificateUrl={editCertificateUrl}
                 setEditCertificateUrl={setEditCertificateUrl}
+                editClinicNotice={editClinicNotice}
+                setEditClinicNotice={setEditClinicNotice}
                 receptionConfig={receptionConfig}
                 subscriptionHistory={subscriptionHistory}
                 onSubscribeReceptionDesk={subscribeReceptionDesk}

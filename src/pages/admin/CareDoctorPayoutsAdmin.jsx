@@ -1245,11 +1245,11 @@ export default function CareDoctorPayoutsAdmin() {
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                   <Phone size={16} className="text-teal-500" />
-                  <span>Clinic Reception Desk Plans</span>
+                  <span>OzoCare Clinic Pro Plans</span>
                 </h3>
                 <InfoTip
-                  title="Call Clinic & WhatsApp Paid Add-On"
-                  text="Doctors subscribe to one of these plans to display direct Call Clinic and WhatsApp buttons on their public profile before booking. Days stack on renewal, and Admin can also grant free days in Care Doctors Edit modal."
+                  title="Clinic Pro Add-On Features"
+                  text="Doctors subscribe to unlock: (1) Public Clinic Address & 1-Tap Google Maps Directions before booking, (2) Direct Call Clinic & WhatsApp buttons, (3) Priority Top Placement + Pro Clinic badge, and (4) Custom Public Clinic Notice banner. Days stack automatically on renewal."
                 />
                 {subRevenueStats.paidCount > 0 && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">

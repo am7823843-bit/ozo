@@ -72,6 +72,8 @@ export default function DoctorProfileView({
   setEditHprId,
   editCertificateUrl,
   setEditCertificateUrl,
+  editClinicNotice,
+  setEditClinicNotice,
   receptionConfig,
   subscriptionHistory,
   onSubscribeReceptionDesk,
@@ -506,7 +508,7 @@ export default function DoctorProfileView({
               />
             </div>
 
-            {/* Public Clinic Reception Desk Paid Add-On (Call & WhatsApp Gate) */}
+            {/* Public Clinic Reception Desk Paid Add-On (Address, Map, Call & WhatsApp Gate) */}
             <ReceptionDeskSubscriptionCard
               doctor={doctor}
               receptionConfig={receptionConfig}
@@ -514,6 +516,20 @@ export default function DoctorProfileView({
               onSubscribe={onSubscribeReceptionDesk}
               onToggleShow={onToggleShowReceptionContact}
             />
+
+            <div>
+              <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">
+                Public Clinic Notice / Announcement <span className="text-xs font-semibold text-teal-600 dark:text-teal-400">(Clinic Pro Feature)</span>
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                placeholder="e.g. Walk-in emergencies open • Free Sugar Checkup every Sunday 9–11 AM"
+                value={editClinicNotice || ''}
+                onChange={(e) => setEditClinicNotice && setEditClinicNotice(e.target.value)}
+                className="w-full bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-sm text-gray-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </div>
 
           {/* Bio & Languages */}
           <div className="space-y-3">

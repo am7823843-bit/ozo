@@ -11,7 +11,11 @@ import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import DoctorReviewsComponent from '../../components/care/DoctorReviewsComponent'
 import { buildBookableSlotsForDoctor } from '../../utils/doctorSchedule'
-import { shouldShowReceptionDesk } from '../../utils/receptionSubscription'
+import {
+  shouldShowReceptionDesk,
+  shouldShowPublicClinicAddress,
+  hasActiveReceptionSubscription
+} from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 export default function DoctorProfilePage() {
@@ -239,10 +243,17 @@ export default function DoctorProfilePage() {
                     <span className="truncate">{doctorDisplayName}</span>
                     <CheckCircle2 size={17} className="text-emerald-500 shrink-0" title="Medical Council Verified" />
                   </h1>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-display font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
-                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    <span>{doctor.rating || '5.0'}</span>
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {hasActiveReceptionSubscription(doctor) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-display font-black text-teal-600 dark:text-teal-300 bg-teal-500/15 px-2 py-0.5 rounded-full border border-teal-500/30 shrink-0">
+                        Pro Clinic
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-[11px] font-display font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      <span>{doctor.rating || '5.0'}</span>
+                    </span>
+                  </div>
                 </div>
 
                 <p className="text-xs sm:text-sm font-sans font-semibold text-slate-600 dark:text-slate-300 leading-snug capitalize">
@@ -306,6 +317,19 @@ export default function DoctorProfilePage() {
 
           </div>
         </div>
+
+        {/* Custom Clinic Notice Banner (Unlocked via Clinic Pro Subscription) */}
+        {doctor.clinic_notice && (
+          <div className="px-4 py-3 rounded-2xl bg-gradient-to-r from-teal-500/10 via-emerald-500/10 to-sky-500/10 border border-teal-500/25 flex items-start gap-2.5 text-xs sm:text-sm text-teal-900 dark:text-teal-200">
+            <Zap size={16} className="text-teal-500 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <span className="font-display font-black uppercase text-[10px] tracking-wider text-teal-600 dark:text-teal-300 block">
+                Clinic Announcement
+              </span>
+              <p className="font-sans font-semibold leading-snug">{doctor.clinic_notice}</p>
+            </div>
+          </div>
+        )}
 
         {/* 3. MAIN BODY: 2-COLUMN LAYOUT (Booking card first on mobile, sticky right column on desktop) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
@@ -457,9 +481,13 @@ export default function DoctorProfilePage() {
                       </h4>
                       <p className="text-xs font-sans text-slate-600 dark:text-slate-300 flex items-start gap-1.5 leading-relaxed">
                         <MapPin size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{doctor.clinic_address ? `${doctor.clinic_address}, ` : ''}{doctor.city || activeCityName}</span>
+                        <span>
+                          {shouldShowPublicClinicAddress(doctor)
+                            ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
+                            : `${doctor.city || activeCityName} — Exact street address & landmark revealed upon token booking`}
+                        </span>
                       </p>
-                      {doctor.landmark && (
+                      {shouldShowPublicClinicAddress(doctor) && doctor.landmark && (
                         <p className="text-[11px] text-slate-400">
                           Landmark: {doctor.landmark}
                         </p>
@@ -542,15 +570,22 @@ export default function DoctorProfilePage() {
                       </div>
                     )}
 
-                    <a
-                      href={`https://maps.google.com/?q=${encodeURIComponent(`${doctor.clinic_name || ''} ${doctor.clinic_address || ''} ${doctor?.city || activeCityName}`)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-display font-bold text-xs flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm"
-                    >
-                      <Navigation size={13} />
-                      <span>Directions in Google Maps</span>
-                    </a>
+                    {shouldShowPublicClinicAddress(doctor) ? (
+                      <a
+                        href={`https://maps.google.com/?q=${encodeURIComponent(`${doctor.clinic_name || ''} ${doctor.clinic_address || ''} ${doctor?.city || activeCityName}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-display font-bold text-xs flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm"
+                      >
+                        <Navigation size={13} />
+                        <span>Directions in Google Maps</span>
+                      </a>
+                    ) : (
+                      <span className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 text-[11px] font-bold flex items-center gap-1.5 border border-slate-200/70 dark:border-white/10">
+                        <Navigation size={12} className="text-emerald-500" />
+                        <span>Directions unlocked on booking</span>
+                      </span>
+                    )}
                   </div>
                 </div>
 

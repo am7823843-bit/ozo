@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import {
   Phone,
-  MessageSquare,
   CheckCircle2,
   Lock,
   Sparkles,
@@ -12,6 +11,7 @@ import {
   History
 } from 'lucide-react'
 import {
+  CLINIC_PRO_BENEFITS,
   hasActiveReceptionSubscription,
   getReceptionDaysRemaining
 } from '../../../utils/receptionSubscription'
@@ -68,7 +68,7 @@ export default function ReceptionDeskSubscriptionCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
-                Public Clinic Reception Desk (Call &amp; WhatsApp)
+                OzoCare Clinic Pro (Address, Map, Call &amp; Priority)
               </h4>
               {isActive ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
@@ -76,12 +76,12 @@ export default function ReceptionDeskSubscriptionCard({
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  <Lock size={11} /> Paid Add-On
+                  <Lock size={11} /> Clinic Pro Add-On
                 </span>
               )}
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">
-              Let patients see direct <strong>Call Clinic</strong> &amp; <strong>WhatsApp</strong> buttons on your public profile before booking a token.
+              Unlock your full public <strong>Clinic Address &amp; Google Maps Directions</strong>, <strong>Call &amp; WhatsApp</strong> buttons, top directory placement, and custom clinic notice.
             </p>
           </div>
         </div>
@@ -104,10 +104,22 @@ export default function ReceptionDeskSubscriptionCard({
             ) : (
               <EyeOff size={14} />
             )}
-            <span>{isVisible ? 'Shown on Profile' : 'Hidden on Profile'}</span>
+            <span>{isVisible ? 'Public Details ON' : 'Public Details OFF'}</span>
           </button>
         )}
       </div>
+
+      {/* Included Pro Benefits Checklist */}
+      {(!isActive || showPlansDrawer) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-700 dark:text-gray-300">
+          {CLINIC_PRO_BENEFITS.map((benefit, i) => (
+            <div key={i} className="flex items-start gap-1.5 bg-white/60 dark:bg-white/[0.03] px-2.5 py-1.5 rounded-lg border border-teal-500/15">
+              <CheckCircle2 size={12} className="text-teal-500 shrink-0 mt-0.5" />
+              <span className="leading-snug">{benefit}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Active Subscription Summary Bar */}
       {isActive && (
@@ -193,8 +205,8 @@ export default function ReceptionDeskSubscriptionCard({
                       </div>
 
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 flex items-center gap-1">
-                        <MessageSquare size={11} className="text-teal-500 shrink-0" />
-                        <span>Call Clinic + WhatsApp live</span>
+                        <CheckCircle2 size={11} className="text-teal-500 shrink-0" />
+                        <span>Address, Maps, Call, WhatsApp &amp; Pro badge</span>
                       </p>
                     </div>
 

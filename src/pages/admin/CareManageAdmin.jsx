@@ -2820,12 +2820,12 @@ export default function CareManageAdmin() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-black text-gray-900 dark:text-white block">
-                      Clinic Reception Desk Subscription (Public Call / WhatsApp)
+                      OzoCare Clinic Pro Subscription (Call, Address, Maps &amp; Priority)
                     </span>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400">
                       {editingDoctor.reception_desk_expires_at && new Date(editingDoctor.reception_desk_expires_at).getTime() > Date.now()
                         ? `Active until ${new Date(editingDoctor.reception_desk_expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} (${editingDoctor.reception_desk_plan_id || 'admin_grant'})`
-                        : 'Not Subscribed (Public Call & WhatsApp hidden)'}
+                        : 'Not Subscribed (Public Phone, Street Address, Maps & Notice hidden)'}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

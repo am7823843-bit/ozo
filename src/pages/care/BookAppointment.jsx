@@ -571,7 +571,11 @@ export default function BookAppointment() {
 
                 <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
                   <MapPin size={15} className="text-slate-400 shrink-0 mt-0.5" />
-                  <span className="leading-snug">{doctor.clinic_address}{doctor.clinic_address ? ', ' : ''}{doctor.city || activeCityName}</span>
+                  <span className="leading-snug">
+                    {doctor.clinic_address
+                      ? `${doctor.clinic_address}, ${doctor.city || activeCityName}`
+                      : `${doctor.city || activeCityName} (Full street address & map unlocked after booking)`}
+                  </span>
                 </div>
 
                 <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
