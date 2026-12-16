@@ -244,7 +244,7 @@ export default function DoctorProfilePage() {
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm font-sans font-semibold text-slate-600 dark:text-slate-300 truncate capitalize">
+                <p className="text-xs sm:text-sm font-sans font-semibold text-slate-600 dark:text-slate-300 leading-snug capitalize">
                   {[
                     doctor.specialty_slug?.replace(/[-_]/g, ' ') || 'Specialist',
                     doctor.qualification,
@@ -268,9 +268,9 @@ export default function DoctorProfilePage() {
                     </button>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 min-w-0 truncate">
+                  <span className="inline-flex items-center gap-1 min-w-0">
                     <MapPin size={12} className="text-emerald-500 shrink-0" />
-                    <span className="truncate">{doctor.clinic_name || 'Clinic'}, {doctor.city || activeCityName}</span>
+                    <span>{doctor.clinic_name || 'Clinic'}, {doctor.city || activeCityName}</span>
                   </span>
                 </div>
               </div>
@@ -311,53 +311,57 @@ export default function DoctorProfilePage() {
           <button
             type="button"
             onClick={() => setActiveTab('about')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
               activeTab === 'about'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <User size={15} className="shrink-0" />
-            <span className="truncate">Overview &amp; Bio</span>
+            <User size={14} className="shrink-0" />
+            <span className="sm:hidden">Overview</span>
+            <span className="hidden sm:inline">Overview &amp; Bio</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('clinic')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
               activeTab === 'clinic'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <Building2 size={15} className="shrink-0" />
-            <span className="truncate">Clinic &amp; Timings</span>
+            <Building2 size={14} className="shrink-0" />
+            <span className="sm:hidden">Timings</span>
+            <span className="hidden sm:inline">Clinic &amp; Timings</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('pricing')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
               activeTab === 'pricing'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <Award size={15} className="shrink-0" />
-            <span className="truncate">Charges</span>
+            <Award size={14} className="shrink-0" />
+            <span className="sm:hidden">Fees</span>
+            <span className="hidden sm:inline">Charges</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('reviews')}
-            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer min-w-0 ${
+            className={`justify-center sm:justify-start px-3 sm:px-4 py-2.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer ${
               activeTab === 'reviews'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
             }`}
           >
-            <MessageSquare size={15} className="shrink-0" />
-            <span className="truncate">Patient Reviews</span>
+            <MessageSquare size={14} className="shrink-0" />
+            <span className="sm:hidden">Reviews</span>
+            <span className="hidden sm:inline">Patient Reviews</span>
           </button>
         </div>
 
