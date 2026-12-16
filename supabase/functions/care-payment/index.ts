@@ -682,12 +682,19 @@ Deno.serve(async (req: Request) => {
         return jsonRes({ verified: false, error: verifyRes.error }, verifyRes.status || 400)
       }
 
+      const proFeatures = carePaymentConfig.clinic_pro_features || {}
+      const docHasPro = Boolean(
+        apt.care_doctors.reception_desk_expires_at &&
+        new Date(apt.care_doctors.reception_desk_expires_at).getTime() > Date.now()
+      )
       const commissionPct = Number(
         apt.care_doctors.commission_pct ??
-        carePaymentConfig.care_commission_pct ??
-        platformConfig.care_commission_pct ??
-        platformConfig.global_commission_pct ??
-        5
+        (docHasPro && proFeatures.pro_reduced_commission_enabled !== false
+          ? (proFeatures.pro_commission_pct ?? 2)
+          : (carePaymentConfig.care_commission_pct ??
+             platformConfig.care_commission_pct ??
+             platformConfig.global_commission_pct ??
+             5))
       )
       const commissionAmount = Math.round((expectedAmount * commissionPct) / 100)
       const doctorNetAmount = Math.max(0, Math.round(expectedAmount) - commissionAmount)

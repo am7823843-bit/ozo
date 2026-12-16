@@ -8,10 +8,14 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  History
+  History,
+  BarChart3,
+  MessageSquare,
+  Navigation,
+  Users
 } from 'lucide-react'
 import {
-  CLINIC_PRO_BENEFITS,
+  getEnabledProBenefits,
   hasActiveReceptionSubscription,
   getReceptionDaysRemaining
 } from '../../../utils/receptionSubscription'
@@ -20,6 +24,8 @@ export default function ReceptionDeskSubscriptionCard({
   doctor,
   receptionConfig,
   subscriptionHistory = [],
+  monthlyBookingCount = 0,
+  doctorAnalytics = null,
   onSubscribe,
   onToggleShow
 }) {
@@ -31,8 +37,17 @@ export default function ReceptionDeskSubscriptionCard({
   const daysLeft = getReceptionDaysRemaining(doctor?.reception_desk_expires_at)
   const isVisible = Boolean(isActive && doctor?.show_reception_contact)
   const addonEnabled = receptionConfig?.enabled !== false
+  const features = receptionConfig?.features || {}
   const activePlans = (receptionConfig?.plans || []).filter((p) => p.enabled !== false)
   const paidHistory = (subscriptionHistory || []).filter((s) => s.payment_status === 'paid')
+  const dynamicBenefits = getEnabledProBenefits({
+    reception_desk_addon_enabled: addonEnabled,
+    reception_desk_plans: receptionConfig?.plans,
+    clinic_pro_features: features
+  })
+
+  const freeLimit = Number(features.free_tier_monthly_limit || 30)
+  const quotaPct = Math.min(100, Math.round((monthlyBookingCount / Math.max(1, freeLimit)) * 100))
 
   const handleBuy = async (planId) => {
     setSubmittingPlanId(planId)
@@ -68,7 +83,7 @@ export default function ReceptionDeskSubscriptionCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
-                OzoCare Clinic Pro (Address, Map, Call &amp; Priority)
+                OzoCare Clinic Pro Subscription
               </h4>
               {isActive ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
@@ -76,12 +91,16 @@ export default function ReceptionDeskSubscriptionCard({
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  <Lock size={11} /> Clinic Pro Add-On
+                  <Lock size={11} /> Free Video-Only Tier
                 </span>
               )}
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">
-              Unlock your full public <strong>Clinic Address &amp; Google Maps Directions</strong>, <strong>Call &amp; WhatsApp</strong> buttons, top directory placement, and custom clinic notice.
+              {isActive
+                ? 'All enabled Clinic Pro features are active on your account.'
+                : features.require_pro_for_in_clinic
+                  ? 'Free tier shows only your Clinic Name & Video Consultation timings. Upgrade to Clinic Pro to accept In-Clinic OPD bookings, show address & unlock all Pro perks.'
+                  : 'Upgrade to Clinic Pro to unlock public contact, address, gallery, lower commission & priority ranking.'}
             </p>
           </div>
         </div>
@@ -109,10 +128,59 @@ export default function ReceptionDeskSubscriptionCard({
         )}
       </div>
 
-      {/* Included Pro Benefits Checklist */}
-      {(!isActive || showPlansDrawer) && (
+      {/* Monthly Quota Bar (for Free doctors when free quota is enabled) */}
+      {!isActive && features.free_tier_quota_enabled && (
+        <div className="p-3 rounded-xl bg-white/80 dark:bg-black/25 border border-amber-500/25 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+              <Users size={13} className="text-amber-500" />
+              Free Monthly Booking Quota
+            </span>
+            <span className={`font-mono font-black ${monthlyBookingCount >= freeLimit ? 'text-rose-500' : 'text-amber-600 dark:text-amber-400'}`}>
+              {monthlyBookingCount} / {freeLimit} used this month
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
+            <div
+              className={`h-full transition-all ${monthlyBookingCount >= freeLimit ? 'bg-rose-500' : 'bg-amber-500'}`}
+              style={{ width: `${quotaPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Monthly Profile & Lead Click Analytics (when Analytics toggle is ON) */}
+      {features.pro_analytics_enabled && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[
+            { label: 'Profile Views', val: doctorAnalytics?.profile_views || 0, icon: Eye, cls: 'text-sky-500' },
+            { label: 'Call Clicks', val: doctorAnalytics?.call_clicks || 0, icon: Phone, cls: 'text-emerald-500' },
+            { label: 'WhatsApp Clicks', val: doctorAnalytics?.whatsapp_clicks || 0, icon: MessageSquare, cls: 'text-teal-500' },
+            { label: 'Map Directions', val: doctorAnalytics?.directions_clicks || 0, icon: Navigation, cls: 'text-purple-500' }
+          ].map((stat) => {
+            const Icon = stat.icon
+            return (
+              <div
+                key={stat.label}
+                className="p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase block truncate">{stat.label}</span>
+                  <span className="text-base font-black text-gray-900 dark:text-white flex items-center gap-1">
+                    {isActive ? stat.val : <Lock size={12} className="text-amber-500" />}
+                  </span>
+                </div>
+                <Icon size={15} className={`${stat.cls} shrink-0`} />
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Dynamic Pro Benefits Checklist (Reflects Admin Feature Matrix Toggles) */}
+      {(!isActive || showPlansDrawer) && dynamicBenefits.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-700 dark:text-gray-300">
-          {CLINIC_PRO_BENEFITS.map((benefit, i) => (
+          {dynamicBenefits.map((benefit, i) => (
             <div key={i} className="flex items-start gap-1.5 bg-white/60 dark:bg-white/[0.03] px-2.5 py-1.5 rounded-lg border border-teal-500/15">
               <CheckCircle2 size={12} className="text-teal-500 shrink-0 mt-0.5" />
               <span className="leading-snug">{benefit}</span>
@@ -136,9 +204,14 @@ export default function ReceptionDeskSubscriptionCard({
                 })}
               </strong>
             </span>
+            {features.pro_reduced_commission_enabled && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 font-black text-[11px]">
+                <BarChart3 size={11} /> Commission: {doctor.commission_pct ?? features.pro_commission_pct}%
+              </span>
+            )}
             {!doctor?.phone && (
               <span className="text-amber-600 dark:text-amber-400 font-bold">
-                Add your Contact Phone above and click Save to display buttons!
+                Add your Contact Phone above and click Save to display Call/WhatsApp!
               </span>
             )}
           </div>
@@ -155,7 +228,7 @@ export default function ReceptionDeskSubscriptionCard({
         </div>
       )}
 
-      {/* Plans Grid (Shown if not active OR doctor clicked Extend/Renew) */}
+      {/* Plans Grid */}
       {(!isActive || showPlansDrawer) && (
         addonEnabled && activePlans.length > 0 ? (
           <div className="space-y-2.5">
@@ -203,11 +276,6 @@ export default function ReceptionDeskSubscriptionCard({
                           / {plan.duration_days}d
                         </span>
                       </div>
-
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 flex items-center gap-1">
-                        <CheckCircle2 size={11} className="text-teal-500 shrink-0" />
-                        <span>Address, Maps, Call, WhatsApp &amp; Pro badge</span>
-                      </p>
                     </div>
 
                     <button
@@ -239,7 +307,7 @@ export default function ReceptionDeskSubscriptionCard({
           </div>
         ) : (
           <div className="p-3 rounded-xl bg-white/70 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-gray-400">
-            Reception Desk subscription plans are currently paused by Admin. Contact OzoCare support to enable your clinic desk contact.
+            Clinic Pro subscription plans are currently paused by Admin.
           </div>
         )
       )}

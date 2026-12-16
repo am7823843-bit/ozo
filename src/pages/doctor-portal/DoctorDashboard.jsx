@@ -71,6 +71,8 @@ export default function DoctorDashboard() {
     markClinicFeeCollected,
     receptionConfig,
     subscriptionHistory,
+    monthlyBookingCount,
+    doctorAnalytics,
     fetchReceptionSubscriptionData,
     subscribeReceptionDesk,
     verifyCashfreeSubscriptionRedirect,
@@ -142,6 +144,10 @@ export default function DoctorDashboard() {
   const [editHprId, setEditHprId] = useState('')
   const [editCertificateUrl, setEditCertificateUrl] = useState('')
   const [editClinicNotice, setEditClinicNotice] = useState('')
+  const [editClinicPhotos, setEditClinicPhotos] = useState([])
+  const [editClinicLogoUrl, setEditClinicLogoUrl] = useState('')
+  const [editClinicLat, setEditClinicLat] = useState('')
+  const [editClinicLng, setEditClinicLng] = useState('')
 
   useEffect(() => {
     fetchDoctorProfile().then((doc) => {
@@ -166,6 +172,10 @@ export default function DoctorDashboard() {
         setEditHprId(doc.hpr_id || '')
         setEditCertificateUrl(doc.council_certificate_url || '')
         setEditClinicNotice(doc.clinic_notice || '')
+        setEditClinicPhotos(Array.isArray(doc.clinic_photos) ? doc.clinic_photos : [])
+        setEditClinicLogoUrl(doc.clinic_logo_url || '')
+        setEditClinicLat(doc.clinic_lat ?? '')
+        setEditClinicLng(doc.clinic_lng ?? '')
       }
     })
   }, [user?.id])
@@ -371,6 +381,10 @@ export default function DoctorDashboard() {
       phone: editPhone.trim() || doctor?.phone,
       bio: editBio.trim() || null,
       clinic_notice: editClinicNotice.trim() || null,
+      clinic_photos: Array.isArray(editClinicPhotos) ? editClinicPhotos.slice(0, 4) : [],
+      clinic_logo_url: editClinicLogoUrl.trim() || null,
+      clinic_lat: editClinicLat !== '' && Number.isFinite(Number(editClinicLat)) ? Number(editClinicLat) : null,
+      clinic_lng: editClinicLng !== '' && Number.isFinite(Number(editClinicLng)) ? Number(editClinicLng) : null,
       languages: Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English'],
       avatar_url: editAvatarUrl.trim() || null,
       signature_url: editSignatureUrl.trim() || null,
@@ -1042,8 +1056,18 @@ export default function DoctorDashboard() {
                 setEditCertificateUrl={setEditCertificateUrl}
                 editClinicNotice={editClinicNotice}
                 setEditClinicNotice={setEditClinicNotice}
+                editClinicPhotos={editClinicPhotos}
+                setEditClinicPhotos={setEditClinicPhotos}
+                editClinicLogoUrl={editClinicLogoUrl}
+                setEditClinicLogoUrl={setEditClinicLogoUrl}
+                editClinicLat={editClinicLat}
+                setEditClinicLat={setEditClinicLat}
+                editClinicLng={editClinicLng}
+                setEditClinicLng={setEditClinicLng}
                 receptionConfig={receptionConfig}
                 subscriptionHistory={subscriptionHistory}
+                monthlyBookingCount={monthlyBookingCount}
+                doctorAnalytics={doctorAnalytics}
                 onSubscribeReceptionDesk={subscribeReceptionDesk}
                 onToggleShowReceptionContact={toggleShowReceptionContact}
                 onSaveProfile={handleSaveProfile}

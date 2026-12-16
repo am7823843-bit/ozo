@@ -19,10 +19,14 @@ import {
   Phone,
   Award,
   Languages,
-  Lock
+  Lock,
+  Navigation,
+  ImagePlus,
+  Trash2
 } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../../utils/medicalCouncils'
 import { CARE_SPECIALTIES } from '../../../utils/careIcons'
+import { hasActiveReceptionSubscription } from '../../../utils/receptionSubscription'
 import PortalSelect from '../components/PortalSelect'
 import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
 import DoctorSpecialtyModal from '../DoctorSpecialtyModal'
@@ -74,8 +78,18 @@ export default function DoctorProfileView({
   setEditCertificateUrl,
   editClinicNotice,
   setEditClinicNotice,
+  editClinicPhotos = [],
+  setEditClinicPhotos,
+  editClinicLogoUrl,
+  setEditClinicLogoUrl,
+  editClinicLat,
+  setEditClinicLat,
+  editClinicLng,
+  setEditClinicLng,
   receptionConfig,
   subscriptionHistory,
+  monthlyBookingCount = 0,
+  doctorAnalytics = null,
   onSubscribeReceptionDesk,
   onToggleShowReceptionContact,
   onSaveProfile,
@@ -84,8 +98,13 @@ export default function DoctorProfileView({
   const [isUploadingCert, setIsUploadingCert] = useState(false)
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
   const [isUploadingSig, setIsUploadingSig] = useState(false)
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false)
   const [newLeaveDate, setNewLeaveDate] = useState('')
   const [isSpecialtyOpen, setIsSpecialtyOpen] = useState(false)
+
+  const isProDoctor = hasActiveReceptionSubscription(doctor)
+  const proFeatures = receptionConfig?.features || {}
 
   const isVerifiedLocked = Boolean(doctor?.is_verified)
   const selectedSpec = CARE_SPECIALTIES.find((s) => s.slug === editSpecialtySlug) || CARE_SPECIALTIES[0]
@@ -508,14 +527,192 @@ export default function DoctorProfileView({
               />
             </div>
 
-            {/* Public Clinic Reception Desk Paid Add-On (Address, Map, Call & WhatsApp Gate) */}
+            {/* Public Clinic Reception Desk Paid Add-On (Address, Map, Call, Gallery, Branding & Analytics) */}
             <ReceptionDeskSubscriptionCard
               doctor={doctor}
               receptionConfig={receptionConfig}
               subscriptionHistory={subscriptionHistory}
+              monthlyBookingCount={monthlyBookingCount}
+              doctorAnalytics={doctorAnalytics}
               onSubscribe={onSubscribeReceptionDesk}
               onToggleShow={onToggleShowReceptionContact}
             />
+
+            {!isProDoctor && proFeatures.require_pro_for_in_clinic !== false && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 font-semibold">
+                <Lock size={14} className="text-amber-500 shrink-0" />
+                <span>
+                  On Free Tier, patients see only your <strong>Clinic Name + Video Call Timings &amp; Video Booking</strong>. Activate Clinic Pro above to unlock In-Clinic OPD bookings &amp; public street address.
+                </span>
+              </div>
+            )}
+
+            {/* Clinic GPS Coordinates, Logo & Photo Gallery (Pro Tools) */}
+            <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-sm">
+                    <Navigation size={14} className="text-teal-500" />
+                    <span>Exact Clinic GPS Coordinates &amp; Media</span>
+                    <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400">(Clinic Pro)</span>
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      toast.error('GPS geolocation is not supported on this browser')
+                      return
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setEditClinicLat?.(pos.coords.latitude.toFixed(6))
+                        setEditClinicLng?.(pos.coords.longitude.toFixed(6))
+                        toast.success('GPS location captured! Click Save Clinical Settings to store.')
+                      },
+                      () => toast.error('Could not fetch GPS location. Allow location access or enter manually.')
+                    )
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-teal-600/15 hover:bg-teal-600/25 text-teal-700 dark:text-teal-300 border border-teal-500/30 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MapPin size={12} />
+                  <span>Use My Clinic GPS</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Latitude (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 24.750123"
+                    value={editClinicLat ?? ''}
+                    onChange={(e) => setEditClinicLat?.(e.target.value)}
+                    className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block mb-1">Longitude (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 84.374812"
+                    value={editClinicLng ?? ''}
+                    onChange={(e) => setEditClinicLng?.(e.target.value)}
+                    className="w-full bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Rx Clinic Logo & Gallery Photos */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200/70 dark:border-white/5">
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300 block">
+                    Clinic Letterhead Logo (Digital Rx Branding)
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-xl bg-white dark:bg-black/30 border border-dashed border-gray-300 dark:border-white/20 flex items-center justify-center overflow-hidden shrink-0 p-1">
+                      {editClinicLogoUrl ? (
+                        <img src={editClinicLogoUrl} alt="Clinic Logo" className="max-h-full max-w-full object-contain" />
+                      ) : (
+                        <Building2 size={18} className="text-gray-400" />
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-200 hover:border-teal-500 cursor-pointer">
+                        {isUploadingLogo ? <RefreshCw size={12} className="animate-spin" /> : <Upload size={12} />}
+                        <span>{isUploadingLogo ? 'Uploading...' : editClinicLogoUrl ? 'Change Logo' : 'Upload Logo'}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          disabled={isUploadingLogo}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0]
+                            if (!file) return
+                            setIsUploadingLogo(true)
+                            try {
+                              const url = await uploadDoctorImageAsset(file, 'clinic-logo')
+                              setEditClinicLogoUrl?.(url)
+                              toast.success('Clinic Logo uploaded! Save Clinical Settings to apply.')
+                            } catch (err) {
+                              toast.error(err.message || 'Logo upload failed')
+                            } finally {
+                              setIsUploadingLogo(false)
+                              e.target.value = ''
+                            }
+                          }}
+                        />
+                      </label>
+                      {editClinicLogoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setEditClinicLogoUrl?.('')}
+                          className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 cursor-pointer"
+                          title="Remove logo"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                      Clinic Photos ({(editClinicPhotos || []).length}/4)
+                    </span>
+                    {(editClinicPhotos || []).length < 4 && (
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:border-teal-500 cursor-pointer">
+                        {isUploadingGallery ? <RefreshCw size={11} className="animate-spin" /> : <ImagePlus size={12} className="text-teal-500" />}
+                        <span>{isUploadingGallery ? 'Adding...' : 'Add Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          disabled={isUploadingGallery}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0]
+                            if (!file) return
+                            setIsUploadingGallery(true)
+                            try {
+                              const url = await uploadDoctorImageAsset(file, 'clinic-photo')
+                              setEditClinicPhotos?.((prev) => [...(Array.isArray(prev) ? prev : []), url].slice(0, 4))
+                              toast.success('Photo added! Save Clinical Settings to publish.')
+                            } catch (err) {
+                              toast.error(err.message || 'Gallery upload failed')
+                            } finally {
+                              setIsUploadingGallery(false)
+                              e.target.value = ''
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {(editClinicPhotos || []).length === 0 ? (
+                    <p className="text-[11px] text-gray-400">Upload up to 4 clinic interior/reception photos.</p>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2">
+                      {editClinicPhotos.map((photoUrl, idx) => (
+                        <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden border border-gray-200 dark:border-white/15 bg-black/20">
+                          <img src={photoUrl} alt={`Clinic ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => setEditClinicPhotos?.((prev) => prev.filter((_, i) => i !== idx))}
+                            className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white opacity-90 hover:bg-rose-600 cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <X size={10} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
 
             <div>
               <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1.5">

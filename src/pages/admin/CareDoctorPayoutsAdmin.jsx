@@ -33,6 +33,7 @@ import { supabaseAdmin as supabase } from '../../lib/supabase'
 import ToggleSwitch from '../../components/ui/ToggleSwitch'
 import {
   DEFAULT_RECEPTION_DESK_PLANS,
+  DEFAULT_CLINIC_PRO_FEATURES,
   normalizeReceptionConfig,
   hasActiveReceptionSubscription,
   getReceptionDaysRemaining
@@ -165,7 +166,8 @@ export default function CareDoctorPayoutsAdmin() {
     teleconsult_prepaid_only: true,
     require_verified_payout_account: false,
     reception_desk_addon_enabled: true,
-    reception_desk_plans: DEFAULT_RECEPTION_DESK_PLANS
+    reception_desk_plans: DEFAULT_RECEPTION_DESK_PLANS,
+    clinic_pro_features: DEFAULT_CLINIC_PRO_FEATURES
   })
   const [savingCarePayConfig, setSavingCarePayConfig] = useState(false)
   const [subRevenueStats, setSubRevenueStats] = useState({ totalRevenue: 0, paidCount: 0 })
@@ -204,7 +206,8 @@ export default function CareDoctorPayoutsAdmin() {
           teleconsult_prepaid_only: data.value.teleconsult_prepaid_only !== false,
           require_verified_payout_account: !!data.value.require_verified_payout_account,
           reception_desk_addon_enabled: recCfg.enabled,
-          reception_desk_plans: recCfg.plans
+          reception_desk_plans: recCfg.plans,
+          clinic_pro_features: recCfg.features
         })
       }
     } catch (err) {
@@ -235,7 +238,8 @@ export default function CareDoctorPayoutsAdmin() {
         teleconsult_prepaid_only: nextConfig.teleconsult_prepaid_only !== false,
         require_verified_payout_account: !!nextConfig.require_verified_payout_account,
         reception_desk_addon_enabled: recCfg.enabled,
-        reception_desk_plans: recCfg.plans
+        reception_desk_plans: recCfg.plans,
+        clinic_pro_features: recCfg.features
       }
 
       const { error } = await supabase
@@ -1396,6 +1400,223 @@ export default function CareDoctorPayoutsAdmin() {
                       </div>
                     </div>
                   ))}
+            </div>
+
+            {/* Admin Feature Builder Matrix (Every Clinic Pro / Free Tier Rule Toggleable 1-Click) */}
+            <div className="pt-4 border-t border-gray-200/80 dark:border-white/10 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                    Plan Features &amp; Free-Tier Controls
+                  </span>
+                  <InfoTip
+                    title="Admin Feature Matrix"
+                    text="Toggle individual perks included in Clinic Pro and free-tier rules on or off anytime. Changes apply across Patient UI, Doctor Portal, and database booking validation once saved."
+                  />
+                </div>
+                <span className="text-[11px] font-bold text-gray-400">
+                  Toggle ON/OFF then click Save Plans
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {[
+                  {
+                    key: 'require_pro_for_in_clinic',
+                    label: 'Lock In-Clinic OPD to Pro',
+                    tip: 'Free doctors only show Clinic Name + Video Call hours & Video Consult booking. In-Clinic OPD timings and bookings unlock only with Clinic Pro.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_address_map_enabled',
+                    label: 'Address & GPS Map Pin',
+                    tip: 'Shows exact street clinic address, landmark, and GPS coordinates on public profile before booking.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_contact_buttons_enabled',
+                    label: 'Direct Call & WhatsApp',
+                    tip: 'Unlocks Call Clinic and WhatsApp Reception buttons on the public doctor profile.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_priority_listing_enabled',
+                    label: 'Priority Search + Pro Badge',
+                    tip: 'Ranks Clinic Pro doctors above standard doctors and shows a Pro badge in search results.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_clinic_gallery_enabled',
+                    label: 'Clinic Photo Gallery (4 Max)',
+                    tip: 'Lets Clinic Pro doctors upload and display up to 4 clinic exterior/interior photos publicly.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_rx_branding_enabled',
+                    label: 'Custom Rx Logo & Re-Book QR',
+                    tip: 'Prints doctor clinic logo and direct re-booking QR code on every Digital e-Prescription.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_clinic_notice_enabled',
+                    label: 'Public Clinic Notice Banner',
+                    tip: 'Displays custom walk-in / camp announcement banner on the doctor profile.',
+                    color: 'teal'
+                  },
+                  {
+                    key: 'pro_analytics_enabled',
+                    label: 'Profile Views & Click Analytics',
+                    tip: 'Shows monthly profile views, Call, WhatsApp, and Map direction click counts inside Doctor Portal.',
+                    color: 'teal'
+                  }
+                ].map((feat) => {
+                  const featObj = { ...DEFAULT_CLINIC_PRO_FEATURES, ...(carePayConfig.clinic_pro_features || {}) }
+                  const isOn = Boolean(featObj[feat.key])
+                  return (
+                    <div
+                      key={feat.key}
+                      onClick={() =>
+                        setCarePayConfig((prev) => ({
+                          ...prev,
+                          clinic_pro_features: {
+                            ...DEFAULT_CLINIC_PRO_FEATURES,
+                            ...(prev.clinic_pro_features || {}),
+                            [feat.key]: !isOn
+                          }
+                        }))
+                      }
+                      className="px-3.5 py-2.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="text-xs font-black text-gray-800 dark:text-gray-100 flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{feat.label}</span>
+                        <InfoTip title={feat.label} text={feat.tip} />
+                      </span>
+                      <ToggleSwitch
+                        checked={isOn}
+                        onChange={(nextVal) =>
+                          setCarePayConfig((prev) => ({
+                            ...prev,
+                            clinic_pro_features: {
+                              ...DEFAULT_CLINIC_PRO_FEATURES,
+                              ...(prev.clinic_pro_features || {}),
+                              [feat.key]: nextVal
+                            }
+                          }))
+                        }
+                        color={feat.color}
+                        size="sm"
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Numeric Feature Controls: Pro Reduced Commission & Free Monthly Quota */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {(() => {
+                  const featObj = { ...DEFAULT_CLINIC_PRO_FEATURES, ...(carePayConfig.clinic_pro_features || {}) }
+                  return (
+                    <>
+                      <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ToggleSwitch
+                            checked={featObj.pro_reduced_commission_enabled}
+                            onChange={(nextVal) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                clinic_pro_features: {
+                                  ...DEFAULT_CLINIC_PRO_FEATURES,
+                                  ...(prev.clinic_pro_features || {}),
+                                  pro_reduced_commission_enabled: nextVal
+                                }
+                              }))
+                            }
+                            color="purple"
+                            size="sm"
+                          />
+                          <span className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                            <span>Pro Commission Rate</span>
+                            <InfoTip
+                              title="Reduced Commission for Pro"
+                              text={`Active Clinic Pro doctors pay this lower commission % instead of your ${globalPctNum}% standard global cut (unless a manual per-doctor rate is set).`}
+                            />
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            max="90"
+                            step="0.5"
+                            disabled={!featObj.pro_reduced_commission_enabled}
+                            value={featObj.pro_commission_pct}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                clinic_pro_features: {
+                                  ...DEFAULT_CLINIC_PRO_FEATURES,
+                                  ...(prev.clinic_pro_features || {}),
+                                  pro_commission_pct: e.target.value
+                                }
+                              }))
+                            }
+                            className="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-xs text-center text-gray-900 dark:text-white disabled:opacity-40"
+                          />
+                          <span className="text-xs font-black text-purple-500">%</span>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ToggleSwitch
+                            checked={featObj.free_tier_quota_enabled}
+                            onChange={(nextVal) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                clinic_pro_features: {
+                                  ...DEFAULT_CLINIC_PRO_FEATURES,
+                                  ...(prev.clinic_pro_features || {}),
+                                  free_tier_quota_enabled: nextVal
+                                }
+                              }))
+                            }
+                            color="emerald"
+                            size="sm"
+                          />
+                          <span className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                            <span>Free Monthly Booking Quota</span>
+                            <InfoTip
+                              title="Monthly Cap vs Unlimited Pro"
+                              text="Caps free doctors at X bookings per month. Clinic Pro doctors enjoy unlimited bookings every month."
+                            />
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            disabled={!featObj.free_tier_quota_enabled}
+                            value={featObj.free_tier_monthly_limit}
+                            onChange={(e) =>
+                              setCarePayConfig((prev) => ({
+                                ...prev,
+                                clinic_pro_features: {
+                                  ...DEFAULT_CLINIC_PRO_FEATURES,
+                                  ...(prev.clinic_pro_features || {}),
+                                  free_tier_monthly_limit: e.target.value
+                                }
+                              }))
+                            }
+                            className="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-xs text-center text-gray-900 dark:text-white disabled:opacity-40"
+                          />
+                          <span className="text-[11px] font-bold text-gray-400">/mo</span>
+                        </div>
+                      </div>
+                    </>
+                  )
+                })()}
+              </div>
             </div>
           </div>
 

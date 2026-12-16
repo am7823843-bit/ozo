@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { getTodayISTDate } from '../utils/doctorSchedule'
-import { normalizeReceptionConfig } from '../utils/receptionSubscription'
+import { normalizeReceptionConfig, hasActiveReceptionSubscription } from '../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
 function loadPaymentScript(src, globalKey) {
@@ -56,6 +56,8 @@ export const useDoctorStore = create((set, get) => ({
   // Clinic Reception Desk (Call / WhatsApp) Paid Subscription
   receptionConfig: normalizeReceptionConfig(null),
   subscriptionHistory: [],
+  monthlyBookingCount: 0,
+  doctorAnalytics: { profile_views: 0, call_clicks: 0, whatsapp_clicks: 0, directions_clicks: 0 },
   isLoadingSubscriptions: false,
 
   
@@ -468,8 +470,13 @@ export const useDoctorStore = create((set, get) => ({
 
       const carePayCfg = settingsRes.data?.find((s) => s.key === 'care_payment_config')?.value || {}
       const platformCfg = settingsRes.data?.find((s) => s.key === 'platform_config')?.value || {}
+      const normalizedRec = normalizeReceptionConfig(carePayCfg)
+      const docHasPro = hasActiveReceptionSubscription(doctor)
       const effectiveCommission = Number(
-        doctor.commission_pct ?? carePayCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5
+        doctor.commission_pct ??
+        (docHasPro && normalizedRec.features.pro_reduced_commission_enabled
+          ? normalizedRec.features.pro_commission_pct
+          : (carePayCfg.care_commission_pct ?? platformCfg.care_commission_pct ?? platformCfg.global_commission_pct ?? 5))
       )
       const threshold = Number(carePayCfg.min_payout_threshold ?? 500)
       const holdHours = Math.max(0, Number(carePayCfg.payout_hold_hours ?? 0))
@@ -482,7 +489,7 @@ export const useDoctorStore = create((set, get) => ({
         minPayoutThreshold: Number.isFinite(threshold) ? threshold : 500,
         payoutHoldHours: Number.isFinite(holdHours) ? holdHours : 0,
         requireVerifiedAccount: !!carePayCfg.require_verified_payout_account,
-        receptionConfig: normalizeReceptionConfig(carePayCfg)
+        receptionConfig: normalizedRec
       })
     } catch (err) {
       console.error('[DoctorStore] Payout data fetch error:', err)
@@ -495,7 +502,8 @@ export const useDoctorStore = create((set, get) => ({
     const { doctor } = get()
     set({ isLoadingSubscriptions: true })
     try {
-      const [cfgRes, histRes] = await Promise.all([
+      const istMonthKey = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 7)
+      const [cfgRes, histRes, countRes, analyticsRes] = await Promise.all([
         supabase.from('app_settings').select('value').eq('key', 'care_payment_config').maybeSingle(),
         doctor?.id
           ? supabase
@@ -504,11 +512,29 @@ export const useDoctorStore = create((set, get) => ({
               .eq('doctor_id', doctor.id)
               .order('created_at', { ascending: false })
               .limit(15)
-          : Promise.resolve({ data: [] })
+          : Promise.resolve({ data: [] }),
+        doctor?.id
+          ? supabase.rpc('get_doctor_monthly_booking_count', { p_doctor_id: doctor.id })
+          : Promise.resolve({ data: 0 }),
+        doctor?.id
+          ? supabase
+              .from('care_doctor_analytics')
+              .select('*')
+              .eq('doctor_id', doctor.id)
+              .eq('month_key', istMonthKey)
+              .maybeSingle()
+          : Promise.resolve({ data: null })
       ])
       set({
         receptionConfig: normalizeReceptionConfig(cfgRes?.data?.value),
-        subscriptionHistory: histRes?.data || []
+        subscriptionHistory: histRes?.data || [],
+        monthlyBookingCount: Number(countRes?.data || 0),
+        doctorAnalytics: analyticsRes?.data || {
+          profile_views: 0,
+          call_clicks: 0,
+          whatsapp_clicks: 0,
+          directions_clicks: 0
+        }
       })
     } catch (err) {
       console.warn('[DoctorStore] Subscription fetch warning:', err)
