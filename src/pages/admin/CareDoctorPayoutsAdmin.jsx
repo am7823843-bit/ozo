@@ -30,6 +30,7 @@ import {
   Info
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
+import ToggleSwitch from '../../components/ui/ToggleSwitch'
 import {
   DEFAULT_RECEPTION_DESK_PLANS,
   normalizeReceptionConfig,
@@ -1188,7 +1189,15 @@ export default function CareDoctorPayoutsAdmin() {
 
             {/* Enforcement Security Toggles */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer">
+              <div
+                onClick={() =>
+                  setCarePayConfig((prev) => ({
+                    ...prev,
+                    teleconsult_prepaid_only: !prev.teleconsult_prepaid_only
+                  }))
+                }
+                className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer"
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
                     <Video size={16} />
@@ -1201,17 +1210,25 @@ export default function CareDoctorPayoutsAdmin() {
                     />
                   </span>
                 </div>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={carePayConfig.teleconsult_prepaid_only}
-                  onChange={(e) =>
-                    setCarePayConfig((prev) => ({ ...prev, teleconsult_prepaid_only: e.target.checked }))
+                  onChange={(nextVal) =>
+                    setCarePayConfig((prev) => ({ ...prev, teleconsult_prepaid_only: nextVal }))
                   }
-                  className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
+                  color="sky"
+                  ariaLabel="Require Online Pay for Video Calls"
                 />
-              </label>
+              </div>
 
-              <label className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer">
+              <div
+                onClick={() =>
+                  setCarePayConfig((prev) => ({
+                    ...prev,
+                    require_verified_payout_account: !prev.require_verified_payout_account
+                  }))
+                }
+                className="p-3.5 rounded-2xl bg-gray-50 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 flex items-center justify-between gap-3 cursor-pointer"
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
                     <BadgeCheck size={16} />
@@ -1224,15 +1241,15 @@ export default function CareDoctorPayoutsAdmin() {
                     />
                   </span>
                 </div>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={carePayConfig.require_verified_payout_account}
-                  onChange={(e) =>
-                    setCarePayConfig((prev) => ({ ...prev, require_verified_payout_account: e.target.checked }))
+                  onChange={(nextVal) =>
+                    setCarePayConfig((prev) => ({ ...prev, require_verified_payout_account: nextVal }))
                   }
-                  className="w-5 h-5 rounded accent-emerald-600 shrink-0 cursor-pointer"
+                  color="emerald"
+                  ariaLabel="Verify Doctor Bank or UPI First"
                 />
-              </label>
+              </div>
             </div>
           </div>
 
@@ -1266,17 +1283,17 @@ export default function CareDoctorPayoutsAdmin() {
                 >
                   Subscribers ({doctors.filter((d) => hasActiveReceptionSubscription(d)).length}) →
                 </button>
-                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 dark:bg-[#22242b] border border-gray-200 dark:border-white/15 text-xs font-black text-gray-800 dark:text-white cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-[#22242b] border border-gray-200 dark:border-white/15">
+                  <ToggleSwitch
                     checked={carePayConfig.reception_desk_addon_enabled !== false}
-                    onChange={(e) =>
-                      setCarePayConfig((prev) => ({ ...prev, reception_desk_addon_enabled: e.target.checked }))
+                    onChange={(nextVal) =>
+                      setCarePayConfig((prev) => ({ ...prev, reception_desk_addon_enabled: nextVal }))
                     }
-                    className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
+                    color="teal"
+                    size="sm"
+                    label={carePayConfig.reception_desk_addon_enabled !== false ? 'Enabled' : 'Disabled'}
                   />
-                  <span>{carePayConfig.reception_desk_addon_enabled !== false ? 'Enabled' : 'Disabled'}</span>
-                </label>
+                </div>
                 <button
                   type="button"
                   disabled={savingCarePayConfig}
@@ -1322,22 +1339,21 @@ export default function CareDoctorPayoutsAdmin() {
                             className="text-sm font-black text-gray-900 dark:text-white bg-transparent border-b border-transparent focus:border-teal-500 outline-none w-36"
                           />
                         </div>
-                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-gray-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={plan.enabled !== false}
-                            onChange={(e) =>
-                              setCarePayConfig((prev) => ({
-                                ...prev,
-                                reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
-                                  p.id === plan.id ? { ...p, enabled: e.target.checked } : p
-                                )
-                              }))
-                            }
-                            className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
-                          />
-                          <span>Active</span>
-                        </label>
+                        <ToggleSwitch
+                          checked={plan.enabled !== false}
+                          onChange={(nextVal) =>
+                            setCarePayConfig((prev) => ({
+                              ...prev,
+                              reception_desk_plans: (prev.reception_desk_plans || DEFAULT_RECEPTION_DESK_PLANS).map((p) =>
+                                p.id === plan.id ? { ...p, enabled: nextVal } : p
+                              )
+                            }))
+                          }
+                          color="teal"
+                          size="sm"
+                          label={plan.enabled !== false ? 'ON' : 'OFF'}
+                          ariaLabel={`Toggle ${plan.name}`}
+                        />
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
@@ -2009,15 +2025,18 @@ export default function CareDoctorPayoutsAdmin() {
                     </button>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={applyToUnpaidVisits}
-                      onChange={(e) => setApplyToUnpaidVisits(e.target.checked)}
-                      className="rounded text-purple-600"
-                    />
+                  <div
+                    onClick={() => setApplyToUnpaidVisits((v) => !v)}
+                    className="flex items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300 cursor-pointer"
+                  >
                     <span>Also recalculate existing unpaid visits with this commission %</span>
-                  </label>
+                    <ToggleSwitch
+                      checked={applyToUnpaidVisits}
+                      onChange={setApplyToUnpaidVisits}
+                      color="purple"
+                      size="sm"
+                    />
+                  </div>
                 </div>
 
                 {/* Bank / UPI Destination Card with Verification Control */}

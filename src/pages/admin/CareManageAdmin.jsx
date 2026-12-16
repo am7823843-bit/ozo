@@ -41,6 +41,7 @@ import {
   Pencil
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
+import ToggleSwitch from '../../components/ui/ToggleSwitch'
 import { fetchPrimaryStorageUsage, getRecordingPlaybackUrl, deleteStoredRecording } from '../../utils/careVault'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
@@ -1966,25 +1967,21 @@ export default function CareManageAdmin() {
               </div>
 
               {/* Toggles */}
-              <div className="flex items-center gap-6 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-700 dark:text-gray-300">
-                  <input
-                    type="checkbox"
-                    checked={newDoctor.is_verified}
-                    onChange={(e) => setNewDoctor({ ...newDoctor, is_verified: e.target.checked })}
-                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                  />
-                  <span>Mark as NMC Verified</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-700 dark:text-gray-300">
-                  <input
-                    type="checkbox"
-                    checked={newDoctor.is_online}
-                    onChange={(e) => setNewDoctor({ ...newDoctor, is_online: e.target.checked })}
-                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                  />
-                  <span>Available Online Today</span>
-                </label>
+              <div className="flex flex-wrap items-center gap-6 pt-2">
+                <ToggleSwitch
+                  checked={newDoctor.is_verified}
+                  onChange={(nextVal) => setNewDoctor({ ...newDoctor, is_verified: nextVal })}
+                  color="emerald"
+                  size="sm"
+                  label="Mark as NMC Verified"
+                />
+                <ToggleSwitch
+                  checked={newDoctor.is_online}
+                  onChange={(nextVal) => setNewDoctor({ ...newDoctor, is_online: nextVal })}
+                  color="emerald"
+                  size="sm"
+                  label="Available Online Today"
+                />
               </div>
 
               {/* Submit Buttons */}
@@ -2872,28 +2869,26 @@ export default function CareManageAdmin() {
                   </div>
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="pt-1">
+                  <ToggleSwitch
                     disabled={!editingDoctor.reception_desk_expires_at || new Date(editingDoctor.reception_desk_expires_at).getTime() <= Date.now()}
                     checked={Boolean(editingDoctor.show_reception_contact)}
-                    onChange={(e) => setEditingDoctor({ ...editingDoctor, show_reception_contact: e.target.checked })}
-                    className="w-4 h-4 rounded accent-teal-600 cursor-pointer disabled:opacity-40"
+                    onChange={(nextVal) => setEditingDoctor({ ...editingDoctor, show_reception_contact: nextVal })}
+                    color="teal"
+                    size="sm"
+                    label="Show Public Call, Address, Maps & Notice on profile"
                   />
-                  <span>Show Call Clinic &amp; WhatsApp buttons on doctor&apos;s public profile</span>
-                </label>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
-                <label className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editingDoctor.is_verified}
-                    onChange={(e) => setEditingDoctor({ ...editingDoctor, is_verified: e.target.checked })}
-                    className="w-4 h-4 rounded text-emerald-600 cursor-pointer"
-                  />
-                  <span>Verified Doctor (Credentials Locked on Doctor Portal)</span>
-                </label>
+                <ToggleSwitch
+                  checked={editingDoctor.is_verified}
+                  onChange={(nextVal) => setEditingDoctor({ ...editingDoctor, is_verified: nextVal })}
+                  color="emerald"
+                  size="sm"
+                  label="Verified Doctor (Credentials Locked on Doctor Portal)"
+                />
 
                 <div className="flex items-center gap-2 ml-auto">
                   <button
