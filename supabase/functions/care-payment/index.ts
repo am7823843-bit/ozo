@@ -704,8 +704,9 @@ Deno.serve(async (req: Request) => {
              platformConfig.global_commission_pct ??
              5))
       )
-      const commissionAmount = Math.round((expectedAmount * commissionPct) / 100)
-      const doctorNetAmount = Math.max(0, Math.round(expectedAmount) - commissionAmount)
+      const roundedExpected = Math.round(expectedAmount * 100) / 100
+      const commissionAmount = Math.round(((roundedExpected * commissionPct) / 100) * 100) / 100
+      const doctorNetAmount = Math.max(0, Math.round((roundedExpected - commissionAmount) * 100) / 100)
 
       const { data: updatedApt, error: updErr } = await supabaseAdmin
         .from('care_appointments')
@@ -713,8 +714,8 @@ Deno.serve(async (req: Request) => {
           payment_status: 'paid',
           payment_id: verifyRes.verifiedPaymentId,
           paid_at: new Date().toISOString(),
-          fee_amount: Math.round(expectedAmount),
-          consultation_fee: Math.round(expectedAmount),
+          fee_amount: roundedExpected,
+          consultation_fee: roundedExpected,
           platform_commission_amount: commissionAmount,
           doctor_net_amount: doctorNetAmount,
           payout_status: 'unpaid'
