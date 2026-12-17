@@ -26,7 +26,8 @@ import {
   Banknote,
   Wallet,
   Landmark,
-  Bell
+  Bell,
+  Info
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
@@ -54,6 +55,39 @@ const maskBank = (num = '') => {
   const s = String(num || '').trim()
   if (s.length <= 4) return s
   return `${'•'.repeat(Math.max(4, s.length - 4))}${s.slice(-4)}`
+}
+
+function InfoTip({ title, text, align = 'center' }) {
+  const posCls =
+    align === 'left'
+      ? 'left-0'
+      : align === 'right'
+      ? 'right-0'
+      : 'left-1/2 -translate-x-1/2'
+
+  return (
+    <span
+      className="relative inline-flex items-center group/tip align-middle shrink-0"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={title || 'Details'}
+        className="w-4 h-4 rounded-full inline-flex items-center justify-center text-gray-400 hover:text-emerald-500 hover:bg-emerald-500/10 focus:outline-none focus:text-emerald-500 transition-colors cursor-help"
+      >
+        <Info size={13} />
+      </span>
+      <span
+        className={`pointer-events-none opacity-0 translate-y-1 group-hover/tip:opacity-100 group-hover/tip:translate-y-0 group-focus-within/tip:opacity-100 group-focus-within/tip:translate-y-0 transition-all duration-150 absolute bottom-full ${posCls} mb-2 w-60 sm:w-64 p-3 rounded-2xl bg-slate-900 dark:bg-[#0b0e14] text-white border border-white/15 shadow-2xl z-50 text-left`}
+      >
+        {title && <span className="block text-[11px] font-black text-emerald-400 mb-0.5">{title}</span>}
+        <span className="block text-[11px] font-medium text-slate-200 leading-relaxed normal-case tracking-normal">
+          {text}
+        </span>
+      </span>
+    </span>
+  )
 }
 
 const STATUS_META = {
@@ -498,19 +532,21 @@ export default function CareEarningsAdmin() {
   }
 
   return (
-    <div className="space-y-5 max-w-[1400px] mx-auto pb-16 text-left">
-      {/* Top Hero Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-emerald-500/12 via-teal-500/[0.06] to-transparent dark:from-emerald-950/60 dark:via-[#11171a] dark:to-[#101218] border border-emerald-500/25 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="space-y-4 max-w-[1400px] mx-auto pb-16 text-left">
+      {/* Compact Header */}
+      <div className="rounded-3xl bg-gradient-to-br from-emerald-500/10 via-teal-500/[0.04] to-transparent dark:from-emerald-950/50 dark:via-[#11171a] dark:to-[#101218] border border-emerald-500/25 px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-            <TrendingUp size={12} /> OzoCare Profit &amp; Payment Ledger
+          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+            <TrendingUp size={11} /> OzoCare Finance
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2">
-            Care Earnings, Admin Profit &amp; Doctor Payables
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-1.5 flex items-center gap-2">
+            <span>Care Earnings &amp; Payables</span>
+            <InfoTip
+              align="left"
+              title="Care Finance Overview"
+              text="Tracks Admin Net Profit (Pro Subscriptions + Consultation Commissions), unpaid balances owed to each doctor, and every Created, Pending, or Paid checkout order."
+            />
           </h1>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
-            Exact net profit calculation, kis doctor ko kitna dena hai, aur har payment order (`Created / Pending / Paid`) ka live audit.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
@@ -520,153 +556,162 @@ export default function CareEarningsAdmin() {
               setRefreshing(true)
               fetchAllPaymentRecords(true)
             }}
-            className="px-4 py-2.5 rounded-2xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-2 cursor-pointer hover:border-emerald-500/40"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:border-emerald-500/40"
           >
-            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-4 py-2.5 rounded-2xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-2 cursor-pointer hover:border-emerald-500/40"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:border-emerald-500/40"
           >
-            <Download size={14} />
-            <span>Export CSV</span>
+            <Download size={13} />
+            <span>CSV</span>
           </button>
 
           <Link
             to="/admin/care/payouts"
-            className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm shadow-emerald-600/20"
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm shadow-emerald-600/20"
           >
-            <Sliders size={14} />
-            <span>Settle Doctor Payouts</span>
-            <ArrowUpRight size={14} />
+            <Sliders size={13} />
+            <span>Settle Payouts</span>
+            <ArrowUpRight size={13} />
           </Link>
         </div>
       </div>
 
-      {/* Top 4 KPIs: Gross Collection, Admin Net Profit, Owed to Doctors, Created/Pending */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-purple-500/40 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">
-              My Admin Net Profit
+      {/* Minimal 4 KPIs (Details tucked inside ⓘ hover tooltips) */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-purple-500/35 shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+              <span>Admin Profit</span>
+              <InfoTip
+                align="left"
+                title="My Admin Net Profit"
+                text={`Pro Subscriptions: ${formatINR(summary.subscriptionPaidGross)} (${summary.subscriptionPaidCount}) + Consultation Commissions: ${formatINR(summary.consultationCommissions)}. (${summary.profitSharePct}% of online collected)`}
+              />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center">
-              <Crown size={16} />
+            <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center shrink-0">
+              <Crown size={15} />
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
             {formatINR(summary.totalPlatformRevenue)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            Pro Subs: {formatINR(summary.subscriptionPaidGross)} • Comm: {formatINR(summary.consultationCommissions)}
-          </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-sky-500/40 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              Doctors Ko Dena Hai (Due)
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-sky-500/35 shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+              <span>Doctor Payable</span>
+              <InfoTip
+                title="Owed to Doctors"
+                text={`${summary.doctorsWithDueCount} doctor(s) unpaid (${formatINR(summary.doctorUnpaidPayable)}). Already settled via UTR: ${formatINR(summary.doctorSettled)}.`}
+              />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
-              <Wallet size={16} />
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+              <Wallet size={15} />
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
             {formatINR(summary.doctorUnpaidPayable)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            {summary.doctorsWithDueCount} doctor(s) unpaid • Already Settled: {formatINR(summary.doctorSettled)}
-          </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-emerald-500/35 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Total Online Collected
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-emerald-500/30 shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+              <span>Online Collected</span>
+              <InfoTip
+                title="Gateway Online Collection"
+                text={`${summary.onlinePaidCount} paid online via Razorpay/Cashfree. Clinic Cash (0% platform cut): ${formatINR(summary.clinicCashGross)} (${summary.clinicCashCount} visits).`}
+              />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-              <IndianRupee size={16} />
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+              <IndianRupee size={15} />
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
             {formatINR(summary.onlinePaidGross)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            {summary.onlinePaidCount} paid • Clinic Cash: {formatINR(summary.clinicCashGross)} ({summary.clinicCashCount})
-          </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-amber-500/35 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Created / Pending Checkout
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-amber-500/30 shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+              <span>Pending Checkouts</span>
+              <InfoTip
+                align="right"
+                title="Created / Incomplete Orders"
+                text={`${summary.pendingCount} checkout order(s) initiated on Razorpay/Cashfree where payment is not completed yet.`}
+              />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
-              <Clock size={16} />
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+              <Clock size={15} />
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
             {formatINR(summary.pendingAmount)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            {summary.pendingCount} order(s) started, payment incomplete
-          </p>
         </div>
       </div>
 
-      {/* Profit Split Visual Bar */}
-      <div className="bg-white dark:bg-[#14171d] rounded-2xl border border-gray-200/80 dark:border-white/10 p-4 space-y-2.5 shadow-xs">
+      {/* Slim Online Split Meter */}
+      <div className="bg-white dark:bg-[#14171d] rounded-2xl border border-gray-200/80 dark:border-white/10 px-4 py-3 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-          <span className="text-gray-800 dark:text-gray-200">
-            Online Money Split ({formatINR(summary.onlinePaidGross)} Collected into Gateway)
+          <span className="text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+            <span>Revenue Split</span>
+            <InfoTip
+              align="left"
+              title="Gateway Split Formula"
+              text="Shows what % of online gateway collections stays as Admin Net Profit vs Doctors' Payout Share."
+            />
           </span>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3 text-[11px]">
             <span className="text-purple-600 dark:text-purple-400 font-black">
-              Admin Profit: {formatINR(summary.totalPlatformRevenue)} ({summary.profitSharePct}%)
+              Admin {summary.profitSharePct}% ({formatINR(summary.totalPlatformRevenue)})
             </span>
             <span className="text-sky-600 dark:text-sky-400 font-black">
-              Doctors&apos; Share: {formatINR(summary.doctorTotalLiability)} ({summary.onlinePaidGross > 0 ? (100 - summary.profitSharePct).toFixed(1).replace(/\.0$/, '') : 0}%)
+              Doctors {summary.onlinePaidGross > 0 ? (100 - summary.profitSharePct).toFixed(1).replace(/\.0$/, '') : 0}% ({formatINR(summary.doctorTotalLiability)})
             </span>
           </div>
         </div>
-        <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden flex">
+        <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden flex">
           <div
             className="h-full bg-gradient-to-r from-purple-600 to-fuchsia-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(4, summary.profitSharePct) : 0}%` }}
-            title={`Admin Net Profit: ${formatINR(summary.totalPlatformRevenue)}`}
           />
           <div
             className="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(0, 100 - summary.profitSharePct) : 0}%` }}
-            title={`Doctors Share: ${formatINR(summary.doctorTotalLiability)}`}
           />
         </div>
       </div>
 
-      {/* SECTION 1: KIS KIS DOCTOR KO KITNA DENA HAI + HAR DOCTOR SE ADMIN PROFIT */}
-      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-              <Stethoscope size={18} className="text-emerald-500" />
-              <span>Doctor-Wise Payable &amp; Admin Profit</span>
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Kis kis doctor ko kitna paisa dena baki hai, aur har doctor se aapko kitna commission + subscription profit hua.
-            </p>
-          </div>
+      {/* SECTION 1: DOCTOR PAYABLES & PROFIT */}
+      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <h2 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
+            <Stethoscope size={17} className="text-emerald-500" />
+            <span>Doctor Payables</span>
+            <InfoTip
+              align="left"
+              title="Doctor-Wise Balance & Profit"
+              text="Shows payout account status, total online collected, Admin profit earned (Commission + Subscriptions), settled payouts, and exact unpaid balance due to each doctor. Click a row to filter transactions below."
+            />
+          </h2>
 
           <div className="flex flex-wrap items-center gap-2">
             {selectedDoctorFilterId && (
               <button
                 type="button"
                 onClick={() => setSelectedDoctorFilterId('')}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-black flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-black flex items-center gap-1 cursor-pointer"
               >
-                <span>Filtered: {doctorsMap[selectedDoctorFilterId]?.full_name || 'Doctor'}</span>
+                <span>{doctorsMap[selectedDoctorFilterId]?.full_name || 'Doctor'}</span>
                 <X size={12} />
               </button>
             )}
@@ -680,7 +725,7 @@ export default function CareEarningsAdmin() {
                     : 'text-gray-500 dark:text-gray-400'
                 }`}
               >
-                Active / With Payable ({doctorBreakdown.filter((d) => d.unpaidPayable > 0 || d.pendingRequestAmount > 0 || d.paidVisits > 0 || d.adminSubscriptionProfit > 0).length})
+                With Activity ({doctorBreakdown.filter((d) => d.unpaidPayable > 0 || d.pendingRequestAmount > 0 || d.paidVisits > 0 || d.adminSubscriptionProfit > 0).length})
               </button>
               <button
                 type="button"
@@ -691,7 +736,7 @@ export default function CareEarningsAdmin() {
                     : 'text-gray-500 dark:text-gray-400'
                 }`}
               >
-                All Doctors ({doctorBreakdown.length})
+                All ({doctorBreakdown.length})
               </button>
             </div>
           </div>
@@ -816,8 +861,20 @@ export default function CareEarningsAdmin() {
         )}
       </div>
 
-      {/* SECTION 2: HAR PAYMENT & ORDER KA FULL LEDGER */}
-      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-4 shadow-xs">
+      {/* SECTION 2: PAYMENT RECORDS */}
+      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
+            <CreditCard size={17} className="text-emerald-500" />
+            <span>Payment Records</span>
+            <InfoTip
+              align="left"
+              title="All Consultations & Subscriptions"
+              text="Shows who created each checkout order, Paid vs Created/Pending status, Razorpay/Cashfree Order & Payment IDs, Admin profit, and Doctor net share. Click any row for full details."
+            />
+          </h2>
+        </div>
+
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Status Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
