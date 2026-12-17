@@ -85,7 +85,7 @@ function CommissionSlider({ value, onChange, max = 50 }) {
     <div className="relative flex items-center h-6">
       <div className="w-full h-2.5 rounded-full bg-gray-200 dark:bg-white/15 overflow-hidden pointer-events-none">
         <div
-          className="h-full bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full transition-all duration-150"
+          className="h-full bg-teal-500 rounded-full transition-all duration-150"
           style={{ width: `${fillPct}%` }}
         />
       </div>
@@ -100,7 +100,7 @@ function CommissionSlider({ value, onChange, max = 50 }) {
         aria-label="Commission Percentage Slider"
       />
       <div
-        className="absolute w-5 h-5 rounded-full bg-white border-2 border-purple-500 shadow-md shadow-purple-500/30 pointer-events-none -translate-x-1/2 transition-all duration-150"
+        className="absolute w-5 h-5 rounded-full bg-white border-2 border-teal-500 shadow-md shadow-teal-500/30 pointer-events-none -translate-x-1/2 transition-all duration-150"
         style={{ left: `${fillPct}%` }}
       />
     </div>
@@ -958,11 +958,11 @@ export default function CareDoctorPayoutsAdmin() {
           <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 text-[11px] font-black inline-flex items-center justify-center">
+                <span className="w-6 h-6 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 text-[11px] font-black inline-flex items-center justify-center">
                   02
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-                  <Sliders size={16} className="text-purple-500" />
+                  <Sliders size={16} className="text-teal-500" />
                   <span>Commission &amp; Payout Rules</span>
                 </h3>
                 <InfoTip
@@ -989,7 +989,7 @@ export default function CareDoctorPayoutsAdmin() {
                       `Saved Commission (${globalPctNum}%), Threshold (₹${Number(carePayConfig.min_payout_threshold || 0)}), Hold (${carePayConfig.payout_hold_hours}h) & Policies`
                     )
                   }
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shadow-md shadow-teal-600/20 cursor-pointer disabled:opacity-50"
                 >
                   {savingCarePayConfig ? 'Saving...' : 'Save Commission Rules'}
                 </button>
@@ -1043,9 +1043,9 @@ export default function CareDoctorPayoutsAdmin() {
                           onChange={(e) =>
                             setCarePayConfig((prev) => ({ ...prev, care_commission_pct: e.target.value }))
                           }
-                          className="w-20 text-center pl-2 pr-6 py-1.5 rounded-xl bg-white dark:bg-[#14161b] border border-purple-400 dark:border-purple-500/60 font-mono font-black text-sm text-gray-900 dark:text-white outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          className="w-20 text-center pl-2 pr-6 py-1.5 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
-                        <span className="absolute right-2.5 text-xs font-black text-purple-600 dark:text-purple-400 pointer-events-none">%</span>
+                        <span className="absolute right-2.5 text-xs font-black text-teal-600 dark:text-teal-400 pointer-events-none">%</span>
                       </div>
                       <button
                         type="button"
@@ -1086,7 +1086,7 @@ export default function CareDoctorPayoutsAdmin() {
                         onClick={() => setCarePayConfig((prev) => ({ ...prev, care_commission_pct: preset }))}
                         className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer transition-colors ${
                           globalPctNum === preset
-                            ? 'bg-purple-600 text-white shadow-sm'
+                            ? 'bg-teal-600 text-white shadow-sm'
                             : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10'
                         }`}
                       >
@@ -1101,7 +1101,7 @@ export default function CareDoctorPayoutsAdmin() {
                       <span className="text-emerald-600 dark:text-emerald-400">
                         Doctor Keeps: ₹{sampleDocNet} ({(100 - globalPctNum).toFixed(1).replace(/\.0$/, '')}%)
                       </span>
-                      <span className="text-purple-600 dark:text-purple-300">
+                      <span className="text-teal-600 dark:text-teal-400">
                         Your Cut: ₹{sampleComm} ({globalPctNum}%) on ₹{sampleFee}
                       </span>
                     </div>
@@ -1111,7 +1111,7 @@ export default function CareDoctorPayoutsAdmin() {
                         style={{ width: `${Math.max(0, 100 - globalPctNum)}%` }}
                       />
                       <div
-                        className="h-full bg-purple-500 transition-all duration-200"
+                        className="h-full bg-teal-500 transition-all duration-200"
                         style={{ width: `${Math.min(100, globalPctNum)}%` }}
                       />
                     </div>
@@ -1539,7 +1539,7 @@ export default function CareDoctorPayoutsAdmin() {
                                 }
                               }))
                             }
-                            color="purple"
+                            color="teal"
                             size="sm"
                           />
                           <span className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-1.5">
@@ -1570,7 +1570,7 @@ export default function CareDoctorPayoutsAdmin() {
                             }
                             className="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#14161b] border border-gray-200 dark:border-white/15 font-mono font-black text-xs text-center text-gray-900 dark:text-white disabled:opacity-40"
                           />
-                          <span className="text-xs font-black text-purple-500">%</span>
+                          <span className="text-xs font-black text-teal-500">%</span>
                         </div>
                       </div>
 
@@ -1691,11 +1691,11 @@ export default function CareDoctorPayoutsAdmin() {
             </div>
 
             <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07]">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center mb-3">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center mb-3">
                 <DollarSign size={20} />
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Your Commission Earned</p>
-              <p className="text-2xl sm:text-3xl font-black text-purple-500 mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-teal-500 mt-1">
                 ₹{stats.totalCommission.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -1780,7 +1780,7 @@ export default function CareDoctorPayoutsAdmin() {
                             </span>
                             <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                               hasCustomComm
-                                ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300'
+                                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
                                 : 'bg-gray-200 dark:bg-white/10 text-gray-700 dark:text-gray-200'
                             }`}>
                               {hasCustomComm ? `Custom Cut: ${effectiveComm}%` : `Default Cut: ${effectiveComm}%`}
@@ -1909,7 +1909,7 @@ export default function CareDoctorPayoutsAdmin() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-purple-500" />
+                <Receipt className="w-5 h-5 text-teal-500" />
                 <span>All Completed Doctor Payout Settlements ({allSettlements.length})</span>
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -1964,7 +1964,7 @@ export default function CareDoctorPayoutsAdmin() {
                       <td className="py-3 pr-4 text-right font-mono text-gray-700 dark:text-gray-300">
                         ₹{Number(s.gross_amount || 0).toLocaleString('en-IN')}
                       </td>
-                      <td className="py-3 pr-4 text-right font-mono font-bold text-purple-600 dark:text-purple-400">
+                      <td className="py-3 pr-4 text-right font-mono font-bold text-teal-600 dark:text-teal-400">
                         ₹{Number(s.commission_amount || 0).toLocaleString('en-IN')}
                       </td>
                       <td className="py-3 text-right font-mono font-black text-gray-900 dark:text-white">
@@ -2061,7 +2061,7 @@ export default function CareDoctorPayoutsAdmin() {
           {/* Complete Subscription Payment & Admin Grant Ledger */}
           <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl border border-gray-200 dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-              <Receipt size={18} className="text-purple-500" />
+              <Receipt size={18} className="text-teal-500" />
               <span>Subscription Payments &amp; Admin Grant Audit Ledger ({allSubscriptions.length})</span>
             </h3>
 
@@ -2188,10 +2188,10 @@ export default function CareDoctorPayoutsAdmin() {
                 )}
 
                 {/* Per-Doctor Commission Override Box */}
-                <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-500/[0.08] border border-purple-500/25 space-y-3">
+                <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/[0.07] space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                      <span className="text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                      <span className="text-xs font-black uppercase tracking-wider text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
                         <Sliders size={13} /> Commission Rate for {selectedDoctor.full_name}
                       </span>
                       <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5">
@@ -2228,7 +2228,7 @@ export default function CareDoctorPayoutsAdmin() {
                       placeholder={`Global (${globalPctNum}%)`}
                       value={docCommInput}
                       onChange={(e) => setDocCommInput(e.target.value)}
-                      className="w-28 px-3 py-2 rounded-xl bg-white dark:bg-black/40 border border-purple-300 dark:border-purple-500/40 font-mono font-black text-sm text-gray-900 dark:text-white text-center outline-none"
+                      className="w-28 px-3 py-2 rounded-xl bg-white dark:bg-black/40 border border-gray-200 dark:border-white/15 font-mono font-black text-sm text-gray-900 dark:text-white text-center outline-none"
                     />
                     <button
                       type="button"
@@ -2248,7 +2248,7 @@ export default function CareDoctorPayoutsAdmin() {
                       type="button"
                       disabled={savingDocComm}
                       onClick={() => handleSaveDoctorCommission(docCommInput)}
-                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
                     >
                       {savingDocComm ? 'Saving...' : 'Apply Rate'}
                     </button>
@@ -2262,7 +2262,7 @@ export default function CareDoctorPayoutsAdmin() {
                     <ToggleSwitch
                       checked={applyToUnpaidVisits}
                       onChange={setApplyToUnpaidVisits}
-                      color="purple"
+                      color="teal"
                       size="sm"
                     />
                   </div>
@@ -2408,7 +2408,7 @@ export default function CareDoctorPayoutsAdmin() {
                                       setEditingAptId(isEditingThis ? null : apt.id)
                                       setEditingAptPct(String(visitPct))
                                     }}
-                                    className="p-1.5 rounded-lg bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-gray-500 hover:text-purple-600 cursor-pointer"
+                                    className="p-1.5 rounded-lg bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-gray-500 hover:text-teal-600 cursor-pointer"
                                     title="Adjust commission % for this visit"
                                   >
                                     <Edit2 size={12} />
@@ -2418,7 +2418,7 @@ export default function CareDoctorPayoutsAdmin() {
 
                               {isEditingThis && (
                                 <div className="flex items-center gap-2 pt-2 border-t border-gray-200/70 dark:border-white/10">
-                                  <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                                  <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">
                                     Adjust Visit Commission %:
                                   </span>
                                   <input
@@ -2428,13 +2428,13 @@ export default function CareDoctorPayoutsAdmin() {
                                     step="0.5"
                                     value={editingAptPct}
                                     onChange={(e) => setEditingAptPct(e.target.value)}
-                                    className="w-20 px-2 py-1 rounded-lg bg-white dark:bg-black/40 border border-purple-300 dark:border-purple-500/30 font-mono font-bold text-gray-900 dark:text-white"
+                                    className="w-20 px-2 py-1 rounded-lg bg-white dark:bg-black/40 border border-gray-200 dark:border-white/15 font-mono font-bold text-gray-900 dark:text-white"
                                   />
                                   <button
                                     type="button"
                                     disabled={savingAptPct}
                                     onClick={() => handleSaveSingleVisitCommission(apt.id)}
-                                    className="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                                    className="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold cursor-pointer disabled:opacity-50"
                                   >
                                     {savingAptPct ? '...' : 'Update Split'}
                                   </button>
@@ -2451,7 +2451,7 @@ export default function CareDoctorPayoutsAdmin() {
                             <span>Selected Gross ({selectedAptIds.length} visits):</span>
                             <span className="font-mono font-bold">₹{selectedGrossTotal.toLocaleString('en-IN')}</span>
                           </div>
-                          <div className="flex justify-between text-purple-600 dark:text-purple-400">
+                          <div className="flex justify-between text-teal-600 dark:text-teal-400">
                             <span>Your Platform Commission Kept:</span>
                             <span className="font-mono font-bold">− ₹{selectedCommTotal.toLocaleString('en-IN')}</span>
                           </div>
@@ -2497,7 +2497,7 @@ export default function CareDoctorPayoutsAdmin() {
                 {/* Settlement History */}
                 <div className="space-y-3 pt-2 border-t border-gray-200 dark:border-white/10">
                   <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
-                    <Receipt size={15} className="text-purple-500" />
+                    <Receipt size={15} className="text-teal-500" />
                     <span>Settlement History ({doctorPayouts.length})</span>
                   </h4>
                   {doctorPayouts.length === 0 ? (
@@ -2519,7 +2519,7 @@ export default function CareDoctorPayoutsAdmin() {
                               ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
                             </span>
                             {p.commission_amount > 0 && (
-                              <span className="block text-[10px] text-purple-500">
+                              <span className="block text-[10px] text-teal-500">
                                 Cut ₹{p.commission_amount}
                               </span>
                             )}

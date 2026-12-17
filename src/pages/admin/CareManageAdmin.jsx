@@ -1066,7 +1066,7 @@ export default function CareManageAdmin() {
                   href={NMC_NMR_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
+                  className="px-3.5 py-2.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
                 >
                   <ExternalLink size={14} />
                   <span>NMR Portal</span>
@@ -1075,7 +1075,7 @@ export default function CareManageAdmin() {
                   href={ABDM_HPR_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3.5 py-2.5 rounded-2xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
+                  className="px-3.5 py-2.5 rounded-2xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-600 dark:text-teal-400 border border-teal-500/20 font-bold text-xs flex items-center gap-1.5 transition-all"
                 >
                   <ExternalLink size={14} />
                   <span>ABDM HPR</span>
@@ -1191,7 +1191,7 @@ export default function CareManageAdmin() {
                             </span>
                           </div>
                           {doc.hpr_id && (
-                            <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-bold block mt-0.5">
+                            <span className="text-[10px] font-mono text-teal-600 dark:text-teal-400 font-bold block mt-0.5">
                               HPR ID: {doc.hpr_id}
                             </span>
                           )}
@@ -2313,15 +2313,15 @@ export default function CareManageAdmin() {
 
                 {/* Issued Digital Prescription */}
                 {rx && (
-                  <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-500/[0.07] border border-purple-200 dark:border-purple-500/25 space-y-2">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
                       <FileText size={12} /> Issued Digital Prescription
                     </span>
                     <p className="text-xs font-bold text-gray-900 dark:text-white">
                       Diagnosis: {rx.diagnosis}
                     </p>
                     {Array.isArray(rx.medicines) && rx.medicines.length > 0 && (
-                      <div className="space-y-1 bg-white dark:bg-black/30 p-3 rounded-xl border border-purple-200/60 dark:border-white/10">
+                      <div className="space-y-1 bg-white dark:bg-black/30 p-3 rounded-xl border border-gray-200/70 dark:border-white/10">
                         {rx.medicines.map((m, idx) => (
                           <div key={idx} className="flex justify-between gap-2 text-xs text-gray-700 dark:text-gray-200">
                             <span className="font-semibold">{m.name}</span>

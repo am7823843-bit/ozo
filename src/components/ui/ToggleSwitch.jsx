@@ -3,8 +3,7 @@ import React from 'react'
 const COLOR_STYLES = {
   emerald: 'bg-emerald-600 shadow-emerald-600/25',
   teal: 'bg-teal-600 shadow-teal-600/25',
-  sky: 'bg-sky-600 shadow-sky-600/25',
-  purple: 'bg-purple-600 shadow-purple-600/25'
+  sky: 'bg-sky-600 shadow-sky-600/25'
 }
 
 /**

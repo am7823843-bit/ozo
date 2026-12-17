@@ -79,8 +79,8 @@ export default function DoctorOverviewView({
         ? `Clinic ₹${doctor?.consultation_fee ?? 0} • Video Net ₹${netVideoFee}`
         : `Video Net ₹${netVideoFee} / consult`,
       icon: FileText,
-      color: 'text-purple-600 dark:text-purple-400',
-      bg: 'bg-purple-50 dark:bg-purple-500/10',
+      color: 'text-teal-600 dark:text-teal-400',
+      bg: 'bg-teal-50 dark:bg-teal-500/10',
       action: () => onNavigateTab('history')
     }
   ]

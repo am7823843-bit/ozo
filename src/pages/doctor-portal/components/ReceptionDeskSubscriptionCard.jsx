@@ -88,7 +88,7 @@ export default function ReceptionDeskSubscriptionCard({
     if (features.pro_reduced_commission_enabled !== false) {
       cards.push({
         icon: Percent,
-        tone: 'text-purple-500 bg-purple-500/12',
+        tone: 'text-teal-500 bg-teal-500/12',
         title: `Lower ${Number(features.pro_commission_pct ?? 12)}% Commission`,
         desc: 'Keep more of every online booking'
       })
@@ -207,7 +207,7 @@ export default function ReceptionDeskSubscriptionCard({
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
               Pro Commission Rate
             </span>
-            <span className="text-sm font-black text-purple-600 dark:text-purple-400">
+            <span className="text-sm font-black text-teal-600 dark:text-teal-400">
               Only {Number(features.pro_commission_pct ?? 12)}% cut
             </span>
           </div>
@@ -241,7 +241,7 @@ export default function ReceptionDeskSubscriptionCard({
             { label: 'Profile Views', val: doctorAnalytics?.profile_views || 0, icon: Eye, cls: 'text-sky-400 bg-sky-500/12' },
             { label: 'Call Clicks', val: doctorAnalytics?.call_clicks || 0, icon: Phone, cls: 'text-emerald-400 bg-emerald-500/12' },
             { label: 'WhatsApp Leads', val: doctorAnalytics?.whatsapp_clicks || 0, icon: MessageSquare, cls: 'text-teal-400 bg-teal-500/12' },
-            { label: 'Map Directions', val: doctorAnalytics?.directions_clicks || 0, icon: Navigation, cls: 'text-purple-400 bg-purple-500/12' }
+            { label: 'Map Directions', val: doctorAnalytics?.directions_clicks || 0, icon: Navigation, cls: 'text-teal-400 bg-teal-500/12' }
           ].map((stat) => {
             const Icon = stat.icon
             return (
@@ -305,7 +305,7 @@ export default function ReceptionDeskSubscriptionCard({
               </strong>
             </span>
             {features.pro_reduced_commission_enabled && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 font-black text-[11px]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-300 font-black text-[11px]">
                 <BarChart3 size={11} /> Platform Cut: {doctor.commission_pct ?? features.pro_commission_pct}%
               </span>
             )}

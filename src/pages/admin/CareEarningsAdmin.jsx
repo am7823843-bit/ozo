@@ -113,7 +113,7 @@ const STATUS_META = {
   },
   admin_grant: {
     label: 'Admin Grant',
-    cls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+    cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
     icon: ShieldCheck
   },
   cancelled: {
@@ -594,11 +594,11 @@ export default function CareEarningsAdmin() {
                 text={`Pro Subscriptions: ${formatINR(summary.subscriptionPaidGross)} (${summary.subscriptionPaidCount}) + Consultation Commissions: ${formatINR(summary.consultationCommissions)}. (${summary.profitSharePct}% of online collected)`}
               />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-500/12 text-purple-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-teal-500/12 text-teal-400 flex items-center justify-center shrink-0">
               <Crown size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-purple-600 dark:text-purple-400">
+          <p className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400">
             {formatINR(summary.totalPlatformRevenue)}
           </p>
         </div>
@@ -671,21 +671,21 @@ export default function CareEarningsAdmin() {
             />
           </span>
           <div className="flex items-center gap-3 text-[11px]">
-            <span className="text-purple-600 dark:text-purple-400 font-black">
+            <span className="text-teal-600 dark:text-teal-400 font-black">
               Admin {summary.profitSharePct}% ({formatINR(summary.totalPlatformRevenue)})
             </span>
-            <span className="text-sky-600 dark:text-sky-400 font-black">
+            <span className="text-emerald-600 dark:text-emerald-400 font-black">
               Doctors {summary.onlinePaidGross > 0 ? (100 - summary.profitSharePct).toFixed(1).replace(/\.0$/, '') : 0}% ({formatINR(summary.doctorTotalLiability)})
             </span>
           </div>
         </div>
         <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-white/[0.06] overflow-hidden flex">
           <div
-            className="h-full bg-purple-500 transition-all"
+            className="h-full bg-teal-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(4, summary.profitSharePct) : 0}%` }}
           />
           <div
-            className="h-full bg-teal-500 transition-all"
+            className="h-full bg-emerald-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(0, 100 - summary.profitSharePct) : 0}%` }}
           />
         </div>
@@ -820,7 +820,7 @@ export default function CareEarningsAdmin() {
                       </td>
 
                       <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                        <div className="font-black text-purple-600 dark:text-purple-400">{formatINR(totalProfitFromDoc)}</div>
+                        <div className="font-black text-teal-600 dark:text-teal-400">{formatINR(totalProfitFromDoc)}</div>
                         <div className="text-[10px] text-gray-400">
                           Comm {formatINR(d.adminCommissionProfit)} + Sub {formatINR(d.adminSubscriptionProfit)}
                         </div>
@@ -990,7 +990,7 @@ export default function CareEarningsAdmin() {
                         <div className="flex items-center gap-2">
                           <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                             isSub
-                              ? 'bg-purple-500/15 text-purple-500'
+                              ? 'bg-teal-500/15 text-teal-500'
                               : r.modeLabel === 'Video Call'
                               ? 'bg-sky-500/15 text-sky-500'
                               : 'bg-emerald-500/15 text-emerald-500'
@@ -1068,7 +1068,7 @@ export default function CareEarningsAdmin() {
                         {formatINR(r.grossAmount)}
                       </td>
 
-                      <td className="py-3 px-3.5 text-right whitespace-nowrap font-black text-purple-600 dark:text-purple-400">
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap font-black text-teal-600 dark:text-teal-400">
                         {r.status === 'paid' ? formatINR(r.platformEarning) : '—'}
                       </td>
 
@@ -1186,7 +1186,7 @@ export default function CareEarningsAdmin() {
               </div>
               <div className="pt-2 border-t border-gray-200 dark:border-white/10 flex items-center justify-between">
                 <span className="text-gray-500">My Admin Profit</span>
-                <strong className="text-purple-600 dark:text-purple-400">
+                <strong className="text-teal-600 dark:text-teal-400">
                   {selectedRecord.status === 'paid' ? formatINR(selectedRecord.platformEarning) : '₹0 (Unpaid)'}
                 </strong>
               </div>

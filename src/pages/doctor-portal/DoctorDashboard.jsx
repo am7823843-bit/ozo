@@ -661,8 +661,8 @@ export default function DoctorDashboard() {
           label: 'Prescriptions Vault',
           icon: FileText,
           count: issuedPrescriptions.length,
-          color: 'text-purple-600 dark:text-purple-400',
-          bgColor: 'bg-purple-50 dark:bg-purple-500/10',
+          color: 'text-teal-600 dark:text-teal-400',
+          bgColor: 'bg-teal-50 dark:bg-teal-500/10',
           subtitle: 'All digitally signed Rx records issued to patients'
         }
       ]

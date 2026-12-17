@@ -183,8 +183,8 @@ const AdminLayout = () => {
           icon: Pill,
           label: 'Care Pharmacies',
           path: '/admin/care/pharmacies',
-          color: 'text-purple-600 dark:text-purple-400',
-          bgColor: 'bg-purple-100 dark:bg-purple-950/30',
+          color: 'text-teal-600 dark:text-teal-400',
+          bgColor: 'bg-teal-100 dark:bg-teal-950/30',
         },
         {
           icon: Palette,

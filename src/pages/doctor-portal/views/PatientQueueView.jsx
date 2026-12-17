@@ -386,7 +386,7 @@ export default function PatientQueueView({
                         <button
                           type="button"
                           onClick={() => onViewIssuedRx(linkedRx)}
-                          className="px-3.5 py-2 rounded-xl bg-purple-50 dark:bg-purple-500/10 hover:bg-purple-100 dark:hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/25 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                          className="px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/25 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
                         >
                           <Eye className="w-4 h-4" /> View Rx
                         </button>

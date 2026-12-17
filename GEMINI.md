@@ -11,6 +11,7 @@ Always match the original OZO matte UI style (as seen in `src/pages/admin/Orders
   - Page title uses crisp gradient/accent text (`text-2xl sm:text-3xl font-black text-gradient` or solid clean white/teal) — keep the container itself matte neutral.
 - **KPI / Metric Cards & Section Panels:** `bg-white dark:bg-[#1a1a1a] rounded-2xl border border-gray-100 dark:border-white/5 shadow-sm` (or `dark:bg-[#141416] border-gray-200/80 dark:border-white/[0.07]` inside Doctor Portal).
   - **NEVER** put colored borders (`border-emerald-500/*`, `border-purple-500/*`, `border-sky-500/*`, `border-amber-500/*`) or colored gradient backgrounds (`bg-gradient-to-br from-...`) on outer cards, headers, subscription cards, schedule blocks, or metric cards.
+  - **NEVER** use violet, purple, or fuchsia colors (`purple-*`, `violet-*`, `fuchsia-*`, `indigo-*`) anywhere in the UI (buttons, sliders, toggle switches, KPI accents, badges, or split meters). Use OZO's **Teal / Emerald** primary palette (`teal-600`, `emerald-500`) alongside neutral surfaces and subtle `sky`/`amber`/`rose` status pills where appropriate.
   - Use **color strictly inside**:
     1. Small top-right icon chips (`p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600`).
     2. Metric numbers (`text-gray-900 dark:text-white`, `text-amber-600`, `text-blue-600`, `text-emerald-600`).
