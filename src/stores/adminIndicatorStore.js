@@ -207,9 +207,13 @@ export const useAdminIndicatorStore = create((set, get) => ({
     // Fetch immediately
     fetchCounts()
 
-    // Setup periodic polling (every 30 seconds)
+    // Setup periodic fallback polling (every 2 minutes when tab is visible; Realtime handles instant events)
     if (!pollInterval) {
-      pollInterval = setInterval(fetchCounts, 30000)
+      pollInterval = setInterval(() => {
+        if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+          fetchCounts()
+        }
+      }, 120000)
     }
 
     // Setup realtime channels

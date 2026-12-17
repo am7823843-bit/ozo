@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ozo-supabase-proxy",
+  "main": "index.js",
+  "compatibility_date": "2026-12-17",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "SUPABASE_URL": "https://ungxccwdondssatixzlz.supabase.co",
+    "VAULT_SUPABASE_URL": "https://kxcfxuzphhppeifelizw.supabase.co"
+  }
+}

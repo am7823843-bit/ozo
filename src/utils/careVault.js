@@ -6,7 +6,8 @@ export const CARE_VAULT_ORIGIN =
 export const CARE_VAULT_EDGE_URL =
   import.meta.env.VITE_CARE_VAULT_URL ||
   `${CARE_VAULT_ORIGIN}/functions/v1/care-vault`
-export const CARE_VAULT_PROXY_PREFIX = '/api/proxy/__vault'
+const SUPABASE_PROXY_BASE = (import.meta.env.VITE_SUPABASE_URL || '/api/proxy').replace(/\/+$/, '')
+export const CARE_VAULT_PROXY_PREFIX = `${SUPABASE_PROXY_BASE}/__vault`
 
 function toVaultProxyUrl(directUrl) {
   if (!directUrl || typeof directUrl !== 'string') return directUrl

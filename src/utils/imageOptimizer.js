@@ -36,14 +36,8 @@ export const getOptimizedImageUrl = (url, { width = 300, quality = 80, output = 
     targetQuality = Math.min(quality, 42);
   }
 
-  let cleanUrl = url;
-  
   // Convert proxied Supabase public storage URLs to direct Supabase storage CDN
-  const directBase = import.meta.env.VITE_SUPABASE_DIRECT_URL || 'https://ungxccwdondssatixzlz.supabase.co';
-  if (cleanUrl.includes('/api/proxy/storage/v1/object/public/')) {
-    const storagePath = cleanUrl.split('/api/proxy/storage/v1/object/public/')[1];
-    cleanUrl = `${directBase}/storage/v1/object/public/${storagePath}`;
-  }
+  let cleanUrl = getDirectStorageUrl(url);
 
   if (cleanUrl.startsWith('/')) {
     // Automatically upgrade local static assets to high-efficiency WebP variants
@@ -100,9 +94,17 @@ export const isImageMissing = (url) => {
 export const getDirectStorageUrl = (url) => {
   if (!url || typeof url !== 'string') return '';
   const directBase = import.meta.env.VITE_SUPABASE_DIRECT_URL || 'https://ungxccwdondssatixzlz.supabase.co';
-  if (url.includes('/api/proxy/storage/v1/object/public/')) {
-    const storagePath = url.split('/api/proxy/storage/v1/object/public/')[1];
-    return `${directBase}/storage/v1/object/public/${storagePath}`;
+  const proxyPrefix = `${(import.meta.env.VITE_SUPABASE_URL || '/api/proxy').replace(/\/+$/, '')}/storage/v1/object/public/`;
+  const knownPrefixes = [
+    '/api/proxy/storage/v1/object/public/',
+    proxyPrefix,
+    'https://sb.ozomart.store/storage/v1/object/public/'
+  ];
+  for (const prefix of knownPrefixes) {
+    if (url.includes(prefix)) {
+      const storagePath = url.split(prefix)[1];
+      return `${directBase}/storage/v1/object/public/${storagePath}`;
+    }
   }
   return url;
 };

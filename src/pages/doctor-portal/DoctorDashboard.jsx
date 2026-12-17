@@ -233,8 +233,10 @@ export default function DoctorDashboard() {
       .subscribe()
 
     const interval = setInterval(() => {
-      fetchAppointments()
-    }, 15000)
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchAppointments()
+      }
+    }, 90000)
 
     return () => {
       supabase.removeChannel(channel)
