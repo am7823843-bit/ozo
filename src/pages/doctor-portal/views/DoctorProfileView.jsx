@@ -803,7 +803,7 @@ export default function DoctorProfileView({
           </div>
 
           {/* Holiday / Leave Blocked Dates */}
-          <div className="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-500/[0.05] border border-amber-200/80 dark:border-amber-500/20 space-y-3">
+          <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <p className="font-black text-gray-900 dark:text-white flex items-center gap-1.5">

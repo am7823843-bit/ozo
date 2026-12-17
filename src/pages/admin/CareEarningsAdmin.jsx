@@ -533,13 +533,13 @@ export default function CareEarningsAdmin() {
 
   return (
     <div className="space-y-4 max-w-[1400px] mx-auto pb-16 text-left">
-      {/* Compact Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-emerald-500/10 via-teal-500/[0.04] to-transparent dark:from-emerald-950/50 dark:via-[#11171a] dark:to-[#101218] border border-emerald-500/25 px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Clean Matte Header */}
+      <div className="rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
-            <TrendingUp size={11} /> OzoCare Finance
+          <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            OzoCare Finance
           </span>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-1.5 flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-teal-400 mt-0.5 flex items-center gap-2">
             <span>Care Earnings &amp; Payables</span>
             <InfoTip
               align="left"
@@ -556,7 +556,7 @@ export default function CareEarningsAdmin() {
               setRefreshing(true)
               fetchAllPaymentRecords(true)
             }}
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:border-emerald-500/40"
+            className="px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:bg-gray-200 dark:hover:bg-white/10"
           >
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -565,7 +565,7 @@ export default function CareEarningsAdmin() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:border-emerald-500/40"
+            className="px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5 cursor-pointer hover:bg-gray-200 dark:hover:bg-white/10"
           >
             <Download size={13} />
             <span>CSV</span>
@@ -573,7 +573,7 @@ export default function CareEarningsAdmin() {
 
           <Link
             to="/admin/care/payouts"
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm shadow-emerald-600/20"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black flex items-center gap-1.5"
           >
             <Sliders size={13} />
             <span>Settle Payouts</span>
@@ -582,11 +582,11 @@ export default function CareEarningsAdmin() {
         </div>
       </div>
 
-      {/* Minimal 4 KPIs (Details tucked inside ⓘ hover tooltips) */}
+      {/* Minimal Matte 4 KPIs */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-purple-500/35 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
               <span>Admin Profit</span>
               <InfoTip
                 align="left"
@@ -594,54 +594,54 @@ export default function CareEarningsAdmin() {
                 text={`Pro Subscriptions: ${formatINR(summary.subscriptionPaidGross)} (${summary.subscriptionPaidCount}) + Consultation Commissions: ${formatINR(summary.consultationCommissions)}. (${summary.profitSharePct}% of online collected)`}
               />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/12 text-purple-400 flex items-center justify-center shrink-0">
               <Crown size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+          <p className="text-2xl sm:text-3xl font-black text-purple-600 dark:text-purple-400">
             {formatINR(summary.totalPlatformRevenue)}
           </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-sky-500/35 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
               <span>Doctor Payable</span>
               <InfoTip
                 title="Owed to Doctors"
                 text={`${summary.doctorsWithDueCount} doctor(s) unpaid (${formatINR(summary.doctorUnpaidPayable)}). Already settled via UTR: ${formatINR(summary.doctorSettled)}.`}
               />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-sky-500/12 text-sky-400 flex items-center justify-center shrink-0">
               <Wallet size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+          <p className="text-2xl sm:text-3xl font-black text-sky-600 dark:text-sky-400">
             {formatINR(summary.doctorUnpaidPayable)}
           </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-emerald-500/30 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
               <span>Online Collected</span>
               <InfoTip
                 title="Gateway Online Collection"
                 text={`${summary.onlinePaidCount} paid online via Razorpay/Cashfree. Clinic Cash (0% platform cut): ${formatINR(summary.clinicCashGross)} (${summary.clinicCashCount} visits).`}
               />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-400 flex items-center justify-center shrink-0">
               <IndianRupee size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+          <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
             {formatINR(summary.onlinePaidGross)}
           </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-amber-500/30 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
               <span>Pending Checkouts</span>
               <InfoTip
                 align="right"
@@ -649,20 +649,20 @@ export default function CareEarningsAdmin() {
                 text={`${summary.pendingCount} checkout order(s) initiated on Razorpay/Cashfree where payment is not completed yet.`}
               />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-400 flex items-center justify-center shrink-0">
               <Clock size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+          <p className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
             {formatINR(summary.pendingAmount)}
           </p>
         </div>
       </div>
 
       {/* Slim Online Split Meter */}
-      <div className="bg-white dark:bg-[#14171d] rounded-2xl border border-gray-200/80 dark:border-white/10 px-4 py-3 space-y-2 shadow-xs">
+      <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/[0.07] px-4 py-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-          <span className="text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+          <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
             <span>Revenue Split</span>
             <InfoTip
               align="left"
@@ -679,20 +679,20 @@ export default function CareEarningsAdmin() {
             </span>
           </div>
         </div>
-        <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden flex">
+        <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-white/[0.06] overflow-hidden flex">
           <div
-            className="h-full bg-gradient-to-r from-purple-600 to-fuchsia-500 transition-all"
+            className="h-full bg-purple-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(4, summary.profitSharePct) : 0}%` }}
           />
           <div
-            className="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all"
+            className="h-full bg-teal-500 transition-all"
             style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(0, 100 - summary.profitSharePct) : 0}%` }}
           />
         </div>
       </div>
 
       {/* SECTION 1: DOCTOR PAYABLES & PROFIT */}
-      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3 shadow-xs">
+      <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/[0.07] p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <h2 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
             <Stethoscope size={17} className="text-emerald-500" />
@@ -862,7 +862,7 @@ export default function CareEarningsAdmin() {
       </div>
 
       {/* SECTION 2: PAYMENT RECORDS */}
-      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
+      <div className="bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/[0.07] p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
             <CreditCard size={17} className="text-emerald-500" />

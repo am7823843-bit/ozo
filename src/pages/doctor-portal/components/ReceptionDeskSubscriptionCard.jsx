@@ -148,36 +148,33 @@ export default function ReceptionDeskSubscriptionCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/70 dark:from-[#0b1f1c] dark:via-[#101318] dark:to-[#121622] p-5 sm:p-6 shadow-sm space-y-5">
-      {/* Subtle Decorative Glow */}
-      <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl" />
-
+    <div className="rounded-2xl border border-gray-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141416] p-5 sm:p-6 space-y-5">
       {/* Header Row */}
-      <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3.5">
-          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             isActive
-              ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white'
-              : 'bg-gradient-to-br from-amber-500/20 to-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+              ? 'bg-emerald-500/12 text-emerald-500'
+              : 'bg-gray-100 dark:bg-white/[0.06] text-emerald-500'
           }`}>
-            {isActive ? <Crown size={20} /> : <Sparkles size={20} />}
+            {isActive ? <Crown size={18} /> : <Sparkles size={18} />}
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white">
+              <h4 className="text-base font-black tracking-tight text-gray-900 dark:text-white">
                 OzoCare Clinic Pro
               </h4>
               {isActive ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 size={11} /> PRO ACTIVE • {daysLeft}d left
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/15 text-amber-600 dark:text-amber-400">
                   <Lock size={10} /> Free Video-Only Mode
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed max-w-xl">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed max-w-xl">
               {isActive
                 ? 'Clinic OPD booking, public street address, map pin, gallery, and Pro perks are active on your profile.'
                 : 'Currently accepting Video Consultations only. Unlock In-Clinic OPD tokens, public address, direct calls, and lower commission.'}
@@ -192,8 +189,8 @@ export default function ReceptionDeskSubscriptionCard({
             onClick={handleToggleVisibility}
             className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 border cursor-pointer transition-all shrink-0 self-start sm:self-center ${
               isVisible
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                : 'bg-white dark:bg-white/10 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/15'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10'
             }`}
           >
             {togglingShow ? (
@@ -206,11 +203,11 @@ export default function ReceptionDeskSubscriptionCard({
             <span>{isVisible ? 'Clinic Contact: Visible' : 'Clinic Contact: Hidden'}</span>
           </button>
         ) : features.pro_reduced_commission_enabled !== false ? (
-          <div className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-2xl bg-purple-500/12 border border-purple-500/25 text-right">
-            <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-300 block">
+          <div className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/[0.07] text-right">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
               Pro Commission Rate
             </span>
-            <span className="text-sm font-black text-gray-900 dark:text-white">
+            <span className="text-sm font-black text-purple-600 dark:text-purple-400">
               Only {Number(features.pro_commission_pct ?? 12)}% cut
             </span>
           </div>
@@ -219,19 +216,19 @@ export default function ReceptionDeskSubscriptionCard({
 
       {/* Free Quota Bar OR Active Pro Lead Analytics */}
       {!isActive && features.free_tier_quota_enabled && (
-        <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-gray-200/80 dark:border-white/10 space-y-2">
+        <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
               <Users size={13} className="text-amber-500" />
               Monthly Free Booking Limit
             </span>
-            <span className={`font-mono font-black ${monthlyBookingCount >= freeLimit ? 'text-rose-500' : 'text-amber-600 dark:text-amber-400'}`}>
+            <span className={`font-mono font-black ${monthlyBookingCount >= freeLimit ? 'text-rose-500' : 'text-amber-500'}`}>
               {monthlyBookingCount} / {freeLimit} used • Pro = Unlimited
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${monthlyBookingCount >= freeLimit ? 'bg-rose-500' : 'bg-gradient-to-r from-amber-500 to-emerald-500'}`}
+              className={`h-full rounded-full transition-all ${monthlyBookingCount >= freeLimit ? 'bg-rose-500' : 'bg-emerald-500'}`}
               style={{ width: `${Math.max(quotaPct, 3)}%` }}
             />
           </div>
@@ -241,22 +238,22 @@ export default function ReceptionDeskSubscriptionCard({
       {isActive && features.pro_analytics_enabled && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {[
-            { label: 'Profile Views', val: doctorAnalytics?.profile_views || 0, icon: Eye, cls: 'text-sky-500 bg-sky-500/12' },
-            { label: 'Call Clicks', val: doctorAnalytics?.call_clicks || 0, icon: Phone, cls: 'text-emerald-500 bg-emerald-500/12' },
-            { label: 'WhatsApp Leads', val: doctorAnalytics?.whatsapp_clicks || 0, icon: MessageSquare, cls: 'text-teal-500 bg-teal-500/12' },
-            { label: 'Map Directions', val: doctorAnalytics?.directions_clicks || 0, icon: Navigation, cls: 'text-purple-500 bg-purple-500/12' }
+            { label: 'Profile Views', val: doctorAnalytics?.profile_views || 0, icon: Eye, cls: 'text-sky-400 bg-sky-500/12' },
+            { label: 'Call Clicks', val: doctorAnalytics?.call_clicks || 0, icon: Phone, cls: 'text-emerald-400 bg-emerald-500/12' },
+            { label: 'WhatsApp Leads', val: doctorAnalytics?.whatsapp_clicks || 0, icon: MessageSquare, cls: 'text-teal-400 bg-teal-500/12' },
+            { label: 'Map Directions', val: doctorAnalytics?.directions_clicks || 0, icon: Navigation, cls: 'text-purple-400 bg-purple-500/12' }
           ].map((stat) => {
             const Icon = stat.icon
             return (
               <div
                 key={stat.label}
-                className="p-3 rounded-2xl bg-white/80 dark:bg-black/30 border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-2"
+                className="p-3 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold text-gray-400 uppercase block truncate">{stat.label}</span>
                   <span className="text-lg font-black text-gray-900 dark:text-white">{stat.val}</span>
                 </div>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${stat.cls}`}>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${stat.cls}`}>
                   <Icon size={15} />
                 </div>
               </div>
@@ -265,7 +262,7 @@ export default function ReceptionDeskSubscriptionCard({
         </div>
       )}
 
-      {/* Icon-Led Pro Feature Cards (replaces dense text list) */}
+      {/* Icon-Led Pro Feature Cards */}
       {(!isActive || showPlansDrawer) && perkCards.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {perkCards.map((perk) => {
@@ -273,9 +270,9 @@ export default function ReceptionDeskSubscriptionCard({
             return (
               <div
                 key={perk.title}
-                className="flex items-start gap-2.5 p-3 rounded-2xl bg-white/75 dark:bg-white/[0.035] border border-gray-200/70 dark:border-white/[0.08] backdrop-blur-xs"
+                className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07]"
               >
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${perk.tone}`}>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${perk.tone}`}>
                   <Icon size={15} />
                 </div>
                 <div className="min-w-0">
@@ -294,7 +291,7 @@ export default function ReceptionDeskSubscriptionCard({
 
       {/* Active Summary Strip */}
       {isActive && (
-        <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-4 flex-wrap">
             <span className="inline-flex items-center gap-1.5 font-bold text-gray-700 dark:text-gray-200">
               <Calendar size={14} className="text-emerald-500" />
@@ -313,7 +310,7 @@ export default function ReceptionDeskSubscriptionCard({
               </span>
             )}
             {!doctor?.phone && (
-              <span className="text-amber-600 dark:text-amber-400 font-bold">
+              <span className="text-amber-500 font-bold">
                 Add Contact Phone &amp; Save to show Call/WhatsApp
               </span>
             )}
@@ -331,12 +328,12 @@ export default function ReceptionDeskSubscriptionCard({
         </div>
       )}
 
-      {/* Unique 3-Tier Pricing Grid */}
+      {/* Clean Matte 3-Tier Pricing Grid */}
       {(!isActive || showPlansDrawer) && (
         addonEnabled && activePlans.length > 0 ? (
           <div className="space-y-3">
             {isActive && (
-              <p className="text-[11px] font-bold text-teal-700 dark:text-teal-300">
+              <p className="text-[11px] font-bold text-teal-600 dark:text-teal-400">
                 Renewing now stacks full days onto your remaining {daysLeft} days automatically.
               </p>
             )}
@@ -344,7 +341,6 @@ export default function ReceptionDeskSubscriptionCard({
               {activePlans.map((plan) => {
                 const isBusy = submittingPlanId === plan.id
                 const isPopular = plan.id === 'quarterly'
-                const isAnnual = plan.id === 'yearly'
                 const days = Math.max(1, Number(plan.duration_days || 30))
                 const price = Number(plan.price || 0)
                 const perMonth = days >= 60 ? Math.round((price / days) * 30) : null
@@ -356,39 +352,20 @@ export default function ReceptionDeskSubscriptionCard({
                 return (
                   <div
                     key={plan.id}
-                    className={`relative overflow-hidden p-4 rounded-2xl border flex flex-col justify-between gap-4 transition-all ${
-                      isPopular
-                        ? 'bg-gradient-to-b from-emerald-500/[0.12] to-white dark:from-emerald-500/[0.12] dark:to-[#13181b] border-emerald-500 shadow-lg shadow-emerald-500/10 ring-1 ring-emerald-500/30'
-                        : isAnnual
-                        ? 'bg-gradient-to-b from-amber-500/[0.08] to-white dark:from-amber-500/[0.08] dark:to-[#14161c] border-amber-500/40'
-                        : 'bg-white/95 dark:bg-[#14171d] border-gray-200 dark:border-white/10'
-                    }`}
+                    className="p-4 rounded-2xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50 dark:bg-white/[0.02] flex flex-col justify-between gap-4"
                   >
-                    {/* Top Accent Stripe */}
-                    <div
-                      className={`absolute top-0 inset-x-0 h-1 ${
-                        isPopular
-                          ? 'bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500'
-                          : isAnnual
-                          ? 'bg-gradient-to-r from-amber-400 to-orange-500'
-                          : 'bg-gray-200 dark:bg-white/10'
-                      }`}
-                    />
-
-                    <div className="pt-1 space-y-2">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className={`inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
                           isPopular
-                            ? 'bg-emerald-500 text-white'
-                            : isAnnual
-                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                            : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300'
                         }`}>
                           {isPopular && <Crown size={10} />}
                           {plan.badge || plan.id}
                         </span>
                         {savingsPct >= 5 ? (
-                          <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/12 px-2 py-0.5 rounded-full">
                             Save {savingsPct}%
                           </span>
                         ) : (
@@ -418,10 +395,8 @@ export default function ReceptionDeskSubscriptionCard({
                       onClick={() => handleBuy(plan.id)}
                       className={`w-full py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50 ${
                         isPopular
-                          ? 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white shadow-md shadow-emerald-600/20'
-                          : isAnnual
-                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-white shadow-sm'
-                          : 'bg-gray-900 hover:bg-gray-800 dark:bg-white/10 dark:hover:bg-white/20 text-white'
+                          ? 'bg-teal-600 hover:bg-teal-500 text-white'
+                          : 'bg-gray-900 hover:bg-gray-800 dark:bg-white/[0.08] dark:hover:bg-white/15 text-white'
                       }`}
                     >
                       {isBusy ? (
@@ -442,7 +417,7 @@ export default function ReceptionDeskSubscriptionCard({
             </div>
           </div>
         ) : (
-          <div className="p-3 rounded-xl bg-white/70 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-gray-400">
+          <div className="p-3 rounded-xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-gray-400">
             Clinic Pro subscription plans are currently paused by Admin.
           </div>
         )
@@ -450,7 +425,7 @@ export default function ReceptionDeskSubscriptionCard({
 
       {/* Invoice History Footer */}
       {paidHistory.length > 0 && (
-        <div className="pt-2.5 border-t border-emerald-500/15 flex items-center justify-between gap-2 flex-wrap text-[11px] text-gray-500 dark:text-gray-400">
+        <div className="pt-2.5 border-t border-gray-100 dark:border-white/[0.06] flex items-center justify-between gap-2 flex-wrap text-[11px] text-gray-500 dark:text-gray-400">
           <span className="inline-flex items-center gap-1.5 font-bold">
             <History size={12} className="text-emerald-500" />
             Last Payment: {paidHistory[0].plan_name} (

@@ -687,8 +687,8 @@ export default function CareDoctorPayoutsAdmin() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 text-left max-w-7xl mx-auto font-sans">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-sky-500/10 border border-emerald-500/20 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Clean Matte Header */}
+      <div className="bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
@@ -847,8 +847,8 @@ export default function CareDoctorPayoutsAdmin() {
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.cashfree_enabled
-                    ? 'bg-emerald-50/80 dark:bg-emerald-500/15 border-emerald-500/50 shadow-sm'
-                    : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
+                    ? 'bg-gray-50 dark:bg-white/[0.05] border-gray-300 dark:border-white/20'
+                    : 'bg-gray-50 dark:bg-white/[0.02] border-gray-200 dark:border-white/[0.07] hover:border-gray-300 dark:hover:border-white/15'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -889,8 +889,8 @@ export default function CareDoctorPayoutsAdmin() {
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.razorpay_enabled
-                    ? 'bg-sky-50/80 dark:bg-sky-500/15 border-sky-500/50 shadow-sm'
-                    : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
+                    ? 'bg-gray-50 dark:bg-white/[0.05] border-gray-300 dark:border-white/20'
+                    : 'bg-gray-50 dark:bg-white/[0.02] border-gray-200 dark:border-white/[0.07] hover:border-gray-300 dark:hover:border-white/15'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -927,8 +927,8 @@ export default function CareDoctorPayoutsAdmin() {
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   carePayConfig.pay_at_clinic_enabled
-                    ? 'bg-amber-50/80 dark:bg-amber-500/15 border-amber-500/50 shadow-sm'
-                    : 'bg-gray-50 dark:bg-[#22242b] border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/25'
+                    ? 'bg-gray-50 dark:bg-white/[0.05] border-gray-300 dark:border-white/20'
+                    : 'bg-gray-50 dark:bg-white/[0.02] border-gray-200 dark:border-white/[0.07] hover:border-gray-300 dark:hover:border-white/15'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1644,7 +1644,7 @@ export default function CareDoctorPayoutsAdmin() {
 
           {/* KPI Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-amber-500/25 shadow-sm">
+            <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07]">
               <div className="flex items-center justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
                   <Clock size={20} />
@@ -1656,7 +1656,7 @@ export default function CareDoctorPayoutsAdmin() {
                 )}
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ready to Pay Doctors</p>
-              <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-amber-500 mt-1">
                 ₹{stats.unpaidNet.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -1664,12 +1664,12 @@ export default function CareDoctorPayoutsAdmin() {
               </p>
             </div>
 
-            <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-emerald-500/25 shadow-sm">
+            <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07]">
               <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-3">
                 <CheckCircle2 size={20} />
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Settled to Doctors</p>
-              <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-emerald-500 mt-1">
                 ₹{stats.settledNet.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -1677,7 +1677,7 @@ export default function CareDoctorPayoutsAdmin() {
               </p>
             </div>
 
-            <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-gray-200 dark:border-white/15 shadow-sm">
+            <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07]">
               <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center mb-3">
                 <TrendingUp size={20} />
               </div>
@@ -1690,12 +1690,12 @@ export default function CareDoctorPayoutsAdmin() {
               </p>
             </div>
 
-            <div className="bg-white dark:bg-[#1a1a1a] p-5 rounded-3xl border border-purple-500/25 shadow-sm">
+            <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07]">
               <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center mb-3">
                 <DollarSign size={20} />
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Your Commission Earned</p>
-              <p className="text-2xl sm:text-3xl font-black text-purple-600 dark:text-purple-400 mt-1">
+              <p className="text-2xl sm:text-3xl font-black text-purple-500 mt-1">
                 ₹{stats.totalCommission.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">

@@ -370,13 +370,13 @@ export default function DoctorEarningsView({
       {/* Minimal 3-Card Hero Summary: Kitna Kamaya | Kitna Aaya | Platform Se Kitna Lena Hai */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* 1. Total Earned (Filtered) */}
-        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-3">
+        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
               Earned ({activePeriodLabel})
             </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <TrendingUp size={18} />
+            <div className="w-9 h-9 rounded-xl bg-amber-500/12 text-amber-400 flex items-center justify-center">
+              <TrendingUp size={17} />
             </div>
           </div>
           <div>
@@ -391,17 +391,17 @@ export default function DoctorEarningsView({
         </div>
 
         {/* 2. Received / Settled */}
-        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-3">
+        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
               Received ({filterPeriod === 'all' ? 'Lifetime' : activePeriodLabel})
             </span>
-            <div className="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center">
-              <CheckCircle2 size={18} />
+            <div className="w-9 h-9 rounded-xl bg-sky-500/12 text-sky-400 flex items-center justify-center">
+              <CheckCircle2 size={17} />
             </div>
           </div>
           <div>
-            <p className="text-3xl font-black text-gray-900 dark:text-white">
+            <p className="text-3xl font-black text-sky-600 dark:text-sky-400">
               ₹{(filterPeriod === 'all' ? stats.totalReceivedLifetime : stats.periodReceived).toLocaleString('en-IN')}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
@@ -414,30 +414,30 @@ export default function DoctorEarningsView({
           </div>
         </div>
 
-        {/* 3. Due From Platform (Lena Baki Hai) */}
-        <div className="bg-gradient-to-br from-emerald-500/[0.08] to-teal-500/[0.03] dark:from-emerald-950/50 dark:to-[#141416] p-5 rounded-2xl border border-emerald-500/35 shadow-xs flex flex-col justify-between space-y-3">
+        {/* 3. Due From Platform */}
+        <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
               Due from OzoCare
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Wallet size={18} />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-400 flex items-center justify-center">
+              <Wallet size={17} />
             </div>
           </div>
 
           <div>
-            <p className="text-3xl font-black text-gray-900 dark:text-white">
+            <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
               ₹{stats.totalPlatformOwed.toLocaleString('en-IN')}
             </p>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 font-medium">
-              Ready: <strong>₹{stats.unpaidOnlineReady.toLocaleString('en-IN')}</strong>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
+              Ready: <strong className="text-gray-900 dark:text-white">₹{stats.unpaidOnlineReady.toLocaleString('en-IN')}</strong>
               {stats.upcomingEscrowBalance > 0 && ` • Upcoming: ₹${stats.upcomingEscrowBalance.toLocaleString('en-IN')}`}
               {stats.clearingHoldBalance > 0 && ` • Hold: ₹${stats.clearingHoldBalance.toLocaleString('en-IN')}`}
             </p>
           </div>
 
           {/* Minimal Inline Payout Action */}
-          <div className="pt-2 border-t border-emerald-500/15 flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-2 border-t border-gray-100 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
             {pendingPayoutReq ? (
               <span className="text-xs font-black text-amber-600 dark:text-amber-400 flex items-center gap-1">
                 <Clock size={12} /> Requested ₹{Number(pendingPayoutReq.requested_amount || 0).toLocaleString('en-IN')} • Awaiting UTR
@@ -473,7 +473,7 @@ export default function DoctorEarningsView({
 
       {/* Expandable Withdraw Note Confirmation Bar */}
       {showWithdrawForm && canRequestPayout && (
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <input
             type="text"
             placeholder="Optional note for OzoCare payout..."

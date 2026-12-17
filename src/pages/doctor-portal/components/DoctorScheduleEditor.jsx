@@ -32,11 +32,7 @@ function SessionCard({
 }) {
   const isAmber = accent === 'amber'
   const isEmerald = accent === 'emerald'
-  const activeBg = isAmber
-    ? 'bg-amber-50/40 dark:bg-amber-500/[0.06] border-amber-500/30'
-    : isEmerald
-    ? 'bg-emerald-50/40 dark:bg-emerald-500/[0.06] border-emerald-500/30'
-    : 'bg-sky-50/40 dark:bg-sky-500/[0.06] border-sky-500/30'
+  const activeBg = 'bg-white dark:bg-white/[0.03] border-gray-200/80 dark:border-white/[0.08]'
 
   const pillActive = isAmber
     ? 'bg-amber-500 text-white'
@@ -44,11 +40,7 @@ function SessionCard({
     ? 'bg-emerald-600 text-white'
     : 'bg-sky-600 text-white'
 
-  const limitBorder = isAmber
-    ? 'border-amber-500/20'
-    : isEmerald
-    ? 'border-emerald-500/20'
-    : 'border-sky-500/20'
+  const limitBorder = 'border-gray-200/70 dark:border-white/[0.07]'
 
   const iconColor = isAmber ? 'text-amber-500' : isEmerald ? 'text-emerald-500' : 'text-sky-500'
 
@@ -282,7 +274,7 @@ export default function DoctorScheduleEditor({ schedule, onChange, compact = fal
       )}
 
       {/* 3. VIDEO CALL TIMINGS */}
-      <div className="p-4 rounded-2xl bg-sky-50/30 dark:bg-sky-500/[0.04] border border-sky-500/25 space-y-3">
+      <div className="p-4 rounded-2xl bg-gray-50/70 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
