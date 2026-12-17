@@ -101,9 +101,15 @@ export default function DoctorEarningsView({
 
   const getAptDoctorNet = (apt) => {
     const fee = getAptFee(apt)
+    const commPct = Number(platformCommissionPct || 0)
+    const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
     if (apt.payment_status === 'paid') {
-      const comm = Number(apt.platform_commission_amount || 0)
-      return apt.doctor_net_amount != null ? Number(apt.doctor_net_amount) : Math.max(0, fee - comm)
+      return apt.doctor_net_amount != null
+        ? Number(apt.doctor_net_amount)
+        : Math.max(0, fee - Math.round((fee * commPct) / 100))
+    }
+    if (isOnlineOrder) {
+      return Math.max(0, fee - Math.round((fee * commPct) / 100))
     }
     return fee
   }
@@ -317,19 +323,21 @@ export default function DoctorEarningsView({
     hasConfiguredAccount
 
   const doctorSharePct = (100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')
+  const rawVideoFee = Number(doctor?.teleconsult_fee || doctor?.consultation_fee || 0)
+  const netVideoFee = Math.max(0, rawVideoFee - Math.round((rawVideoFee * Number(platformCommissionPct || 0)) / 100))
   const activePeriodLabel = PERIOD_OPTIONS.find((p) => p.id === filterPeriod)?.label || 'Lifetime'
 
   return (
     <div className="space-y-5">
-      {/* Top Minimal Control Bar: Fee Summary Pill + Time Period Filter */}
+      {/* Top Minimal Control Bar: Net Per-Visit Pill + Time Period Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
           <span className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#141416] border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200">
-            Video Fee: <strong>₹{doctor?.teleconsult_fee || doctor?.consultation_fee || 0}</strong>
+            Your Net / Video Consult: <strong className="text-emerald-600 dark:text-emerald-400">₹{netVideoFee.toLocaleString('en-IN')}</strong>
             {allowClinic && (
-              <> • Clinic: <strong>₹{doctor?.consultation_fee ?? 0}</strong></>
+              <> • Clinic: <strong>₹{Number(doctor?.consultation_fee ?? 0).toLocaleString('en-IN')}</strong></>
             )}
-            {' • '}Your Share: <strong className="text-emerald-600 dark:text-emerald-400">{doctorSharePct}%</strong>
+            {' • '}Share: <strong>{doctorSharePct}%</strong>
           </span>
           <button
             type="button"
@@ -685,9 +693,7 @@ export default function DoctorEarningsView({
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {ledgerItems.map((apt) => {
-                    const fee = getAptFee(apt)
                     const isOnlinePaid = apt.payment_status === 'paid'
-                    const comm = isOnlinePaid ? Number(apt.platform_commission_amount || 0) : 0
                     const net = getAptDoctorNet(apt)
 
                     return (
@@ -738,11 +744,6 @@ export default function DoctorEarningsView({
                           <span className="font-black text-gray-900 dark:text-white">
                             ₹{net.toLocaleString('en-IN')}
                           </span>
-                          {comm > 0 && (
-                            <span className="block text-[11px] text-gray-400">
-                              ₹{fee} − ₹{comm} fee
-                            </span>
-                          )}
                         </td>
                       </tr>
                     )

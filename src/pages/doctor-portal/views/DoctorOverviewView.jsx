@@ -18,6 +18,7 @@ import { buildSessionsForDoctor, getTodayISTDate } from '../../../utils/doctorSc
 export default function DoctorOverviewView({
   doctor,
   allowClinic = true,
+  platformCommissionPct = 0,
   appointments,
   issuedPrescriptions,
   todayRevenue,
@@ -40,6 +41,9 @@ export default function DoctorOverviewView({
 
   const nextPatient = inConsultation[0] || bookedQueue[0] || null
 
+  const rawVideoFee = Number(doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0)
+  const netVideoFee = Math.max(0, rawVideoFee - Math.round((rawVideoFee * Number(platformCommissionPct || 0)) / 100))
+
   const statCards = [
     {
       label: allowClinic ? 'Active OPD Queue' : 'Active Video Queue',
@@ -60,9 +64,9 @@ export default function DoctorOverviewView({
       action: () => onNavigateTab('history')
     },
     {
-      label: "Today's Earnings",
+      label: "Today's Net Earnings",
       value: `₹${todayRevenue.toLocaleString('en-IN')}`,
-      sub: `Total ₹${totalRevenue.toLocaleString('en-IN')} earned`,
+      sub: `Lifetime Net ₹${totalRevenue.toLocaleString('en-IN')}`,
       icon: IndianRupee,
       color: 'text-amber-600 dark:text-amber-400',
       bg: 'bg-amber-50 dark:bg-amber-500/10',
@@ -72,8 +76,8 @@ export default function DoctorOverviewView({
       label: 'Rx Issued',
       value: issuedPrescriptions.length,
       sub: allowClinic
-        ? `OPD Fee ₹${doctor?.consultation_fee ?? 0} • Video ₹${doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0}`
-        : `Video Consult Fee ₹${doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0}`,
+        ? `Clinic ₹${doctor?.consultation_fee ?? 0} • Video Net ₹${netVideoFee}`
+        : `Video Net ₹${netVideoFee} / consult`,
       icon: FileText,
       color: 'text-purple-600 dark:text-purple-400',
       bg: 'bg-purple-50 dark:bg-purple-500/10',

@@ -241,6 +241,7 @@ export default function DoctorDashboard() {
 
   const { activeQueueCount, todayRevenue, totalRevenue } = useMemo(() => {
     const todayStr = getTodayISTDate()
+    const commPct = Number(platformCommissionPct || 0)
     let activeCount = 0
     let todayRev = 0
     let totalRev = 0
@@ -255,9 +256,17 @@ export default function DoctorDashboard() {
         const fee = rawFee != null && !Number.isNaN(Number(rawFee))
           ? Number(rawFee)
           : Number(isTele ? (doctor?.teleconsult_fee || doctor?.consultation_fee || 0) : (doctor?.consultation_fee || 0))
-        totalRev += fee
+        const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
+        const netFee = apt.payment_status === 'paid'
+          ? (apt.doctor_net_amount != null
+              ? Number(apt.doctor_net_amount)
+              : Math.max(0, fee - Math.round((fee * commPct) / 100)))
+          : isOnlineOrder
+            ? Math.max(0, fee - Math.round((fee * commPct) / 100))
+            : fee
+        totalRev += netFee
         const dateStr = (apt.appointment_date || apt.created_at || '').slice(0, 10)
-        if (dateStr === todayStr) todayRev += fee
+        if (dateStr === todayStr) todayRev += netFee
       }
     })
 
@@ -266,7 +275,7 @@ export default function DoctorDashboard() {
       todayRevenue: todayRev,
       totalRevenue: totalRev
     }
-  }, [appointments, doctor])
+  }, [appointments, doctor, platformCommissionPct])
 
   const handleAddMedicineRow = () => {
     setRxMedicines([
@@ -975,6 +984,7 @@ export default function DoctorDashboard() {
               <DoctorOverviewView
                 doctor={doctor}
                 allowClinic={allowClinic}
+                platformCommissionPct={platformCommissionPct}
                 appointments={appointments}
                 issuedPrescriptions={issuedPrescriptions}
                 todayRevenue={todayRevenue}
@@ -989,6 +999,7 @@ export default function DoctorDashboard() {
             {activeTab === 'queue' && (
               <PatientQueueView
                 appointments={appointments}
+                platformCommissionPct={platformCommissionPct}
                 activeQueueFilter={activeQueueFilter}
                 setActiveQueueFilter={setActiveQueueFilter}
                 searchQuery={queueSearchQuery}

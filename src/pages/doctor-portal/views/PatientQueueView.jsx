@@ -23,6 +23,7 @@ import toast from 'react-hot-toast'
 
 export default function PatientQueueView({
   appointments,
+  platformCommissionPct = 0,
   activeQueueFilter,
   setActiveQueueFilter,
   searchQuery,
@@ -235,7 +236,16 @@ export default function PatientQueueView({
         <div className="space-y-3">
           {filteredQueue.map((apt) => {
             const isTeleconsult = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
-            const fee = apt.consultation_fee || apt.fee_amount || 0
+            const rawFee = Number(apt.consultation_fee || apt.fee_amount || 0)
+            const commPct = Number(platformCommissionPct || 0)
+            const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
+            const displayNetFee = apt.payment_status === 'paid'
+              ? (apt.doctor_net_amount != null
+                  ? Number(apt.doctor_net_amount)
+                  : Math.max(0, rawFee - Math.round((rawFee * commPct) / 100)))
+              : isOnlineOrder
+                ? Math.max(0, rawFee - Math.round((rawFee * commPct) / 100))
+                : rawFee
             const attachments = Array.isArray(apt.attachments) ? apt.attachments : []
             const linkedRx = Array.isArray(apt.care_prescriptions) ? apt.care_prescriptions[0] : null
             const isOnlinePaid = apt.payment_status === 'paid'
@@ -299,7 +309,7 @@ export default function PatientQueueView({
                       <span className="px-2.5 py-0.5 rounded-md bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 font-semibold">
                         {isTeleconsult ? '📹 Video Teleconsult' : '🏥 In-Clinic OPD'}
                       </span>
-                      {fee > 0 && (
+                      {displayNetFee > 0 && (
                         <span className={`px-2.5 py-0.5 rounded-md font-bold inline-flex items-center gap-1 ${
                           isOnlinePaid
                             ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
@@ -307,7 +317,7 @@ export default function PatientQueueView({
                             ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400'
                             : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400'
                         }`}>
-                          ₹{fee} • {isOnlinePaid ? 'Online Paid' : isCollectedCash ? 'Cash Collected' : 'Pay at Clinic'}
+                          ₹{displayNetFee} Net • {isOnlinePaid ? 'Online Paid' : isOnlineOrder ? 'Online Pending' : isCollectedCash ? 'Cash Collected' : 'Pay at Clinic'}
                         </span>
                       )}
                       {attachments.length > 0 && (
