@@ -150,7 +150,11 @@ export function parseScheduleFromDoctor(doc) {
   const eveningMaxTokens = slots.evening_max_tokens !== undefined ? Math.max(0, Number(slots.evening_max_tokens) || 0) : 25
 
   const videoEnabled = slots.video_enabled !== undefined ? Boolean(slots.video_enabled) : true
-  const videoSameAsClinic = slots.video_same_as_clinic !== undefined ? Boolean(slots.video_same_as_clinic) : true
+  const videoSameAsClinic = slots.video_same_as_clinic !== undefined ? Boolean(slots.video_same_as_clinic) : false
+  const days = normalizeAvailableDays(doc?.available_days)
+  const videoDays = Array.isArray(slots.video_days) && slots.video_days.length > 0
+    ? normalizeAvailableDays(slots.video_days)
+    : days
 
   const videoMorningRaw = slots.video_morning
   const videoEveningRaw = slots.video_evening
@@ -174,7 +178,7 @@ export function parseScheduleFromDoctor(doc) {
     slots.video_evening_max_tokens !== undefined ? Math.max(0, Number(slots.video_evening_max_tokens) || 0) : 15
 
   return {
-    days: normalizeAvailableDays(doc?.available_days),
+    days,
     morningEnabled,
     morningStart: morningRange.start,
     morningEnd: morningRange.end,
@@ -185,6 +189,7 @@ export function parseScheduleFromDoctor(doc) {
     eveningMaxTokens,
     videoEnabled,
     videoSameAsClinic,
+    videoDays,
     videoMorningEnabled,
     videoMorningStart: videoMorningRange.start,
     videoMorningEnd: videoMorningRange.end,
@@ -198,11 +203,14 @@ export function parseScheduleFromDoctor(doc) {
 
 export function serializeScheduleForDb(schedule) {
   const days = normalizeAvailableDays(schedule?.days)
+  const videoSameAsClinic = schedule?.videoSameAsClinic !== undefined ? Boolean(schedule.videoSameAsClinic) : false
+  const videoDays = videoSameAsClinic
+    ? days
+    : normalizeAvailableDays(schedule?.videoDays || days)
   const morningValid = schedule?.morningEnabled && toMinutes(schedule.morningEnd) > toMinutes(schedule.morningStart)
   const eveningValid = schedule?.eveningEnabled && toMinutes(schedule.eveningEnd) > toMinutes(schedule.eveningStart)
 
   const videoEnabled = schedule?.videoEnabled !== undefined ? Boolean(schedule.videoEnabled) : true
-  const videoSameAsClinic = schedule?.videoSameAsClinic !== undefined ? Boolean(schedule.videoSameAsClinic) : true
   const videoMorningValid =
     videoEnabled &&
     !videoSameAsClinic &&
@@ -225,6 +233,7 @@ export function serializeScheduleForDb(schedule) {
       evening_max_tokens: Math.max(0, Number(schedule?.eveningMaxTokens ?? 25) || 0),
       video_enabled: videoEnabled,
       video_same_as_clinic: videoSameAsClinic,
+      video_days: videoDays,
       video_morning: videoMorningValid ? `${to12Hour(schedule.videoMorningStart)} - ${to12Hour(schedule.videoMorningEnd)}` : null,
       video_evening: videoEveningValid ? `${to12Hour(schedule.videoEveningStart)} - ${to12Hour(schedule.videoEveningEnd)}` : null,
       video_morning_enabled: Boolean(videoMorningValid),
@@ -310,7 +319,9 @@ export function buildSessionsForDoctor(doc, mode = 'clinic_visit') {
   const sessions = mode === 'teleconsult' ? videoSessions : clinicSessions
 
   return {
-    activeDays: parsed.days,
+    activeDays: mode === 'teleconsult' ? parsed.videoDays : parsed.days,
+    clinicDays: parsed.days,
+    videoDays: parsed.videoDays,
     morningEnabled: parsed.morningEnabled,
     eveningEnabled: parsed.eveningEnabled,
     morningLabel: parsed.morningEnabled ? `${to12Hour(parsed.morningStart)} – ${to12Hour(parsed.morningEnd)}` : 'Closed',
@@ -356,9 +367,15 @@ export function getWeekdayShortForDate(dateStr) {
   return map[jsDay] || 'Mon'
 }
 
-export function isDateAvailableForDoctor(dateStr, doc) {
+export function isDateAvailableForDoctor(dateStr, doc, mode = 'clinic_visit') {
   if (isDateBlockedForDoctor(dateStr, doc)) return false
-  const activeDays = normalizeAvailableDays(doc?.available_days)
+  const slots = doc?.timing_slots && typeof doc.timing_slots === 'object' ? doc.timing_slots : {}
+  const useVideoDays =
+    mode === 'teleconsult' &&
+    slots.video_same_as_clinic !== true &&
+    Array.isArray(slots.video_days) &&
+    slots.video_days.length > 0
+  const activeDays = normalizeAvailableDays(useVideoDays ? slots.video_days : doc?.available_days)
   const dayShort = getWeekdayShortForDate(dateStr)
   return activeDays.includes(dayShort)
 }

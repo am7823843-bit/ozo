@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import PortalSelect from '../components/PortalSelect'
 import { getTodayISTDate } from '../../../utils/doctorSchedule'
+import { formatINR, roundMoney, calcCommissionSplit } from '../../../utils/careFormatters'
 import toast from 'react-hot-toast'
 
 const maskAccountNumber = (num = '') => {
@@ -105,13 +106,13 @@ export default function DoctorEarningsView({
     const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
     if (apt.payment_status === 'paid') {
       return apt.doctor_net_amount != null
-        ? Number(apt.doctor_net_amount)
-        : Math.max(0, fee - Math.round((fee * commPct) / 100))
+        ? roundMoney(apt.doctor_net_amount)
+        : calcCommissionSplit(fee, commPct).doctorNet
     }
     if (isOnlineOrder) {
-      return Math.max(0, fee - Math.round((fee * commPct) / 100))
+      return calcCommissionSplit(fee, commPct).doctorNet
     }
-    return fee
+    return roundMoney(fee)
   }
 
   const todayStr = getTodayISTDate()
@@ -324,7 +325,7 @@ export default function DoctorEarningsView({
 
   const doctorSharePct = (100 - Number(platformCommissionPct || 0)).toFixed(1).replace(/\.0$/, '')
   const rawVideoFee = Number(doctor?.teleconsult_fee || doctor?.consultation_fee || 0)
-  const netVideoFee = Math.max(0, rawVideoFee - Math.round((rawVideoFee * Number(platformCommissionPct || 0)) / 100))
+  const netVideoFee = calcCommissionSplit(rawVideoFee, platformCommissionPct).doctorNet
   const activePeriodLabel = PERIOD_OPTIONS.find((p) => p.id === filterPeriod)?.label || 'Lifetime'
 
   return (
@@ -333,9 +334,9 @@ export default function DoctorEarningsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
           <span className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#141416] border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200">
-            Your Net / Video Consult: <strong className="text-emerald-600 dark:text-emerald-400">₹{netVideoFee.toLocaleString('en-IN')}</strong>
+            Your Net / Video Consult: <strong className="text-emerald-600 dark:text-emerald-400">{formatINR(netVideoFee)}</strong>
             {allowClinic && (
-              <> • Clinic: <strong>₹{Number(doctor?.consultation_fee ?? 0).toLocaleString('en-IN')}</strong></>
+              <> • Clinic: <strong>{formatINR(doctor?.consultation_fee ?? 0)}</strong></>
             )}
             {' • '}Share: <strong>{doctorSharePct}%</strong>
           </span>
@@ -381,11 +382,11 @@ export default function DoctorEarningsView({
           </div>
           <div>
             <p className="text-3xl font-black text-gray-900 dark:text-white">
-              ₹{stats.periodEarned.toLocaleString('en-IN')}
+              {formatINR(stats.periodEarned)}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
               {stats.periodCount} completed {stats.periodCount === 1 ? 'visit' : 'visits'}
-              {filterPeriod !== 'all' && ` • Lifetime: ₹${stats.lifetimeEarned.toLocaleString('en-IN')}`}
+              {filterPeriod !== 'all' && ` • Lifetime: ${formatINR(stats.lifetimeEarned)}`}
             </p>
           </div>
         </div>
@@ -402,13 +403,13 @@ export default function DoctorEarningsView({
           </div>
           <div>
             <p className="text-3xl font-black text-sky-600 dark:text-sky-400">
-              ₹{(filterPeriod === 'all' ? stats.totalReceivedLifetime : stats.periodReceived).toLocaleString('en-IN')}
+              {formatINR(filterPeriod === 'all' ? stats.totalReceivedLifetime : stats.periodReceived)}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
               {payoutHistory.length > 0
                 ? `${payoutHistory.length} bank/UPI payout(s) settled`
                 : allowClinic && stats.clinicCashCollectedLifetime > 0
-                  ? `₹${stats.clinicCashCollectedLifetime.toLocaleString('en-IN')} clinic cash collected`
+                  ? `${formatINR(stats.clinicCashCollectedLifetime)} clinic cash collected`
                   : 'No settlements received yet'}
             </p>
           </div>
@@ -427,12 +428,12 @@ export default function DoctorEarningsView({
 
           <div>
             <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
-              ₹{stats.totalPlatformOwed.toLocaleString('en-IN')}
+              {formatINR(stats.totalPlatformOwed)}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
-              Ready: <strong className="text-gray-900 dark:text-white">₹{stats.unpaidOnlineReady.toLocaleString('en-IN')}</strong>
-              {stats.upcomingEscrowBalance > 0 && ` • Upcoming: ₹${stats.upcomingEscrowBalance.toLocaleString('en-IN')}`}
-              {stats.clearingHoldBalance > 0 && ` • Hold: ₹${stats.clearingHoldBalance.toLocaleString('en-IN')}`}
+              Ready: <strong className="text-gray-900 dark:text-white">{formatINR(stats.unpaidOnlineReady)}</strong>
+              {stats.upcomingEscrowBalance > 0 && ` • Upcoming: ${formatINR(stats.upcomingEscrowBalance)}`}
+              {stats.clearingHoldBalance > 0 && ` • Hold: ${formatINR(stats.clearingHoldBalance)}`}
             </p>
           </div>
 
@@ -440,7 +441,7 @@ export default function DoctorEarningsView({
           <div className="pt-2 border-t border-gray-100 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
             {pendingPayoutReq ? (
               <span className="text-xs font-black text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                <Clock size={12} /> Requested ₹{Number(pendingPayoutReq.requested_amount || 0).toLocaleString('en-IN')} • Awaiting UTR
+                <Clock size={12} /> Requested {formatINR(pendingPayoutReq.requested_amount)} • Awaiting UTR
               </span>
             ) : !hasConfiguredAccount ? (
               <button
@@ -456,14 +457,14 @@ export default function DoctorEarningsView({
                 onClick={() => setShowWithdrawForm((v) => !v)}
                 className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
               >
-                <Send size={12} /> Withdraw ₹{stats.unpaidOnlineReady.toLocaleString('en-IN')}
+                <Send size={12} /> Withdraw {formatINR(stats.unpaidOnlineReady)}
               </button>
             ) : (
               <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 {needsAdminVerification
                   ? 'UPI/Bank pending admin verify'
                   : thresholdAmt > 0 && stats.unpaidOnlineReady < thresholdAmt
-                    ? `Min ₹${thresholdAmt.toLocaleString('en-IN')} needed to withdraw`
+                    ? `Min ${formatINR(thresholdAmt)} needed to withdraw`
                     : 'No withdrawable balance yet'}
               </span>
             )}
@@ -488,7 +489,7 @@ export default function DoctorEarningsView({
             className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Send size={13} />
-            <span>{isRequestingPayout ? 'Sending...' : `Confirm Request (₹${stats.unpaidOnlineReady.toLocaleString('en-IN')})`}</span>
+            <span>{isRequestingPayout ? 'Sending...' : `Confirm Request (${formatINR(stats.unpaidOnlineReady)})`}</span>
           </button>
           <button
             type="button"
@@ -742,7 +743,7 @@ export default function DoctorEarningsView({
                         </td>
                         <td className="py-3 text-right whitespace-nowrap">
                           <span className="font-black text-gray-900 dark:text-white">
-                            ₹{net.toLocaleString('en-IN')}
+                            {formatINR(net)}
                           </span>
                         </td>
                       </tr>
@@ -763,7 +764,7 @@ export default function DoctorEarningsView({
                   >
                     <div>
                       <span className="font-bold text-gray-900 dark:text-white">
-                        ₹{Number(req.requested_amount || 0).toLocaleString('en-IN')} • {req.payout_destination}
+                        {formatINR(req.requested_amount)} • {req.payout_destination}
                       </span>
                       <span className="block text-[11px] text-gray-400">
                         Requested {new Date(req.created_at).toLocaleDateString('en-IN')}
@@ -816,7 +817,7 @@ export default function DoctorEarningsView({
                           {p.utr_reference}
                         </td>
                         <td className="py-3 text-right font-black text-gray-900 dark:text-white">
-                          ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                          {formatINR(p.net_payout_amount)}
                         </td>
                       </tr>
                     ))}

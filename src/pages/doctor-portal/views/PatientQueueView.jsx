@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { getTodayISTDate } from '../../../utils/doctorSchedule'
 import { getRecordingPlaybackUrl } from '../../../utils/careVault'
+import { formatINR, roundMoney, calcCommissionSplit } from '../../../utils/careFormatters'
 import toast from 'react-hot-toast'
 
 export default function PatientQueueView({
@@ -241,11 +242,11 @@ export default function PatientQueueView({
             const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
             const displayNetFee = apt.payment_status === 'paid'
               ? (apt.doctor_net_amount != null
-                  ? Number(apt.doctor_net_amount)
-                  : Math.max(0, rawFee - Math.round((rawFee * commPct) / 100)))
+                  ? roundMoney(apt.doctor_net_amount)
+                  : calcCommissionSplit(rawFee, commPct).doctorNet)
               : isOnlineOrder
-                ? Math.max(0, rawFee - Math.round((rawFee * commPct) / 100))
-                : rawFee
+                ? calcCommissionSplit(rawFee, commPct).doctorNet
+                : roundMoney(rawFee)
             const attachments = Array.isArray(apt.attachments) ? apt.attachments : []
             const linkedRx = Array.isArray(apt.care_prescriptions) ? apt.care_prescriptions[0] : null
             const isOnlinePaid = apt.payment_status === 'paid'
@@ -317,7 +318,7 @@ export default function PatientQueueView({
                             ? 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400'
                             : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400'
                         }`}>
-                          ₹{displayNetFee} Net • {isOnlinePaid ? 'Online Paid' : isOnlineOrder ? 'Online Pending' : isCollectedCash ? 'Cash Collected' : 'Pay at Clinic'}
+                          {formatINR(displayNetFee)} Net • {isOnlinePaid ? 'Online Paid' : isOnlineOrder ? 'Online Pending' : isCollectedCash ? 'Cash Collected' : 'Pay at Clinic'}
                         </span>
                       )}
                       {attachments.length > 0 && (

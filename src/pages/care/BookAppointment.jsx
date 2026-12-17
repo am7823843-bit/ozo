@@ -147,7 +147,7 @@ export default function BookAppointment() {
 
   const doctorSchedule = buildSessionsForDoctor(doctor, consultationType)
   const sessionsList = doctorSchedule.sessions
-  const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor)
+  const isSelectedDayOpen = !doctor || isDateAvailableForDoctor(selectedDate, doctor, consultationType)
   const selectedWeekday = getWeekdayShortForDate(selectedDate)
   const inClinicAllowed = !doctor || isInClinicAllowedForDoctor(doctor, paymentConfig?.clinic_pro_features)
   const showPreBookingAddress = doctor && shouldShowPublicClinicAddress(doctor, paymentConfig?.clinic_pro_features)

@@ -14,6 +14,7 @@ import {
   TrendingUp
 } from 'lucide-react'
 import { buildSessionsForDoctor, getTodayISTDate } from '../../../utils/doctorSchedule'
+import { formatINR, calcCommissionSplit } from '../../../utils/careFormatters'
 
 export default function DoctorOverviewView({
   doctor,
@@ -42,7 +43,7 @@ export default function DoctorOverviewView({
   const nextPatient = inConsultation[0] || bookedQueue[0] || null
 
   const rawVideoFee = Number(doctor?.teleconsult_fee ?? doctor?.consultation_fee ?? 0)
-  const netVideoFee = Math.max(0, rawVideoFee - Math.round((rawVideoFee * Number(platformCommissionPct || 0)) / 100))
+  const netVideoFee = calcCommissionSplit(rawVideoFee, platformCommissionPct).doctorNet
 
   const statCards = [
     {
@@ -65,8 +66,8 @@ export default function DoctorOverviewView({
     },
     {
       label: "Today's Net Earnings",
-      value: `₹${todayRevenue.toLocaleString('en-IN')}`,
-      sub: `Lifetime Net ₹${totalRevenue.toLocaleString('en-IN')}`,
+      value: formatINR(todayRevenue),
+      sub: `Lifetime Net ${formatINR(totalRevenue)}`,
       icon: IndianRupee,
       color: 'text-amber-600 dark:text-amber-400',
       bg: 'bg-amber-50 dark:bg-amber-500/10',
@@ -76,8 +77,8 @@ export default function DoctorOverviewView({
       label: 'Rx Issued',
       value: issuedPrescriptions.length,
       sub: allowClinic
-        ? `Clinic ₹${doctor?.consultation_fee ?? 0} • Video Net ₹${netVideoFee}`
-        : `Video Net ₹${netVideoFee} / consult`,
+        ? `Clinic ${formatINR(doctor?.consultation_fee ?? 0)} • Video Net ${formatINR(netVideoFee)}`
+        : `Video Net ${formatINR(netVideoFee)} / consult`,
       icon: FileText,
       color: 'text-teal-600 dark:text-teal-400',
       bg: 'bg-teal-50 dark:bg-teal-500/10',

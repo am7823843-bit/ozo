@@ -31,6 +31,7 @@ import {
   Info
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
+import { formatINR, roundMoney, calcCommissionSplit } from '../../utils/careFormatters'
 import ToggleSwitch from '../../components/ui/ToggleSwitch'
 import {
   DEFAULT_RECEPTION_DESK_PLANS,
@@ -372,12 +373,12 @@ export default function CareDoctorPayoutsAdmin() {
           payoutAccount: acctsByDoc.get(doc.id) || null,
           pendingRequest: reqByDoc.get(doc.id) || null,
           onlineCompletedCount: completedCount,
-          onlineGross: gross,
-          onlineCommission: commission,
-          settledNet: settled,
-          unpaidNet: unpaid,
+          onlineGross: roundMoney(gross),
+          onlineCommission: roundMoney(commission),
+          settledNet: roundMoney(settled),
+          unpaidNet: roundMoney(unpaid),
           unpaidCount,
-          inEscrow: escrow
+          inEscrow: roundMoney(escrow)
         }
       })
 
@@ -390,11 +391,11 @@ export default function CareDoctorPayoutsAdmin() {
       setAllRequests(requestsEnriched)
       setAllSettlements(settlementsEnriched)
       setStats({
-        totalOnlineGross: globalGross,
-        totalCommission: globalComm,
-        settledNet: globalSettled,
-        unpaidNet: globalUnpaid,
-        inEscrowActive: globalEscrow,
+        totalOnlineGross: roundMoney(globalGross),
+        totalCommission: roundMoney(globalComm),
+        settledNet: roundMoney(globalSettled),
+        unpaidNet: roundMoney(globalUnpaid),
+        inEscrowActive: roundMoney(globalEscrow),
         pendingRequestsCount: pendingReqs.length,
         customRatesCount
       })
@@ -663,20 +664,25 @@ export default function CareDoctorPayoutsAdmin() {
   })
 
   const unpaidAptsInDrawer = doctorAppointments.filter((a) => a.payout_status !== 'settled')
-  const selectedGrossTotal = unpaidAptsInDrawer
-    .filter((a) => selectedAptIds.includes(a.id))
-    .reduce((sum, a) => sum + Number(a.fee_amount ?? a.consultation_fee ?? 0), 0)
-  const selectedCommTotal = unpaidAptsInDrawer
-    .filter((a) => selectedAptIds.includes(a.id))
-    .reduce((sum, a) => sum + Number(a.platform_commission_amount ?? 0), 0)
-  const selectedTotal = unpaidAptsInDrawer
-    .filter((a) => selectedAptIds.includes(a.id))
-    .reduce((sum, a) => sum + Number(a.doctor_net_amount ?? a.fee_amount ?? a.consultation_fee ?? 0), 0)
+  const selectedGrossTotal = roundMoney(
+    unpaidAptsInDrawer
+      .filter((a) => selectedAptIds.includes(a.id))
+      .reduce((sum, a) => sum + Number(a.fee_amount ?? a.consultation_fee ?? 0), 0)
+  )
+  const selectedCommTotal = roundMoney(
+    unpaidAptsInDrawer
+      .filter((a) => selectedAptIds.includes(a.id))
+      .reduce((sum, a) => sum + Number(a.platform_commission_amount ?? 0), 0)
+  )
+  const selectedTotal = roundMoney(
+    unpaidAptsInDrawer
+      .filter((a) => selectedAptIds.includes(a.id))
+      .reduce((sum, a) => sum + Number(a.doctor_net_amount ?? a.fee_amount ?? a.consultation_fee ?? 0), 0)
+  )
 
   const globalPctNum = clampPct(carePayConfig.care_commission_pct, 90)
   const sampleFee = 500
-  const sampleComm = Math.round((sampleFee * globalPctNum) / 100)
-  const sampleDocNet = Math.max(0, sampleFee - sampleComm)
+  const { commission: sampleComm, doctorNet: sampleDocNet } = calcCommissionSplit(sampleFee, globalPctNum)
   const activeDocCommPct = docCommInput !== '' ? clampPct(docCommInput, 90) : globalPctNum
 
   const selectedOnlineGatewayConfigured = carePayConfig.cashfree_enabled
@@ -1651,16 +1657,16 @@ export default function CareDoctorPayoutsAdmin() {
                 </div>
                 {stats.inEscrowActive > 0 && (
                   <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center gap-1">
-                    <Lock size={10} /> ₹{stats.inEscrowActive.toLocaleString('en-IN')} Upcoming
+                    <Lock size={10} /> {formatINR(stats.inEscrowActive)} Upcoming
                   </span>
                 )}
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ready to Pay Doctors</p>
               <p className="text-2xl sm:text-3xl font-black text-amber-500 mt-1">
-                ₹{stats.unpaidNet.toLocaleString('en-IN')}
+                {formatINR(stats.unpaidNet)}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Upcoming visits balance: ₹{stats.inEscrowActive.toLocaleString('en-IN')}
+                Upcoming visits balance: {formatINR(stats.inEscrowActive)}
               </p>
             </div>
 
@@ -1670,7 +1676,7 @@ export default function CareDoctorPayoutsAdmin() {
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Settled to Doctors</p>
               <p className="text-2xl sm:text-3xl font-black text-emerald-500 mt-1">
-                ₹{stats.settledNet.toLocaleString('en-IN')}
+                {formatINR(stats.settledNet)}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Transferred via UPI / Bank UTR
@@ -1683,7 +1689,7 @@ export default function CareDoctorPayoutsAdmin() {
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Completed Online Gross</p>
               <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-1">
-                ₹{stats.totalOnlineGross.toLocaleString('en-IN')}
+                {formatINR(stats.totalOnlineGross)}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Collected in Platform Account
@@ -1696,7 +1702,7 @@ export default function CareDoctorPayoutsAdmin() {
               </div>
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Your Commission Earned</p>
               <p className="text-2xl sm:text-3xl font-black text-teal-500 mt-1">
-                ₹{stats.totalCommission.toLocaleString('en-IN')}
+                {formatINR(stats.totalCommission)}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Default rate: {globalPctNum}%
@@ -1787,7 +1793,7 @@ export default function CareDoctorPayoutsAdmin() {
                             </span>
                             {req && (
                               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white flex items-center gap-1">
-                                <Bell size={10} /> Requested ₹{Number(req.requested_amount || 0).toLocaleString('en-IN')}
+                                <Bell size={10} /> Requested {formatINR(req.requested_amount)}
                               </span>
                             )}
                             {acct ? (
@@ -1807,8 +1813,8 @@ export default function CareDoctorPayoutsAdmin() {
                           </div>
                           <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
                             {doc.city} • {doc.onlineCompletedCount} completed online visits
-                            {doc.inEscrow > 0 ? ` • ₹${doc.inEscrow.toLocaleString('en-IN')} in escrow` : ''}
-                            {' • '}Settled: ₹{doc.settledNet.toLocaleString('en-IN')}
+                            {doc.inEscrow > 0 ? ` • ${formatINR(doc.inEscrow)} in escrow` : ''}
+                            {' • '}Settled: {formatINR(doc.settledNet)}
                           </p>
                         </div>
                       </div>
@@ -1817,7 +1823,7 @@ export default function CareDoctorPayoutsAdmin() {
                         <div className="text-right">
                           <span className="text-[10px] uppercase font-bold text-gray-400 block">Pending Due</span>
                           <span className={`text-base font-black font-mono ${doc.unpaidNet > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                            ₹{doc.unpaidNet.toLocaleString('en-IN')}
+                            {formatINR(doc.unpaidNet)}
                           </span>
                         </div>
                         <ChevronRight size={18} className="text-gray-400 group-hover:text-emerald-500" />
@@ -1884,7 +1890,7 @@ export default function CareDoctorPayoutsAdmin() {
 
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-lg font-black font-mono text-gray-900 dark:text-white">
-                      ₹{Number(req.requested_amount || 0).toLocaleString('en-IN')}
+                      {formatINR(req.requested_amount)}
                     </span>
                     {req.doctor && (
                       <button
@@ -1962,13 +1968,13 @@ export default function CareDoctorPayoutsAdmin() {
                         {s.utr_reference}
                       </td>
                       <td className="py-3 pr-4 text-right font-mono text-gray-700 dark:text-gray-300">
-                        ₹{Number(s.gross_amount || 0).toLocaleString('en-IN')}
+                        {formatINR(s.gross_amount)}
                       </td>
                       <td className="py-3 pr-4 text-right font-mono font-bold text-teal-600 dark:text-teal-400">
-                        ₹{Number(s.commission_amount || 0).toLocaleString('en-IN')}
+                        {formatINR(s.commission_amount)}
                       </td>
                       <td className="py-3 text-right font-mono font-black text-gray-900 dark:text-white">
-                        ₹{Number(s.net_payout_amount || 0).toLocaleString('en-IN')}
+                        {formatINR(s.net_payout_amount)}
                       </td>
                     </tr>
                   ))}
@@ -2175,7 +2181,7 @@ export default function CareDoctorPayoutsAdmin() {
                       </button>
                     </div>
                     <p className="text-sm font-black text-gray-900 dark:text-white">
-                      Requested: ₹{Number(doctorPendingRequest.requested_amount || 0).toLocaleString('en-IN')} →{' '}
+                      Requested: {formatINR(doctorPendingRequest.requested_amount)} →{' '}
                       <span className="font-mono text-emerald-700 dark:text-emerald-300">
                         {doctorPendingRequest.payout_destination}
                       </span>
@@ -2397,9 +2403,9 @@ export default function CareDoctorPayoutsAdmin() {
                                 </label>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <div className="text-right">
-                                    <span className="font-black text-gray-900 dark:text-white">₹{net}</span>
+                                    <span className="font-black text-gray-900 dark:text-white">{formatINR(net)}</span>
                                     <span className="block text-[10px] text-gray-400">
-                                      Gross ₹{gross} • Cut ₹{comm} ({visitPct}%)
+                                      Gross {formatINR(gross)} • Cut {formatINR(comm)} ({visitPct}%)
                                     </span>
                                   </div>
                                   <button
@@ -2449,18 +2455,18 @@ export default function CareDoctorPayoutsAdmin() {
                         <div className="space-y-1 text-xs">
                           <div className="flex justify-between text-gray-600 dark:text-gray-300">
                             <span>Selected Gross ({selectedAptIds.length} visits):</span>
-                            <span className="font-mono font-bold">₹{selectedGrossTotal.toLocaleString('en-IN')}</span>
+                            <span className="font-mono font-bold">{formatINR(selectedGrossTotal)}</span>
                           </div>
                           <div className="flex justify-between text-teal-600 dark:text-teal-400">
                             <span>Your Platform Commission Kept:</span>
-                            <span className="font-mono font-bold">− ₹{selectedCommTotal.toLocaleString('en-IN')}</span>
+                            <span className="font-mono font-bold">− {formatINR(selectedCommTotal)}</span>
                           </div>
                           <div className="flex items-center justify-between text-sm pt-1 border-t border-emerald-500/20">
                             <span className="font-bold text-gray-700 dark:text-gray-200">
                               Net Transfer to Doctor:
                             </span>
                             <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                              ₹{selectedTotal.toLocaleString('en-IN')}
+                              {formatINR(selectedTotal)}
                             </span>
                           </div>
                         </div>
@@ -2487,7 +2493,7 @@ export default function CareDoctorPayoutsAdmin() {
                           className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md disabled:opacity-50 cursor-pointer"
                         >
                           <ShieldCheck size={15} />
-                          <span>{submittingPayout ? 'Recording Settlement...' : `Mark Settled & Record UTR (₹${selectedTotal.toLocaleString('en-IN')})`}</span>
+                          <span>{submittingPayout ? 'Recording Settlement...' : `Mark Settled & Record UTR (${formatINR(selectedTotal)})`}</span>
                         </button>
                       </div>
                     </>
@@ -2516,11 +2522,11 @@ export default function CareDoctorPayoutsAdmin() {
                           </div>
                           <div className="text-right">
                             <span className="font-black text-sm text-gray-900 dark:text-white">
-                              ₹{Number(p.net_payout_amount || 0).toLocaleString('en-IN')}
+                              {formatINR(p.net_payout_amount)}
                             </span>
                             {p.commission_amount > 0 && (
                               <span className="block text-[10px] text-teal-500">
-                                Cut ₹{p.commission_amount}
+                                Cut {formatINR(p.commission_amount)}
                               </span>
                             )}
                           </div>

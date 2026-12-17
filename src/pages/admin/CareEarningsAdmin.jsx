@@ -30,9 +30,8 @@ import {
   Info
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
+import { formatINR } from '../../utils/careFormatters'
 import toast from 'react-hot-toast'
-
-const formatINR = (val) => `₹${Math.round(Number(val || 0)).toLocaleString('en-IN')}`
 
 const formatDateTimeIST = (iso) => {
   if (!iso) return '—'
