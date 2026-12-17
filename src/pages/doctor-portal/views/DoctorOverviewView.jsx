@@ -30,7 +30,7 @@ export default function DoctorOverviewView({
   onOpenRxModal
 }) {
   const todayStr = getTodayISTDate()
-  const scheduleSummary = buildSessionsForDoctor(doctor)
+  const scheduleSummary = buildSessionsForDoctor(doctor, allowClinic ? 'clinic_visit' : 'teleconsult')
   const activeQueue = appointments.filter(a => a.status === 'booked' || a.status === 'in_consultation')
   const bookedQueue = appointments.filter(a => a.status === 'booked')
   const inConsultation = appointments.filter(a => a.status === 'in_consultation')
@@ -287,7 +287,7 @@ export default function DoctorOverviewView({
             </button>
             <button
               type="button"
-              onClick={() => onNavigateTab('profile')}
+              onClick={() => onNavigateTab('timings')}
               className="p-3 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Calendar size={15} /> Edit Schedule

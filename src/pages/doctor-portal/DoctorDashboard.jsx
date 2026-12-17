@@ -21,7 +21,8 @@ import {
   TrendingUp,
   ExternalLink,
   Home,
-  LogOut
+  LogOut,
+  Clock
 } from 'lucide-react'
 import { useDoctorStore } from '../../stores/doctorStore'
 import { useAuthStore } from '../../stores/authStore'
@@ -34,10 +35,12 @@ import DoctorOverviewView from './views/DoctorOverviewView'
 import PatientQueueView from './views/PatientQueueView'
 import PrescriptionsVaultView from './views/PrescriptionsVaultView'
 import DoctorEarningsView from './views/DoctorEarningsView'
+import DoctorScheduleView from './views/DoctorScheduleView'
 import DoctorProfileView from './views/DoctorProfileView'
 import WriteRxModal from './components/WriteRxModal'
 import { parseScheduleFromDoctor, serializeScheduleForDb, getTodayISTDate } from '../../utils/doctorSchedule'
 import { isInClinicAllowedForDoctor } from '../../utils/receptionSubscription'
+import { formatINR, roundMoney, calcCommissionSplit } from '../../utils/careFormatters'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
@@ -259,14 +262,14 @@ export default function DoctorDashboard() {
         const isOnlineOrder = apt.payment_status === 'paid' || apt.payment_method === 'razorpay' || apt.payment_method === 'cashfree'
         const netFee = apt.payment_status === 'paid'
           ? (apt.doctor_net_amount != null
-              ? Number(apt.doctor_net_amount)
-              : Math.max(0, fee - Math.round((fee * commPct) / 100)))
+              ? roundMoney(apt.doctor_net_amount)
+              : calcCommissionSplit(fee, commPct).doctorNet)
           : isOnlineOrder
-            ? Math.max(0, fee - Math.round((fee * commPct) / 100))
-            : fee
-        totalRev += netFee
+            ? calcCommissionSplit(fee, commPct).doctorNet
+            : roundMoney(fee)
+        totalRev = roundMoney(totalRev + netFee)
         const dateStr = (apt.appointment_date || apt.created_at || '').slice(0, 10)
-        if (dateStr === todayStr) todayRev += netFee
+        if (dateStr === todayStr) todayRev = roundMoney(todayRev + netFee)
       }
     })
 
@@ -679,14 +682,24 @@ export default function DoctorDashboard() {
           subtitle: 'Consultation revenue breakdown & transaction ledger'
         },
         {
-          id: 'profile',
-          label: allowClinic ? 'Clinic & Fee Settings' : 'Video & Profile Settings',
-          icon: Sliders,
-          color: 'text-rose-600 dark:text-rose-400',
-          bgColor: 'bg-rose-50 dark:bg-rose-500/10',
+          id: 'timings',
+          label: 'Timings & Leave',
+          icon: Clock,
+          color: 'text-teal-600 dark:text-teal-400',
+          bgColor: 'bg-teal-50 dark:bg-teal-500/10',
           subtitle: allowClinic
-            ? 'Consultation fees, clinic address & OPD timings'
-            : 'Video call fee, timings & Clinic Pro upgrade'
+            ? 'Clinic OPD, Video Call timings & holidays'
+            : 'Video Call timings, limits & leave dates'
+        },
+        {
+          id: 'profile',
+          label: allowClinic ? 'Clinic & Profile' : 'Profile & Clinic Pro',
+          icon: Sliders,
+          color: 'text-sky-600 dark:text-sky-400',
+          bgColor: 'bg-sky-50 dark:bg-sky-500/10',
+          subtitle: allowClinic
+            ? 'Clinic details, fees, signature & credentials'
+            : 'Profile details, digital sign & Clinic Pro upgrade'
         }
       ]
     }
@@ -900,7 +913,7 @@ export default function DoctorDashboard() {
                     className="flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                   >
                     <TrendingUp className="w-4 h-4" />
-                    <span>₹{todayRevenue.toLocaleString('en-IN')} Today</span>
+                    <span>{formatINR(todayRevenue)} Today</span>
                   </button>
 
                   <button
@@ -1045,6 +1058,25 @@ export default function DoctorDashboard() {
               />
             )}
 
+            {activeTab === 'timings' && (
+              <DoctorScheduleView
+                doctor={doctor}
+                receptionConfig={receptionConfig}
+                platformCommissionPct={platformCommissionPct}
+                editFee={editFee}
+                setEditFee={setEditFee}
+                editTeleconsultFee={editTeleconsultFee}
+                setEditTeleconsultFee={setEditTeleconsultFee}
+                editSchedule={editSchedule}
+                setEditSchedule={setEditSchedule}
+                editBlockedDates={editBlockedDates}
+                setEditBlockedDates={setEditBlockedDates}
+                onSaveSchedule={handleSaveProfile}
+                onGoToProfile={() => setActiveTab('profile')}
+                isSaving={isSavingProfile}
+              />
+            )}
+
             {activeTab === 'profile' && (
               <DoctorProfileView
                 doctor={doctor}
@@ -1102,6 +1134,7 @@ export default function DoctorDashboard() {
                 doctorAnalytics={doctorAnalytics}
                 onSubscribeReceptionDesk={subscribeReceptionDesk}
                 onToggleShowReceptionContact={toggleShowReceptionContact}
+                onNavigateTimings={() => setActiveTab('timings')}
                 onSaveProfile={handleSaveProfile}
                 isSaving={isSavingProfile}
               />

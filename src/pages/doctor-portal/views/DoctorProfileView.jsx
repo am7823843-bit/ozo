@@ -11,8 +11,6 @@ import {
   RefreshCw,
   Camera,
   PenTool,
-  CalendarOff,
-  Plus,
   X,
   Stethoscope,
   MapPin,
@@ -22,16 +20,16 @@ import {
   Lock,
   Navigation,
   ImagePlus,
-  Trash2
+  Trash2,
+  ArrowRight
 } from 'lucide-react'
 import { STATE_MEDICAL_COUNCILS, uploadDoctorCertificate, uploadDoctorImageAsset } from '../../../utils/medicalCouncils'
 import { CARE_SPECIALTIES } from '../../../utils/careIcons'
 import { hasActiveReceptionSubscription, isInClinicAllowedForDoctor } from '../../../utils/receptionSubscription'
 import PortalSelect from '../components/PortalSelect'
-import DoctorScheduleEditor from '../components/DoctorScheduleEditor'
 import DoctorSpecialtyModal from '../DoctorSpecialtyModal'
 import ReceptionDeskSubscriptionCard from '../components/ReceptionDeskSubscriptionCard'
-import { parseScheduleFromDoctor, to12Hour, getTodayISTDate } from '../../../utils/doctorSchedule'
+import { to12Hour } from '../../../utils/doctorSchedule'
 import toast from 'react-hot-toast'
 
 const LANGUAGE_CHIPS = ['Hindi', 'English', 'Urdu', 'Maithili', 'Bhojpuri', 'Bengali']
@@ -64,12 +62,9 @@ export default function DoctorProfileView({
   setEditAvatarUrl,
   editSignatureUrl,
   setEditSignatureUrl,
-  editBlockedDates,
-  setEditBlockedDates,
   editRegNumber,
   setEditRegNumber,
   editSchedule,
-  setEditSchedule,
   editCouncilState,
   setEditCouncilState,
   editHprId,
@@ -92,6 +87,7 @@ export default function DoctorProfileView({
   doctorAnalytics = null,
   onSubscribeReceptionDesk,
   onToggleShowReceptionContact,
+  onNavigateTimings,
   onSaveProfile,
   isSaving
 }) {
@@ -100,7 +96,6 @@ export default function DoctorProfileView({
   const [isUploadingSig, setIsUploadingSig] = useState(false)
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [isUploadingGallery, setIsUploadingGallery] = useState(false)
-  const [newLeaveDate, setNewLeaveDate] = useState('')
   const [isSpecialtyOpen, setIsSpecialtyOpen] = useState(false)
 
   const isProDoctor = hasActiveReceptionSubscription(doctor)
@@ -115,7 +110,6 @@ export default function DoctorProfileView({
   const isVerifiedLocked = Boolean(doctor?.is_verified)
   const selectedSpec = CARE_SPECIALTIES.find((s) => s.slug === editSpecialtySlug) || CARE_SPECIALTIES[0]
   const languagesArr = Array.isArray(editLanguages) ? editLanguages : ['Hindi', 'English']
-  const blockedArr = Array.isArray(editBlockedDates) ? editBlockedDates : []
 
   const toggleLanguage = (lang) => {
     if (languagesArr.includes(lang)) {
@@ -126,29 +120,32 @@ export default function DoctorProfileView({
     }
   }
 
-  const handleAddLeaveDate = () => {
-    if (!newLeaveDate) return
-    if (blockedArr.includes(newLeaveDate)) {
-      toast('Date already marked as leave')
-      return
-    }
-    setEditBlockedDates([...blockedArr, newLeaveDate].sort())
-    setNewLeaveDate('')
-  }
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Main Form */}
       <div className="lg:col-span-2 bg-white dark:bg-[#141416] rounded-2xl border border-gray-200/80 dark:border-white/5 p-6 shadow-sm space-y-6">
-        <div className="pb-4 border-b border-gray-100 dark:border-white/5">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white">
-            {allowClinic ? 'Clinical Profile, Fees, Signature & OPD Timings' : 'Video Practice Profile, Fee & Call Timings'}
-          </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {allowClinic
-              ? 'Keep your photo, digital signature, clinic address, leave dates, and consultation fees updated for patients on OzoCare.'
-              : 'Manage your photo, digital signature, Video Consultation fee, available hours, and leave dates. In-Clinic OPD unlocks with Clinic Pro.'}
-          </p>
+        <div className="pb-4 border-b border-gray-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-black text-gray-900 dark:text-white">
+              {allowClinic ? 'Clinic & Practitioner Profile' : 'Practitioner Profile & Clinic Pro'}
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              {allowClinic
+                ? 'Photo, Rx sign, fees, clinic branding & credentials.'
+                : 'Photo, Rx sign, video fee & Clinic Pro upgrade.'}
+            </p>
+          </div>
+          {onNavigateTimings && (
+            <button
+              type="button"
+              onClick={onNavigateTimings}
+              className="px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.04] hover:border-teal-500/40 border border-gray-200 dark:border-white/10 text-xs font-black text-teal-600 dark:text-teal-400 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Clock size={13} />
+              <span>Timings &amp; Leave</span>
+              <ArrowRight size={13} />
+            </button>
+          )}
         </div>
 
         <form onSubmit={onSaveProfile} className="space-y-5 text-sm">
@@ -786,72 +783,6 @@ export default function DoctorProfileView({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-gray-100 dark:border-white/5 space-y-2">
-            <label className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 text-base">
-              <Clock size={16} className="text-emerald-500" /> {allowClinic ? 'Clinic & Video Call Timings' : 'Video Call Timings'}
-            </label>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              {allowClinic
-                ? 'Set separate hours and patient limits for Clinic Visits and Video Calls.'
-                : 'Set your available days, Video Call hours, and patient limit per session.'}
-            </p>
-            <DoctorScheduleEditor
-              allowClinic={allowClinic}
-              schedule={editSchedule || parseScheduleFromDoctor(doctor)}
-              onChange={setEditSchedule}
-            />
-          </div>
-
-          {/* Holiday / Leave Blocked Dates */}
-          <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200/80 dark:border-white/[0.07] space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <p className="font-black text-gray-900 dark:text-white flex items-center gap-1.5">
-                  <CalendarOff size={15} className="text-amber-600 dark:text-amber-400" /> Leave / Holiday Dates
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Block specific dates so patients cannot book tokens while you are away.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  min={getTodayISTDate()}
-                  value={newLeaveDate}
-                  onChange={(e) => setNewLeaveDate(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-900 dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddLeaveDate}
-                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus size={13} /> Block Date
-                </button>
-              </div>
-            </div>
-
-            {blockedArr.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {blockedArr.map((dt) => (
-                  <span
-                    key={dt}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-amber-300 dark:border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300"
-                  >
-                    {dt}
-                    <button
-                      type="button"
-                      onClick={() => setEditBlockedDates(blockedArr.filter((x) => x !== dt))}
-                      className="text-gray-400 hover:text-rose-500 cursor-pointer"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
           <button
             type="submit"
             disabled={isSaving}
@@ -884,22 +815,32 @@ export default function DoctorProfileView({
               {editCity || doctor?.city || 'Local Hub'} • {editPhone || doctor?.phone || 'N/A'}
             </span>
           </div>
-          <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1">
-            <span className="text-gray-400 block text-xs uppercase font-bold">Timings</span>
-            <span className="font-bold text-gray-800 dark:text-gray-200 block">
-              {(editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).join(', ')}
-            </span>
+          <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-white/5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400 text-xs uppercase font-bold">Timings</span>
+              {onNavigateTimings && (
+                <button
+                  type="button"
+                  onClick={onNavigateTimings}
+                  className="text-[11px] font-black text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                >
+                  Edit →
+                </button>
+              )}
+            </div>
             {allowClinic && (
               <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
-                Clinic: {editSchedule?.morningEnabled ? `${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Off'}
+                Clinic ({(editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).join(', ')}):{' '}
+                {editSchedule?.morningEnabled ? `${to12Hour(editSchedule.morningStart)}–${to12Hour(editSchedule.morningEnd)}` : 'Off'}
                 {' • '}
                 {editSchedule?.eveningEnabled ? `${to12Hour(editSchedule.eveningStart)}–${to12Hour(editSchedule.eveningEnd)}` : 'Off'}
               </span>
             )}
-            <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold block">
-              Video: {editSchedule?.videoEnabled === false
+            <span className="text-xs text-teal-600 dark:text-teal-400 font-semibold block">
+              Video ({(editSchedule?.videoSameAsClinic ? (editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) : (editSchedule?.videoDays || editSchedule?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])).join(', ')}):{' '}
+              {editSchedule?.videoEnabled === false
                 ? 'Off'
-                : allowClinic && editSchedule?.videoSameAsClinic !== false
+                : allowClinic && editSchedule?.videoSameAsClinic
                 ? 'Same as Clinic'
                 : [
                     editSchedule?.videoMorningEnabled ? `${to12Hour(editSchedule.videoMorningStart)}–${to12Hour(editSchedule.videoMorningEnd)}` : null,
