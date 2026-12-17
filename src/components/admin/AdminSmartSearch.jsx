@@ -36,6 +36,7 @@ const ROUTE_KEYWORDS = {
   '/admin/care/issues': ['care issue', 'patient issue', 'complaint', 'dispute', 'ticket', 'support', 'help'],
   '/admin/care/pharmacies': ['care', 'pharmacy', 'pharmacies', 'chemist', 'medicine', 'drug license', 'form 20', 'form 21'],
   '/admin/care/theme': ['care', 'theme', 'color', 'css', 'ui', 'design', 'preset'],
+  '/admin/care/earnings': ['care', 'earnings', 'payments', 'orders', 'pending', 'paid', 'razorpay', 'cashfree', 'revenue', 'subscription'],
   '/admin/care/payouts': ['care', 'payout', 'doctor payout', 'settlement', 'utr', 'upi', 'bank', 'commission'],
   '/admin/marts/payouts': ['payout', 'settlement', 'finance', 'mart', 'money', 'earnings'],
   '/admin/profit-optimizer': ['profit', 'margin', 'optimizer', 'finance', 'pricing'],

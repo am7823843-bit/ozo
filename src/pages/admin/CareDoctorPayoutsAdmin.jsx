@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Stethoscope,
   DollarSign,
@@ -712,7 +713,14 @@ export default function CareDoctorPayoutsAdmin() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 self-start lg:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
+          <Link
+            to="/admin/care/earnings"
+            className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm shadow-emerald-600/20"
+          >
+            <TrendingUp size={14} />
+            <span>Care Earnings &amp; Payments</span>
+          </Link>
           <button
             type="button"
             onClick={() => {

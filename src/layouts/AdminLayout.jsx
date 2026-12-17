@@ -159,6 +159,13 @@ const AdminLayout = () => {
       title: 'OzoCare Healthcare',
       items: [
         {
+          icon: TrendingUp,
+          label: 'Care Earnings',
+          path: '/admin/care/earnings',
+          color: 'text-emerald-600 dark:text-emerald-400',
+          bgColor: 'bg-emerald-100 dark:bg-emerald-950/30',
+        },
+        {
           icon: Stethoscope,
           label: 'Care Doctors',
           path: '/admin/care/doctors',
