@@ -23,7 +23,10 @@ import {
   Calendar,
   Sliders,
   ShieldCheck,
-  Banknote
+  Banknote,
+  Wallet,
+  Landmark,
+  Bell
 } from 'lucide-react'
 import { supabaseAdmin as supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
@@ -45,6 +48,12 @@ const formatDateTimeIST = (iso) => {
   } catch {
     return String(iso)
   }
+}
+
+const maskBank = (num = '') => {
+  const s = String(num || '').trim()
+  if (s.length <= 4) return s
+  return `${'•'.repeat(Math.max(4, s.length - 4))}${s.slice(-4)}`
 }
 
 const STATUS_META = {
@@ -84,11 +93,16 @@ export default function CareEarningsAdmin() {
   const [appointments, setAppointments] = useState([])
   const [subscriptions, setSubscriptions] = useState([])
   const [doctorsMap, setDoctorsMap] = useState({})
+  const [payoutAccountsMap, setPayoutAccountsMap] = useState({})
+  const [payoutRequests, setPayoutRequests] = useState([])
+  const [payoutSettlements, setPayoutSettlements] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
 
-  const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'paid' | 'pending' | 'pay_at_clinic' | 'failed' | 'admin_grant'
-  const [streamFilter, setStreamFilter] = useState('all') // 'all' | 'consultation' | 'subscription'
+  const [doctorFilterMode, setDoctorFilterMode] = useState('due') // 'due' | 'all'
+  const [selectedDoctorFilterId, setSelectedDoctorFilterId] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [streamFilter, setStreamFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedId, setCopiedId] = useState('')
   const [selectedRecord, setSelectedRecord] = useState(null)
@@ -96,10 +110,10 @@ export default function CareEarningsAdmin() {
   const fetchAllPaymentRecords = async (isManual = false) => {
     if (!isManual) setLoading(true)
     try {
-      const [docsRes, aptRes, subRes] = await Promise.all([
+      const [docsRes, aptRes, subRes, accRes, reqRes, payRes] = await Promise.all([
         supabase
           .from('care_doctors')
-          .select('id, full_name, clinic_name, city, phone, specialty_slug, commission_pct'),
+          .select('id, full_name, clinic_name, city, phone, specialty_slug, commission_pct, reception_desk_expires_at'),
         supabase
           .from('care_appointments')
           .select('*')
@@ -109,20 +123,39 @@ export default function CareEarningsAdmin() {
           .from('care_doctor_subscriptions')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(500)
+          .limit(500),
+        supabase.from('care_doctor_payout_accounts').select('*'),
+        supabase
+          .from('care_doctor_payout_requests')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('care_doctor_payouts')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200)
       ])
 
       if (docsRes.error) throw docsRes.error
       if (aptRes.error) throw aptRes.error
       if (subRes.error) throw subRes.error
 
-      const map = {}
+      const dMap = {}
       for (const d of docsRes.data || []) {
-        map[d.id] = d
+        dMap[d.id] = d
       }
-      setDoctorsMap(map)
+      const aMap = {}
+      for (const acc of accRes.data || []) {
+        aMap[acc.doctor_id] = acc
+      }
+
+      setDoctorsMap(dMap)
+      setPayoutAccountsMap(aMap)
       setAppointments(aptRes.data || [])
       setSubscriptions(subRes.data || [])
+      setPayoutRequests(reqRes.data || [])
+      setPayoutSettlements(payRes.data || [])
     } catch (err) {
       console.error('[CareEarningsAdmin] Fetch error:', err)
       toast.error(err.message || 'Failed to load Care payment records')
@@ -149,6 +182,7 @@ export default function CareEarningsAdmin() {
       items.push({
         uid: `sub_${sub.id}`,
         id: sub.id,
+        doctorId: sub.doctor_id,
         stream: 'subscription',
         createdAt: sub.created_at,
         paidAt: sub.paid_at,
@@ -188,6 +222,7 @@ export default function CareEarningsAdmin() {
       items.push({
         uid: `apt_${apt.id}`,
         id: apt.id,
+        doctorId: apt.doctor_id,
         stream: 'consultation',
         createdAt: apt.created_at,
         paidAt: apt.paid_at,
@@ -206,6 +241,7 @@ export default function CareEarningsAdmin() {
         platformEarning: comm,
         doctorShare: docNet,
         payoutStatus: apt.payout_status || 'not_applicable',
+        payoutReference: apt.payout_reference || '',
         raw: apt,
         doctor: doc
       })
@@ -214,11 +250,110 @@ export default function CareEarningsAdmin() {
     return items.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
   }, [appointments, subscriptions, doctorsMap])
 
+  // Per-Doctor Breakdown: Admin Profit earned from each doctor + Exactly how much to pay each doctor
+  const doctorBreakdown = useMemo(() => {
+    const byDoc = {}
+    const ensure = (docId) => {
+      if (!byDoc[docId]) {
+        const doc = doctorsMap[docId] || {}
+        const acc = payoutAccountsMap[docId] || null
+        byDoc[docId] = {
+          doctorId: docId,
+          doctorName: doc.full_name || 'Doctor',
+          clinicName: doc.clinic_name || '',
+          city: doc.city || '',
+          phone: doc.phone || '',
+          commissionPct: doc.commission_pct,
+          paidVisits: 0,
+          onlineGross: 0,
+          adminCommissionProfit: 0,
+          adminSubscriptionProfit: 0,
+          doctorTotalShare: 0,
+          unpaidPayable: 0,
+          settledAmount: 0,
+          pendingVisitCount: 0,
+          clinicCashCount: 0,
+          pendingRequestAmount: 0,
+          lastUtr: '',
+          payoutAccount: acc
+        }
+      }
+      return byDoc[docId]
+    }
+
+    for (const dId of Object.keys(doctorsMap)) {
+      ensure(dId)
+    }
+
+    for (const apt of appointments) {
+      if (!apt.doctor_id) continue
+      const row = ensure(apt.doctor_id)
+      const gross = Number(apt.fee_amount ?? apt.consultation_fee ?? 0)
+      if (apt.payment_status === 'paid') {
+        const comm = Number(apt.platform_commission_amount || 0)
+        const net = Number(apt.doctor_net_amount ?? Math.max(0, gross - comm))
+        row.paidVisits += 1
+        row.onlineGross += gross
+        row.adminCommissionProfit += comm
+        row.doctorTotalShare += net
+        if (apt.payout_status === 'settled') {
+          row.settledAmount += net
+        } else {
+          row.unpaidPayable += net
+        }
+      } else if (apt.payment_status === 'pending') {
+        row.pendingVisitCount += 1
+      } else if (apt.payment_status === 'pay_at_clinic') {
+        row.clinicCashCount += 1
+      }
+    }
+
+    for (const sub of subscriptions) {
+      if (!sub.doctor_id) continue
+      const amount = Number(sub.amount || 0)
+      if (sub.payment_status === 'paid' && amount > 0) {
+        const row = ensure(sub.doctor_id)
+        row.adminSubscriptionProfit += amount
+      }
+    }
+
+    for (const req of payoutRequests) {
+      if (req.status === 'pending' && req.doctor_id) {
+        const row = ensure(req.doctor_id)
+        row.pendingRequestAmount += Number(req.requested_amount || 0)
+      }
+    }
+
+    for (const pay of payoutSettlements) {
+      if (pay.doctor_id && pay.utr_reference) {
+        const row = ensure(pay.doctor_id)
+        if (!row.lastUtr) row.lastUtr = pay.utr_reference
+      }
+    }
+
+    return Object.values(byDoc).sort(
+      (a, b) =>
+        b.unpaidPayable - a.unpaidPayable ||
+        b.pendingRequestAmount - a.pendingRequestAmount ||
+        (b.adminCommissionProfit + b.adminSubscriptionProfit) - (a.adminCommissionProfit + a.adminSubscriptionProfit)
+    )
+  }, [doctorsMap, payoutAccountsMap, appointments, subscriptions, payoutRequests, payoutSettlements])
+
+  const visibleDoctors = useMemo(() => {
+    if (doctorFilterMode === 'due') {
+      return doctorBreakdown.filter(
+        (d) => d.unpaidPayable > 0 || d.pendingRequestAmount > 0 || d.paidVisits > 0 || d.adminSubscriptionProfit > 0
+      )
+    }
+    return doctorBreakdown
+  }, [doctorBreakdown, doctorFilterMode])
+
   const summary = useMemo(() => {
     let onlinePaidGross = 0
     let onlinePaidCount = 0
     let subscriptionPaidGross = 0
     let subscriptionPaidCount = 0
+    let consultationPaidGross = 0
     let consultationCommissions = 0
     let pendingAmount = 0
     let pendingCount = 0
@@ -226,10 +361,11 @@ export default function CareEarningsAdmin() {
     let doctorSettled = 0
     let clinicCashGross = 0
     let clinicCashCount = 0
+    let doctorsWithDueCount = 0
 
     for (const r of unifiedRecords) {
       if (r.stream === 'subscription') {
-        if (r.status === 'paid') {
+        if (r.status === 'paid' && r.grossAmount > 0) {
           onlinePaidGross += r.grossAmount
           onlinePaidCount += 1
           subscriptionPaidGross += r.grossAmount
@@ -242,6 +378,7 @@ export default function CareEarningsAdmin() {
         if (r.status === 'paid') {
           onlinePaidGross += r.grossAmount
           onlinePaidCount += 1
+          consultationPaidGross += r.grossAmount
           consultationCommissions += r.platformEarning
           if (r.payoutStatus === 'settled') doctorSettled += r.doctorShare
           else doctorUnpaidPayable += r.doctorShare
@@ -255,25 +392,38 @@ export default function CareEarningsAdmin() {
       }
     }
 
+    for (const d of doctorBreakdown) {
+      if (d.unpaidPayable > 0) doctorsWithDueCount += 1
+    }
+
+    const totalPlatformRevenue = subscriptionPaidGross + consultationCommissions
+    const profitSharePct =
+      onlinePaidGross > 0 ? Math.round((totalPlatformRevenue / onlinePaidGross) * 1000) / 10 : 0
+
     return {
       onlinePaidGross,
       onlinePaidCount,
       subscriptionPaidGross,
       subscriptionPaidCount,
+      consultationPaidGross,
       consultationCommissions,
-      totalPlatformRevenue: subscriptionPaidGross + consultationCommissions,
+      totalPlatformRevenue,
+      profitSharePct,
       pendingAmount,
       pendingCount,
       doctorUnpaidPayable,
       doctorSettled,
+      doctorTotalLiability: doctorUnpaidPayable + doctorSettled,
+      doctorsWithDueCount,
       clinicCashGross,
       clinicCashCount
     }
-  }, [unifiedRecords])
+  }, [unifiedRecords, doctorBreakdown])
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return unifiedRecords.filter((r) => {
+      if (selectedDoctorFilterId && r.doctorId !== selectedDoctorFilterId) return false
       if (streamFilter !== 'all' && r.stream !== streamFilter) return false
       if (statusFilter !== 'all' && r.status !== statusFilter) return false
       if (!q) return true
@@ -287,7 +437,7 @@ export default function CareEarningsAdmin() {
         r.gateway.toLowerCase().includes(q)
       )
     })
-  }, [unifiedRecords, streamFilter, statusFilter, searchQuery])
+  }, [unifiedRecords, selectedDoctorFilterId, streamFilter, statusFilter, searchQuery])
 
   const copyValue = (text) => {
     if (!text) return
@@ -314,8 +464,9 @@ export default function CareEarningsAdmin() {
       'Order ID',
       'Payment ID',
       'Gross INR',
-      'Platform Earning INR',
+      'Admin Profit INR',
       'Doctor Share INR',
+      'Payout Status',
       'Paid At (IST)'
     ]
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -333,6 +484,7 @@ export default function CareEarningsAdmin() {
       r.grossAmount,
       r.platformEarning,
       r.doctorShare,
+      r.payoutStatus,
       formatDateTimeIST(r.paidAt)
     ])
     const csv = [headers.map(esc).join(','), ...rows.map((row) => row.map(esc).join(','))].join('\n')
@@ -351,13 +503,13 @@ export default function CareEarningsAdmin() {
       <div className="rounded-3xl bg-gradient-to-br from-emerald-500/12 via-teal-500/[0.06] to-transparent dark:from-emerald-950/60 dark:via-[#11171a] dark:to-[#101218] border border-emerald-500/25 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-            <TrendingUp size={12} /> OzoCare Finance &amp; Audit
+            <TrendingUp size={12} /> OzoCare Profit &amp; Payment Ledger
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white mt-2">
-            Care Earnings &amp; Payment Records
+            Care Earnings, Admin Profit &amp; Doctor Payables
           </h1>
           <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
-            Live record of every payment order created, pending checkouts, paid consultations, and Clinic Pro subscriptions.
+            Exact net profit calculation, kis doctor ko kitna dena hai, aur har payment order (`Created / Pending / Paid`) ka live audit.
           </p>
         </div>
 
@@ -388,37 +540,20 @@ export default function CareEarningsAdmin() {
             className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm shadow-emerald-600/20"
           >
             <Sliders size={14} />
-            <span>Payouts &amp; Commission Settings</span>
+            <span>Settle Doctor Payouts</span>
             <ArrowUpRight size={14} />
           </Link>
         </div>
       </div>
 
-      {/* Top 4 Earnings & Checkout KPI Cards (Right at the top!) */}
+      {/* Top 4 KPIs: Gross Collection, Admin Net Profit, Owed to Doctors, Created/Pending */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-emerald-500/30 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Total Paid Online
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-500 flex items-center justify-center">
-              <IndianRupee size={16} />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
-            {formatINR(summary.onlinePaidGross)}
-          </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            {summary.onlinePaidCount} completed Razorpay / Cashfree payment(s)
-          </p>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-purple-500/30 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-purple-500/40 shadow-sm space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">
-              Your Care Earnings
+              My Admin Net Profit
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-500/12 text-purple-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center">
               <Crown size={16} />
             </div>
           </div>
@@ -430,12 +565,46 @@ export default function CareEarningsAdmin() {
           </p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-amber-500/30 shadow-xs space-y-1.5">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-sky-500/40 shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
+              Doctors Ko Dena Hai (Due)
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
+              <Wallet size={16} />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+            {formatINR(summary.doctorUnpaidPayable)}
+          </p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
+            {summary.doctorsWithDueCount} doctor(s) unpaid • Already Settled: {formatINR(summary.doctorSettled)}
+          </p>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-emerald-500/35 shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Total Online Collected
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+              <IndianRupee size={16} />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+            {formatINR(summary.onlinePaidGross)}
+          </p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
+            {summary.onlinePaidCount} paid • Clinic Cash: {formatINR(summary.clinicCashGross)} ({summary.clinicCashCount})
+          </p>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-amber-500/35 shadow-sm space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
               Created / Pending Checkout
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
               <Clock size={16} />
             </div>
           </div>
@@ -443,29 +612,211 @@ export default function CareEarningsAdmin() {
             {formatINR(summary.pendingAmount)}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            {summary.pendingCount} checkout order(s) created, payment not completed yet
-          </p>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#14171d] border border-sky-500/30 shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              Doctor Payable (Online)
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/12 text-sky-500 flex items-center justify-center">
-              <Stethoscope size={16} />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
-            {formatINR(summary.doctorUnpaidPayable)}
-          </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-            Settled: {formatINR(summary.doctorSettled)} • Clinic Cash: {summary.clinicCashCount}
+            {summary.pendingCount} order(s) started, payment incomplete
           </p>
         </div>
       </div>
 
-      {/* Filters + Search Toolbar */}
+      {/* Profit Split Visual Bar */}
+      <div className="bg-white dark:bg-[#14171d] rounded-2xl border border-gray-200/80 dark:border-white/10 p-4 space-y-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+          <span className="text-gray-800 dark:text-gray-200">
+            Online Money Split ({formatINR(summary.onlinePaidGross)} Collected into Gateway)
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-purple-600 dark:text-purple-400 font-black">
+              Admin Profit: {formatINR(summary.totalPlatformRevenue)} ({summary.profitSharePct}%)
+            </span>
+            <span className="text-sky-600 dark:text-sky-400 font-black">
+              Doctors&apos; Share: {formatINR(summary.doctorTotalLiability)} ({summary.onlinePaidGross > 0 ? (100 - summary.profitSharePct).toFixed(1).replace(/\.0$/, '') : 0}%)
+            </span>
+          </div>
+        </div>
+        <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden flex">
+          <div
+            className="h-full bg-gradient-to-r from-purple-600 to-fuchsia-500 transition-all"
+            style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(4, summary.profitSharePct) : 0}%` }}
+            title={`Admin Net Profit: ${formatINR(summary.totalPlatformRevenue)}`}
+          />
+          <div
+            className="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all"
+            style={{ width: `${summary.onlinePaidGross > 0 ? Math.max(0, 100 - summary.profitSharePct) : 0}%` }}
+            title={`Doctors Share: ${formatINR(summary.doctorTotalLiability)}`}
+          />
+        </div>
+      </div>
+
+      {/* SECTION 1: KIS KIS DOCTOR KO KITNA DENA HAI + HAR DOCTOR SE ADMIN PROFIT */}
+      <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-3.5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+              <Stethoscope size={18} className="text-emerald-500" />
+              <span>Doctor-Wise Payable &amp; Admin Profit</span>
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Kis kis doctor ko kitna paisa dena baki hai, aur har doctor se aapko kitna commission + subscription profit hua.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedDoctorFilterId && (
+              <button
+                type="button"
+                onClick={() => setSelectedDoctorFilterId('')}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-black flex items-center gap-1 cursor-pointer"
+              >
+                <span>Filtered: {doctorsMap[selectedDoctorFilterId]?.full_name || 'Doctor'}</span>
+                <X size={12} />
+              </button>
+            )}
+            <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setDoctorFilterMode('due')}
+                className={`px-3 py-1 rounded-lg cursor-pointer transition-all ${
+                  doctorFilterMode === 'due'
+                    ? 'bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-xs'
+                    : 'text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                Active / With Payable ({doctorBreakdown.filter((d) => d.unpaidPayable > 0 || d.pendingRequestAmount > 0 || d.paidVisits > 0 || d.adminSubscriptionProfit > 0).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDoctorFilterMode('all')}
+                className={`px-3 py-1 rounded-lg cursor-pointer transition-all ${
+                  doctorFilterMode === 'all'
+                    ? 'bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-xs'
+                    : 'text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                All Doctors ({doctorBreakdown.length})
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-8 text-center text-xs text-gray-400">Calculating doctor balances...</div>
+        ) : visibleDoctors.length === 0 ? (
+          <div className="py-8 text-center rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-dashed border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-gray-400">
+            Abhi kisi doctor par online paid earning ya payout balance nahi hai. Paid payments aate hi yahan doctor-wise hisab dikhega.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-gray-200/80 dark:border-white/10">
+            <table className="w-full text-left border-collapse min-w-[920px]">
+              <thead>
+                <tr className="bg-gray-50 dark:bg-white/[0.03] border-b border-gray-200/80 dark:border-white/10 text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  <th className="py-2.5 px-3.5">Doctor &amp; Clinic</th>
+                  <th className="py-2.5 px-3.5">Payout A/C (UPI / Bank)</th>
+                  <th className="py-2.5 px-3.5 text-right">Online Collected</th>
+                  <th className="py-2.5 px-3.5 text-right">Your Profit (Comm + Sub)</th>
+                  <th className="py-2.5 px-3.5 text-right">Settled (Paid)</th>
+                  <th className="py-2.5 px-3.5 text-right">Dena Baki Hai (Unpaid)</th>
+                  <th className="py-2.5 px-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-white/[0.06] text-xs">
+                {visibleDoctors.map((d) => {
+                  const acc = d.payoutAccount
+                  const totalProfitFromDoc = d.adminCommissionProfit + d.adminSubscriptionProfit
+                  const payoutDest = acc
+                    ? acc.preferred_method === 'bank'
+                      ? `${acc.bank_name || 'Bank'} • ${maskBank(acc.account_number)}`
+                      : `UPI: ${acc.upi_id || '—'}`
+                    : 'Not Saved Yet'
+
+                  return (
+                    <tr
+                      key={d.doctorId}
+                      onClick={() =>
+                        setSelectedDoctorFilterId((prev) => (prev === d.doctorId ? '' : d.doctorId))
+                      }
+                      className={`transition-colors cursor-pointer ${
+                        selectedDoctorFilterId === d.doctorId
+                          ? 'bg-emerald-500/10'
+                          : 'hover:bg-gray-50/90 dark:hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <td className="py-3 px-3.5">
+                        <div className="font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                          <span>{d.doctorName}</span>
+                          {d.pendingRequestAmount > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                              <Bell size={9} /> Req {formatINR(d.pendingRequestAmount)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {[d.clinicName, d.city, d.phone].filter(Boolean).join(' • ') || '—'}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3.5">
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] text-gray-700 dark:text-gray-300">
+                          <Landmark size={12} className="text-gray-400 shrink-0" />
+                          <span>{payoutDest}</span>
+                        </div>
+                        {acc && (
+                          <span className={`inline-block mt-0.5 text-[10px] font-black ${
+                            acc.is_verified ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'
+                          }`}>
+                            {acc.is_verified ? '✓ Verified Payout A/C' : 'Pending Verification'}
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        <div className="font-black text-gray-900 dark:text-white">{formatINR(d.onlineGross)}</div>
+                        <div className="text-[10px] text-gray-400">
+                          {d.paidVisits} paid{d.pendingVisitCount > 0 ? ` • ${d.pendingVisitCount} pending` : ''}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        <div className="font-black text-purple-600 dark:text-purple-400">{formatINR(totalProfitFromDoc)}</div>
+                        <div className="text-[10px] text-gray-400">
+                          Comm {formatINR(d.adminCommissionProfit)} + Sub {formatINR(d.adminSubscriptionProfit)}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        <div className="font-bold text-gray-700 dark:text-gray-300">{formatINR(d.settledAmount)}</div>
+                        {d.lastUtr && (
+                          <div className="text-[10px] font-mono text-gray-400">UTR: {d.lastUtr}</div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        {d.unpaidPayable > 0 ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-black">
+                            {formatINR(d.unpaidPayable)} Due
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">₹0 (Clear)</span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <Link
+                          to="/admin/care/payouts"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 text-[11px] font-black transition-colors"
+                        >
+                          <span>{d.unpaidPayable > 0 ? 'Pay Now' : 'Manage'}</span>
+                          <ArrowUpRight size={12} />
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 2: HAR PAYMENT & ORDER KA FULL LEDGER */}
       <div className="bg-white dark:bg-[#14171d] rounded-3xl border border-gray-200/80 dark:border-white/10 p-4 sm:p-5 space-y-4 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Status Filter Pills */}
@@ -553,7 +904,7 @@ export default function CareEarningsAdmin() {
                   <th className="py-3 px-3.5">Status</th>
                   <th className="py-3 px-3.5">Gateway &amp; Order / Payment ID</th>
                   <th className="py-3 px-3.5 text-right">Amount</th>
-                  <th className="py-3 px-3.5 text-right">Your Earning</th>
+                  <th className="py-3 px-3.5 text-right">Admin Profit</th>
                   <th className="py-3 px-3.5 text-right">Doctor Net</th>
                 </tr>
               </thead>
@@ -673,7 +1024,7 @@ export default function CareEarningsAdmin() {
                               {formatINR(r.doctorShare)}
                             </div>
                             <div className="text-[10px] font-bold uppercase text-gray-400">
-                              {r.payoutStatus === 'settled' ? 'Settled' : 'Unpaid'}
+                              {r.payoutStatus === 'settled' ? 'Settled' : 'Unpaid Due'}
                             </div>
                           </div>
                         ) : (
@@ -777,7 +1128,7 @@ export default function CareEarningsAdmin() {
                 </span>
               </div>
               <div className="pt-2 border-t border-gray-200 dark:border-white/10 flex items-center justify-between">
-                <span className="text-gray-500">Your Platform Earning</span>
+                <span className="text-gray-500">My Admin Profit</span>
                 <strong className="text-purple-600 dark:text-purple-400">
                   {selectedRecord.status === 'paid' ? formatINR(selectedRecord.platformEarning) : '₹0 (Unpaid)'}
                 </strong>
@@ -788,6 +1139,12 @@ export default function CareEarningsAdmin() {
                   <strong className="text-emerald-600 dark:text-emerald-400">
                     {selectedRecord.status === 'paid' ? formatINR(selectedRecord.doctorShare) : '—'}
                   </strong>
+                </div>
+              )}
+              {selectedRecord.payoutReference && (
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">Settlement UTR Ref</span>
+                  <strong className="font-mono text-gray-900 dark:text-white">{selectedRecord.payoutReference}</strong>
                 </div>
               )}
             </div>
