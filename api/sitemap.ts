@@ -66,6 +66,8 @@ export function getStaticSitemapXml(isSarthi = false): { xml: string; latestMod:
   const staticPages = isSarthi
     ? [
         { loc: `${baseDomain}/`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/services`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/services/categories`, lastmod: '2026-12-26' },
         { loc: `${baseDomain}/about`, lastmod: '2026-12-26' },
         { loc: `${baseDomain}/contact`, lastmod: '2026-12-26' },
         { loc: `${baseDomain}/help`, lastmod: '2026-12-26' },
@@ -81,7 +83,6 @@ export function getStaticSitemapXml(isSarthi = false): { xml: string; latestMod:
         { loc: `${baseDomain}/products`, lastmod: '2026-10-25' },
         { loc: `${baseDomain}/categories`, lastmod: '2026-10-25' },
         { loc: `${baseDomain}/offers`, lastmod: '2026-10-25' },
-        { loc: `${baseDomain}/services`, lastmod: '2026-10-25' },
         { loc: `${baseDomain}/about`, lastmod: '2026-10-20' },
         { loc: `${baseDomain}/help`, lastmod: '2026-10-20' },
         { loc: `${baseDomain}/contact`, lastmod: '2026-10-20' },

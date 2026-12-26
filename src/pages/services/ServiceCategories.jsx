@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Wrench, Zap, Snowflake, Hammer, Sparkles, Paintbrush, Bug, Search, ArrowRight, ShieldCheck } from 'lucide-react'
 import CategoryIcon from '../../utils/serviceIcons'
+import SEO from '../../components/SEO'
+import { SARTHI_ORIGIN } from '../../config/brandConfig'
 
 const SERVICE_CATEGORIES_LIST = [
   {
@@ -93,6 +95,12 @@ export default function ServiceCategories() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#121212] py-8 px-4 sm:px-6 lg:px-8 pb-24">
+      <SEO
+        title="All Home Service Categories | OZO Services on OzoSarthi"
+        description="Browse plumbing, electrician, AC repair, carpentry, home cleaning, painting, and pest control services on OzoSarthi."
+        canonical={`${SARTHI_ORIGIN}/services/categories`}
+        siteName="OzoSarthi"
+      />
       <div className="container-custom mx-auto">
         {/* Header */}
         <div className="bg-gradient-to-r from-gray-900 via-gray-800 to-black rounded-3xl p-6 sm:p-8 lg:p-10 text-white shadow-xl mb-8 relative overflow-hidden text-left">

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { useServiceModeStore } from '../stores/serviceModeStore'
+import { getCrossDomainRedirectUrl, getCareHomePath } from '../config/brandConfig'
 import { useCartStore } from '../stores/cartStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useNavigate, Link } from 'react-router-dom'
@@ -326,11 +327,16 @@ const Profile = () => {
                 type="button"
                 onClick={() => {
                   const nextMode = isCare ? 'mart' : 'care'
+                  const externalUrl = getCrossDomainRedirectUrl(nextMode)
+                  if (externalUrl) {
+                    window.location.href = externalUrl
+                    return
+                  }
                   setMode(nextMode)
                   if (nextMode === 'mart') {
                     navigate('/')
                   } else {
-                    navigate('/care')
+                    navigate(getCareHomePath())
                   }
                   toast.success(`Switched to ${nextMode === 'mart' ? 'OZO Mart' : 'OzoSarthi'}`)
                 }}

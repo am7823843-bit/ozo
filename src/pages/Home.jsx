@@ -56,6 +56,7 @@ import useOzoQuery from '../hooks/useOzoQuery'
 import ImageUpload from '../components/ImageUpload'
 import SEO from '../components/SEO'
 import { resolveCityName, getFreeDeliveryText } from '../utils/seoHelpers'
+import { isSarthiHost, isLocalHost } from '../config/brandConfig'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import ServicesHome from './services/ServicesHome'
 import CityAdBanner from '../components/CityAdBanner'
@@ -2838,7 +2839,7 @@ const MartHome = () => {
 
 const Home = () => {
   const currentMode = useServiceModeStore(state => state.currentMode)
-  if (currentMode === 'services') {
+  if (currentMode === 'services' && (isSarthiHost() || isLocalHost())) {
     return <ServicesHome />
   }
   return <MartHome />

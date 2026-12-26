@@ -1,13 +1,19 @@
 /**
  * Central Brand & Dual-Domain Configuration
- * Supports OZO Mart (ozomart.store) and OzoSarthi (ozosarthi.online)
- * from a single unified deployment.
+ * - OZO Mart: ozomart.store (Groceries & Mart ONLY)
+ * - OzoSarthi: ozosarthi.online (OzoSarthi Healthcare + OZO Services)
  */
 
 export const MART_ORIGIN = 'https://www.ozomart.store'
 export const SARTHI_ORIGIN = 'https://ozosarthi.online'
 export const SARTHI_EMAIL = 'care@ozosarthi.online'
 export const MART_EMAIL = 'contact@ozomart.store'
+
+export const isLocalHost = (customHostname = null) => {
+  if (typeof window === 'undefined' && !customHostname) return false
+  const hostname = String(customHostname || window.location.hostname || '').toLowerCase()
+  return hostname === 'localhost' || hostname === '127.0.0.1'
+}
 
 /**
  * Returns true when the current hostname belongs to OzoSarthi (ozosarthi.online)
@@ -29,7 +35,7 @@ export const isSarthiHost = (customHostname = null) => {
   }
 
   // Optional local testing flag: ?brand=sarthi
-  if (typeof window !== 'undefined' && (hostname === 'localhost' || hostname === '127.0.0.1')) {
+  if (typeof window !== 'undefined' && isLocalHost(hostname)) {
     try {
       const params = new URLSearchParams(window.location.search)
       if (params.get('brand') === 'sarthi') return true
@@ -41,12 +47,37 @@ export const isSarthiHost = (customHostname = null) => {
   return false
 }
 
+export const isMartHost = (customHostname = null) => {
+  if (typeof window === 'undefined' && !customHostname) return false
+  const hostname = String(customHostname || window.location.hostname || '').toLowerCase()
+  return hostname === 'ozomart.store' || hostname === 'www.ozomart.store' || hostname.endsWith('.ozomart.store')
+}
+
 /**
  * Canonical home path for the OzoSarthi healthcare vertical.
  * On ozosarthi.online, root '/' IS OzoSarthi Home.
- * On ozomart.store, '/care' is OzoSarthi Home.
+ * On localhost/preview, '/care' is OzoSarthi Home.
  */
 export const getCareHomePath = () => (isSarthiHost() ? '/' : '/care')
+
+/**
+ * Returns external full URL when switching verticals across domains on production,
+ * or null if the navigation should stay inside the current SPA router.
+ */
+export const getCrossDomainRedirectUrl = (mode, customPath = '') => {
+  if (typeof window === 'undefined' || isLocalHost()) return null
+  const onSarthi = isSarthiHost()
+  const onMart = isMartHost()
+
+  if (mode === 'mart' && onSarthi) {
+    return `${MART_ORIGIN}${customPath || '/'}`
+  }
+  if ((mode === 'care' || mode === 'services') && onMart) {
+    const defaultPath = mode === 'services' ? '/services' : '/'
+    return `${SARTHI_ORIGIN}${customPath || defaultPath}`
+  }
+  return null
+}
 
 /**
  * Returns the canonical public origin for the active domain.
@@ -63,7 +94,7 @@ export const getBrandInfo = (forceSarthi = null) => {
         isSarthi: true,
         name: 'OzoSarthi',
         shortName: 'OzoSarthi',
-        tagline: 'Verified Doctors, Live OPD Queue Tokens & Teleconsultation',
+        tagline: 'Verified Doctors, OPD Queue Tokens & Doorstep Services',
         origin: SARTHI_ORIGIN,
         email: SARTHI_EMAIL,
         themeColor: '#059669',

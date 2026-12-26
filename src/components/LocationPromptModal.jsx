@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, Navigation, Search, X } from 'lucide-react'
 import { useLocationStore, checkPincodeServiceable, findMatchingActiveCity } from '../stores/locationStore'
+import { isSarthiHost } from '../config/brandConfig'
+import { CARE_MEDICINES_ENABLED } from '../config/careConfig'
 import { useAuthStore } from '../stores/authStore'
 import { useNavigate, useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -126,13 +128,22 @@ export default function LocationPromptModal() {
         return
       }
 
-      // Don't pop up on admin, mart, captain, service-manager, or select-location pages
+      // Don't pop up on admin, mart, captain, service-manager, select-location, or OzoSarthi care OPD pages
+      const isCareOpd =
+        !CARE_MEDICINES_ENABLED &&
+        (window.location.pathname.startsWith('/care') ||
+          window.location.pathname.startsWith('/doctors') ||
+          window.location.pathname.startsWith('/appointments') ||
+          window.location.pathname.startsWith('/book') ||
+          (isSarthiHost() && !window.location.pathname.startsWith('/services')))
+
       const isSpecialRoute = window.location.pathname.startsWith('/admin') || 
                              window.location.pathname.startsWith('/mart') || 
                              window.location.pathname.startsWith('/captain') ||
                              window.location.pathname.startsWith('/service-manager') ||
                              window.location.pathname.startsWith('/service-partner') ||
-                             window.location.pathname.includes('/select-location')
+                             window.location.pathname.includes('/select-location') ||
+                             isCareOpd
 
       if (isSpecialRoute) {
         setIsOpen(false)

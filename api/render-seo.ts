@@ -1393,6 +1393,61 @@ async function renderCategoryPage(res: VercelResponse, categorySlug: string, cit
   return res.status(200).send(html);
 }
 
+async function renderSarthiServicesPage(res: VercelResponse, activeCities: any[], categorySlug?: string) {
+  const cleanCat = categorySlug ? categorySlug.replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()) : '';
+  const canonicalUrl = categorySlug ? `${SARTHI_ORIGIN}/services/category/${categorySlug}` : `${SARTHI_ORIGIN}/services`;
+  const title = cleanCat
+    ? `${cleanCat} Doorstep Services | OzoSarthi`
+    : 'OZO Services | Doorstep Plumber, Electrician & AC Repair | OzoSarthi';
+  const description = cleanCat
+    ? `Book verified ${cleanCat.toLowerCase()} technicians near you on OzoSarthi with transparent pricing and 30-day service warranty.`
+    : 'Book verified plumbers, electricians, AC technicians, carpenters & home cleaners on OzoSarthi with 30-day service warranty.';
+
+  const serviceSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: cleanCat ? `${cleanCat} Services` : 'OZO Doorstep Home Services',
+    provider: {
+      '@type': 'Organization',
+      name: 'OzoSarthi',
+      url: SARTHI_ORIGIN,
+    },
+    areaServed: { '@type': 'State', name: 'Bihar' },
+    url: canonicalUrl,
+  };
+
+  const contentHTML = `
+    <div class="static-content">
+      <h1>${escapeHtml(cleanCat ? `${cleanCat} Doorstep Services` : 'OzoSarthi — Doorstep Home Services')}</h1>
+      <p>${escapeHtml(description)}</p>
+      <h2>Popular Service Categories</h2>
+      <div class="grid-links">
+        <a href="/services/category/plumbing" class="grid-link-card"><span>Plumbing Services</span></a>
+        <a href="/services/category/electrician" class="grid-link-card"><span>Electrician Services</span></a>
+        <a href="/services/category/ac-appliance" class="grid-link-card"><span>AC &amp; Appliance Repair</span></a>
+        <a href="/services/category/carpentry" class="grid-link-card"><span>Carpentry</span></a>
+        <a href="/services/category/home-cleaning" class="grid-link-card"><span>Home Cleaning</span></a>
+        <a href="/services/category/painting" class="grid-link-card"><span>Painting</span></a>
+      </div>
+    </div>
+  `;
+
+  const html = renderPageWrapper({
+    title,
+    description,
+    keywords: 'OzoSarthi services, OZO Services, plumber, electrician, AC repair, home services Bihar',
+    canonicalUrl,
+    schemas: [serviceSchema],
+    contentHTML,
+    activeCities,
+    isSarthi: true,
+  });
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+  return res.status(200).send(html);
+}
+
 function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[], isSarthi = false) {
   let title = '';
   let description = '';
@@ -1574,10 +1629,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `);
   }
 
-  const { city, product, homepage, category, care, doctorId } = req.query;
+  const { city, product, homepage, category, care, doctorId, services } = req.query;
   const isSarthi = isSarthiRequest(req);
 
   const activeCities = await getActiveCities();
+
+  if (services) {
+    return renderSarthiServicesPage(res, activeCities, category ? String(category) : undefined);
+  }
 
   if (care === 'doctor' && doctorId) {
     return renderSarthiDoctorPage(res, String(doctorId), activeCities);

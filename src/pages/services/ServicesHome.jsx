@@ -23,6 +23,7 @@ import {
   Camera
 } from 'lucide-react'
 import SEO from '../../components/SEO'
+import { SARTHI_ORIGIN } from '../../config/brandConfig'
 import { useServicesStore } from '../../stores/servicesStore'
 import CategoryIcon from '../../utils/serviceIcons'
 
@@ -38,8 +39,11 @@ export default function ServicesHome() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0f0f0f] pb-24 transition-colors">
       <SEO 
-        title="OZO Doorstep Home Services - Plumber, Electrician, AC Repair"
-        description="Book local home services near you. Verified plumbers, electricians, AC mechanics & home cleaning with 30-day service guarantee."
+        title="OZO Services | Doorstep Plumber, Electrician & AC Repair | OzoSarthi"
+        description="Book trusted doorstep home services on OzoSarthi. Verified plumbers, electricians, AC mechanics, carpenters & home cleaning with 30-day service guarantee."
+        keywords="OzoSarthi services, OZO Services, plumber near me, electrician near me, AC repair Aurangabad, doorstep home services Bihar"
+        canonical={`${SARTHI_ORIGIN}/services`}
+        siteName="OzoSarthi"
       />
 
       {/* Hero Header Section */}

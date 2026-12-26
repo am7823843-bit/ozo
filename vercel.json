@@ -55,6 +55,86 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/care",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/",
+      "permanent": true
+    },
+    {
+      "source": "/care/:path*",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/care/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/doctors",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/",
+      "permanent": true
+    },
+    {
+      "source": "/doctors/:path*",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/doctors/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/services",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/services",
+      "permanent": true
+    },
+    {
+      "source": "/services/:path*",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/services/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/products",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/products",
+      "permanent": true
+    },
+    {
+      "source": "/product/:path*",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/product/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/category/:path*",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/category/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/categories",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/categories",
+      "permanent": true
+    },
+    {
+      "source": "/offers",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/offers",
+      "permanent": true
+    },
+    {
+      "source": "/cart",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/cart",
+      "permanent": true
+    },
+    {
+      "source": "/checkout",
+      "has": [{ "type": "host", "value": "(www\\.)?ozosarthi\\.online" }],
+      "destination": "https://www.ozomart.store/checkout",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/robots.txt",
@@ -173,6 +253,39 @@
         }
       ],
       "destination": "/api/render-seo?care=doctor&doctorId=:id"
+    },
+    {
+      "source": "/services",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?services=home"
+    },
+    {
+      "source": "/services/categories",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?services=home"
+    },
+    {
+      "source": "/services/category/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?services=category&category=:slug"
     },
     {
       "source": "/category/:slug",

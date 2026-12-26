@@ -223,7 +223,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const isRequestEncrypted = !isBinaryOrMultipart && req.headers["x-encrypted"] === "true";
 
       if (isBinaryOrMultipart && !isRequestEncrypted) {
-        fetchOptions.body = await getRawBuffer(req);
+        fetchOptions.body = new Uint8Array(await getRawBuffer(req));
       } else {
         let reqBody = await getRawBody(req);
         if (isRequestEncrypted && reqBody) {

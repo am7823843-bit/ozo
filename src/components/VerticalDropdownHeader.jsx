@@ -5,7 +5,7 @@ import { ShoppingBag, Wrench, Stethoscope } from 'lucide-react'
 import OzoLogo from './OzoLogo'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { useCartStore } from '../stores/cartStore'
-import { isSarthiHost, getCareHomePath, MART_ORIGIN } from '../config/brandConfig'
+import { isSarthiHost, getCareHomePath, getCrossDomainRedirectUrl } from '../config/brandConfig'
 
 export default function VerticalDropdownHeader({ fullWidth = false, showLogo = true }) {
   const { currentMode, setMode } = useServiceModeStore()
@@ -31,8 +31,8 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
   useEffect(() => {
     if ((isSarthi && location.pathname === '/') || location.pathname.startsWith('/care') || location.pathname.startsWith('/doctors') || location.pathname.startsWith('/appointments')) {
       if (currentMode !== 'care') setMode('care')
-    } else if (location.pathname.startsWith('/services') && currentMode !== 'services' && isServicesEnabled) {
-      setMode('services')
+    } else if (location.pathname.startsWith('/services') && isServicesEnabled) {
+      if (currentMode !== 'services') setMode('services')
     } else if (((!isSarthi && location.pathname === '/') || location.pathname.startsWith('/product') || location.pathname.startsWith('/category') || location.pathname.startsWith('/cart') || location.pathname.startsWith('/checkout')) && currentMode !== 'mart') {
       setMode('mart')
     }
@@ -41,24 +41,21 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
   // If services are disabled globally and user is on services mode, switch to mart
   useEffect(() => {
     if (!isServicesEnabled && currentMode === 'services') {
-      setMode('mart')
+      setMode(isSarthi ? 'care' : 'mart')
     }
-  }, [isServicesEnabled, currentMode, setMode])
+  }, [isServicesEnabled, currentMode, setMode, isSarthi])
 
   const handleSelect = (mode) => {
     if (mode === 'services' && !isServicesEnabled) return
+    const externalUrl = getCrossDomainRedirectUrl(mode)
+    if (externalUrl) {
+      window.location.href = externalUrl
+      return
+    }
     setMode(mode)
     if (mode === 'mart') {
-      if (isSarthi) {
-        window.location.href = `${MART_ORIGIN}/`
-        return
-      }
       navigate('/')
     } else if (mode === 'services') {
-      if (isSarthi) {
-        window.location.href = `${MART_ORIGIN}/services`
-        return
-      }
       navigate('/services')
     } else if (mode === 'care') {
       navigate(getCareHomePath())

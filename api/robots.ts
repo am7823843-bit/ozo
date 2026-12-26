@@ -8,7 +8,12 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     ? `User-agent: *
 Allow: /
 
-# Exclude Admin, Portals, and Private Patient Rooms from crawling
+# Exclude Mart-only, Admin, Portals, and Private Patient Rooms from OzoSarthi crawling
+Disallow: /products
+Disallow: /product/
+Disallow: /category/
+Disallow: /categories
+Disallow: /offers
 Disallow: /admin/
 Disallow: /mart/
 Disallow: /captain/
@@ -26,12 +31,22 @@ Disallow: /care/consultation/
 Disallow: /care/my-appointments/
 Disallow: /appointments/
 Disallow: /book/
+Disallow: /services/my-bookings
+Disallow: /services/booking/
 
 Sitemap: ${SARTHI_ORIGIN}/sitemap.xml`
     : `User-agent: *
 Allow: /
 
-# Exclude Admin, Mart and Captain dashboard pathways from crawling to avoid index noise
+# Exclude OzoSarthi/Services, Admin, Mart and Captain dashboard pathways from Mart crawling
+Disallow: /care
+Disallow: /care/
+Disallow: /doctors
+Disallow: /doctors/
+Disallow: /services
+Disallow: /services/
+Disallow: /doctor/
+Disallow: /pharmacy/
 Disallow: /admin/
 Disallow: /mart/
 Disallow: /captain/

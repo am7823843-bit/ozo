@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ArrowLeft, Clock, ShieldCheck, Check, Star } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import SEO from '../../components/SEO'
+import { SARTHI_ORIGIN } from '../../config/brandConfig'
 
 const MOCK_SERVICES = {
   plumbing: [
@@ -57,6 +59,12 @@ export default function ServiceCategory() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#121212] py-8 px-4 sm:px-6 lg:px-8">
+      <SEO
+        title={`${categoryName} Services | OzoSarthi`}
+        description={`Book verified ${categoryName.toLowerCase()} technicians near you on OzoSarthi with transparent pricing.`}
+        canonical={`${SARTHI_ORIGIN}/services/category/${slug}`}
+        siteName="OzoSarthi"
+      />
       <div className="container-custom mx-auto">
         <button
           onClick={() => navigate('/services')}
