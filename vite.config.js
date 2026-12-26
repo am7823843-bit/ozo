@@ -14,11 +14,18 @@ const localApiPlugin = () => ({
       let query = { ...parsedUrl.query };
 
       // Apply vercel.json rewrites for local development
-      if (pathname.startsWith('/api/proxy/')) {
+      if (pathname === '/robots.txt') {
+        pathname = '/api/robots';
+      } else if (pathname === '/manifest.json') {
+        pathname = '/api/manifest';
+      } else if (pathname.startsWith('/api/proxy/')) {
         pathname = '/api/proxy';
       } else if (pathname === '/sitemap.xml' || pathname === '/sitemap-index.xml' || pathname === '/api/sitemap-index' || pathname === '/api/sitemap-index.xml') {
         pathname = '/api/sitemap';
         query.type = 'index';
+      } else if (pathname === '/sitemap-doctors.xml') {
+        pathname = '/api/sitemap';
+        query.type = 'doctors';
       } else if (pathname === '/sitemap-static.xml' || pathname === '/sitemap-static' || pathname === '/api/sitemap-static' || pathname === '/api/sitemap-static.xml') {
         pathname = '/api/sitemap-static';
         query.type = 'static';

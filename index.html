@@ -97,6 +97,23 @@
 
     <title>OZO Mart | 30-Min Grocery Delivery in Aurangabad</title>
 
+    <!-- Host-aware initial metadata for OzoSarthi (ozosarthi.online) before React hydrates -->
+    <script>
+      (function() {
+        try {
+          var host = (window.location.hostname || '').toLowerCase();
+          var isSarthi = host === 'ozosarthi.online' || host === 'www.ozosarthi.online' || host.endsWith('.ozosarthi.online') || (window.location.search || '').indexOf('brand=sarthi') !== -1;
+          if (isSarthi) {
+            document.title = 'OzoSarthi | Verified Doctors, Live OPD Queue Tokens & Teleconsultation';
+            var themeMeta = document.querySelector('meta[name="theme-color"]');
+            if (themeMeta) themeMeta.setAttribute('content', '#059669');
+            var descMeta = document.querySelector('meta[name="description"]');
+            if (descMeta) descMeta.setAttribute('content', 'Book NMC-verified doctors, instant OPD queue tokens, and video teleconsultations on OzoSarthi. Serving Aurangabad, Patna, and Bihar with zero advance booking.');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- Inline script to set the theme before rendering to prevent white flash in dark mode -->
     <script>
       (function() {

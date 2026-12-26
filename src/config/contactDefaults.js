@@ -3,7 +3,7 @@ export const CONTACT_DEFAULTS = {
   support_hours: 'Daily 6 AM - 11 PM',
   support_email: 'support@ozomart.store',
   care_phone: '+91 91220 91220',
-  care_email: 'care@ozofast.com',
+  care_email: 'care@ozosarthi.online',
   grievance_phone: '+91 6206359094',
   grievance_email: 'contact@ozomart.store',
 }

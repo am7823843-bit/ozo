@@ -1,6 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
 import { getStaticSitemapXml } from './sitemap.js';
+import { isSarthiRequest } from './_brand.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Apply Inbound Rate Limiting (e.g., 30 requests per minute)
@@ -10,7 +11,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(429).send('Too Many Requests');
   }
 
-  const { xml } = getStaticSitemapXml();
+  const { xml } = getStaticSitemapXml(isSarthiRequest(req));
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex, follow');
   res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600');

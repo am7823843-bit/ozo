@@ -1,6 +1,17 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase, getActiveCities } from './_supabase.js';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
+import { isSarthiRequest, SARTHI_ORIGIN, MART_ORIGIN, SARTHI_EMAIL } from './_brand.js';
+
+function escapeHtml(str: any): string {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function renderPageWrapper(params: {
   title: string;
@@ -12,6 +23,8 @@ function renderPageWrapper(params: {
   isAvailable?: boolean;
   activeCities: any[];
   currentCitySlug?: string;
+  isSarthi?: boolean;
+  ogImage?: string;
 }) {
   const {
     title,
@@ -22,44 +35,50 @@ function renderPageWrapper(params: {
     contentHTML,
     isAvailable = true,
     activeCities,
-    currentCitySlug = activeCities?.[0]?.slug || ''
+    currentCitySlug = activeCities?.[0]?.slug || '',
+    isSarthi = false,
+    ogImage,
   } = params;
 
+  const domain = isSarthi ? SARTHI_ORIGIN : MART_ORIGIN;
+  const brandName = isSarthi ? 'OzoSarthi' : 'OZO Mart';
+  const themeColor = isSarthi ? '#059669' : '#E23744';
+  const resolvedImage = ogImage || `${domain}/android-chrome-512x512.png`;
   const schemaScripts = schemas.map(s => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join('\n  ');
 
   return `
 <!DOCTYPE html>
-<html lang="hi-IN">
+<html lang="${isSarthi ? 'en-IN' : 'hi-IN'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="JOAuyG3VG9hC5sNhbRAP9UQxD5NxrrFW1xc6rFnqWw8">
   
-  <title>${title}</title>
-  <meta name="description" content="${description}">
-  <meta name="keywords" content="${keywords}">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <meta name="keywords" content="${escapeHtml(keywords)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="author" content="OZO Mart">
-  <meta name="theme-color" content="#E23744">
-  <link rel="apple-touch-icon" href="https://www.ozomart.store/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="https://www.ozomart.store/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="https://www.ozomart.store/favicon-16x16.png">
+  <meta name="author" content="${brandName}">
+  <meta name="theme-color" content="${themeColor}">
+  <link rel="apple-touch-icon" href="${domain}/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="${domain}/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="${domain}/favicon-16x16.png">
 
-  <link rel="canonical" href="${canonicalUrl}">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="${title}">
-  <meta property="og:description" content="${description}">
-  <meta property="og:image" content="https://www.ozomart.store/android-chrome-512x512.png">
-  <meta property="og:url" content="${canonicalUrl}">
-  <meta property="og:site_name" content="OZO Mart">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:image" content="${escapeHtml(resolvedImage)}">
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
+  <meta property="og:site_name" content="${brandName}">
   
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${title}">
-  <meta name="twitter:description" content="${description}">
-  <meta name="twitter:image" content="https://www.ozomart.store/android-chrome-512x512.png">
+  <meta name="twitter:title" content="${escapeHtml(title)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="twitter:image" content="${escapeHtml(resolvedImage)}">
   
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,8 +89,8 @@ function renderPageWrapper(params: {
   
   <style>
     :root {
-      --primary: #E23744;
-      --primary-grad: linear-gradient(135deg, #E23744 0%, #C41E3A 100%);
+      --primary: ${themeColor};
+      --primary-grad: linear-gradient(135deg, ${themeColor} 0%, ${isSarthi ? '#0d9488' : '#C41E3A'} 100%);
       --success: #16a34a;
       --bg: #0a0a0a;
       --card-bg: #121212;
@@ -628,8 +647,8 @@ function renderPageWrapper(params: {
 <body>
   <header class="header">
     <div class="header-content">
-      <a href="/" class="logo">OZO<span>Mart</span></a>
-      <span class="badge-top">10 Min Delivery</span>
+      <a href="/" class="logo">${isSarthi ? 'Ozo<span>Sarthi</span>' : 'OZO<span>Mart</span>'}</a>
+      <span class="badge-top">${isSarthi ? 'Verified Doctors & OPD Tokens' : '10 Min Delivery'}</span>
     </div>
   </header>
   
@@ -638,7 +657,7 @@ function renderPageWrapper(params: {
   </div>
 
   <footer class="footer">
-    <p>© 2025 OZO Mart - 10 Minute Grocery Delivery</p>
+    <p>${isSarthi ? '© 2026 OzoSarthi Technologies - Verified Doctors & OPD Queue Tokens' : '© 2025 OZO Mart - 10 Minute Grocery Delivery'}</p>
     <p style="margin-top: 12px;">
       <a href="/about">About Us</a> |
       <a href="/contact">Contact</a> |
@@ -650,6 +669,286 @@ function renderPageWrapper(params: {
 </body>
 </html>
   `.trim();
+}
+
+const SARTHI_SPECIALTIES = [
+  { slug: 'general-physician', title: 'General Physician' },
+  { slug: 'pediatrics', title: 'Pediatrics (Child Care)' },
+  { slug: 'gynecology', title: 'Gynecology & Women Health' },
+  { slug: 'orthopedic', title: 'Orthopedic (Bone & Joint)' },
+  { slug: 'dermatology', title: 'Dermatology (Skin & Hair)' },
+  { slug: 'cardiology', title: 'Cardiology (Heart Care)' },
+  { slug: 'ent', title: 'ENT Care' },
+  { slug: 'dental', title: 'Dental Care' },
+  { slug: 'ophthalmology', title: 'Eye Care' },
+  { slug: 'neurology', title: 'Neurology' },
+  { slug: 'gastroenterology', title: 'Gastro Care' },
+  { slug: 'endocrinology', title: 'Diabetes & Thyroid' },
+];
+
+async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
+  let doctors: any[] = [];
+  try {
+    const { data } = await supabase
+      .from('care_doctors_public')
+      .select('*')
+      .eq('is_verified', true)
+      .order('rating', { ascending: false })
+      .limit(30);
+    if (data) doctors = data;
+  } catch (err) {
+    console.error('[SEO] Error fetching OzoSarthi doctors:', err);
+  }
+
+  const activeCityNames = activeCities.map(c => c.name.split(',')[0].trim()).join(', ') || 'Aurangabad, Patna';
+  const title = 'OzoSarthi | Verified Doctors, Live OPD Queue Tokens & Teleconsultation';
+  const description = `Book NMC-verified doctors, instant OPD queue tokens, and online video teleconsultations on OzoSarthi (${SARTHI_ORIGIN}). Serving ${activeCityNames}, Bihar with ₹0 advance clinic tokens.`;
+  const keywords = 'OzoSarthi, ozosarthi.online, doctor appointment online, OPD token booking, verified doctors Bihar, Aurangabad doctors, Patna doctors, teleconsultation India, general physician, pediatrician, gynecologist';
+  const canonicalUrl = `${SARTHI_ORIGIN}/`;
+
+  const orgSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'MedicalOrganization',
+    '@id': `${SARTHI_ORIGIN}/#organization`,
+    name: 'OzoSarthi',
+    alternateName: ['OzoSarthi', 'OZO Sarthi', 'OzoSarthi Healthcare'],
+    url: SARTHI_ORIGIN,
+    logo: `${SARTHI_ORIGIN}/android-chrome-512x512.png`,
+    email: SARTHI_EMAIL,
+    description,
+    areaServed: {
+      '@type': 'State',
+      name: 'Bihar',
+      containedInPlace: { '@type': 'Country', name: 'India' },
+    },
+  };
+
+  const websiteSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${SARTHI_ORIGIN}/#website`,
+    name: 'OzoSarthi',
+    url: canonicalUrl,
+    publisher: { '@id': `${SARTHI_ORIGIN}/#organization` },
+  };
+
+  const doctorsItemListSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Verified Doctors on OzoSarthi',
+    itemListElement: doctors.map((doc, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      item: {
+        '@type': 'Physician',
+        name: doc.full_name?.startsWith('Dr.') ? doc.full_name : `Dr. ${doc.full_name}`,
+        url: `${SARTHI_ORIGIN}/care/doctor/${doc.id}`,
+        medicalSpecialty: doc.specialty_slug ? doc.specialty_slug.replace(/[-_]/g, ' ') : 'General Medicine',
+      },
+    })),
+  };
+
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'What is OzoSarthi?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'OzoSarthi (ozosarthi.online) is a digital healthcare platform connecting patients with NMC-verified specialist doctors for instant OPD queue tokens and online video teleconsultations.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How do I book an OPD token on OzoSarthi?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Select a verified doctor on OzoSarthi, choose In-Clinic OPD or Video Consultation, pick a slot, and get an instant confirmed queue token.',
+        },
+      },
+    ],
+  };
+
+  const specialtiesHTML = SARTHI_SPECIALTIES.map(s => `
+    <a href="/care" class="grid-link-card">
+      <span>${escapeHtml(s.title)}</span>
+    </a>
+  `).join('');
+
+  const doctorsHTML = doctors.map(doc => {
+    const docName = doc.full_name?.startsWith('Dr.') ? doc.full_name : `Dr. ${doc.full_name || 'Specialist'}`;
+    const spec = (doc.specialty_slug || 'General Medicine').replace(/[-_]/g, ' ');
+    const fee = doc.consultation_fee || doc.teleconsult_fee || 500;
+    const img = doc.profile_image || doc.avatar_url;
+    return `
+      <div class="related-card">
+        <a href="/care/doctor/${escapeHtml(doc.id)}">
+          ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(docName)} - ${escapeHtml(spec)}" loading="lazy" />` : ''}
+          <h3>${escapeHtml(docName)}</h3>
+          <p>₹${escapeHtml(fee)}</p>
+          <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(spec)} • ${escapeHtml(doc.city || 'Bihar')}</span>
+        </a>
+      </div>
+    `;
+  }).join('');
+
+  const contentHTML = `
+    <div style="text-align: center; margin-bottom: 48px;">
+      <h1>OzoSarthi — Verified Doctors &amp; Instant OPD Tokens</h1>
+      <p style="font-size: 18px; color: var(--text-muted); max-width: 720px; margin: 16px auto;">
+        Consult NMC-verified specialist doctors online or book instant clinic OPD queue tokens with ₹0 advance in ${escapeHtml(activeCityNames)}, Bihar.
+      </p>
+    </div>
+
+    <h2 class="section-title">Medical Specialities</h2>
+    <div class="grid-links">
+      ${specialtiesHTML}
+    </div>
+
+    ${doctors.length > 0 ? `
+      <h2 class="section-title">Verified Doctors on OzoSarthi</h2>
+      <div class="related-grid">
+        ${doctorsHTML}
+      </div>
+    ` : ''}
+
+    <h2 class="section-title">Frequently Asked Questions</h2>
+    <div class="faq-container">
+      <div class="faq-card">
+        <h3>What is OzoSarthi?</h3>
+        <p>OzoSarthi (ozosarthi.online) connects patients with NMC-verified specialist doctors for instant OPD clinic queue tokens and video teleconsultations.</p>
+      </div>
+      <div class="faq-card">
+        <h3>How do I book an OPD token on OzoSarthi?</h3>
+        <p>Browse specialists, view verified doctor profiles, select your OPD or video slot, and receive a confirmed queue token instantly.</p>
+      </div>
+    </div>
+  `;
+
+  const html = renderPageWrapper({
+    title,
+    description,
+    keywords,
+    canonicalUrl,
+    schemas: [orgSchema, websiteSchema, doctorsItemListSchema, faqSchema],
+    contentHTML,
+    activeCities,
+    isSarthi: true,
+  });
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+  return res.status(200).send(html);
+}
+
+async function renderSarthiDoctorPage(res: VercelResponse, doctorId: string, activeCities: any[]) {
+  try {
+    const { data: doctor } = await supabase
+      .from('care_doctors_public')
+      .select('*')
+      .eq('id', doctorId)
+      .maybeSingle();
+
+    if (!doctor) {
+      return renderSarthiHomepage(res, activeCities);
+    }
+
+    const docName = doctor.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor.full_name || 'Specialist'}`;
+    const specialty = (doctor.specialty_slug || 'Specialist').replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+    const city = doctor.city || activeCities?.[0]?.name?.split(',')[0]?.trim() || 'Aurangabad';
+    const fee = doctor.consultation_fee || doctor.teleconsult_fee || 500;
+    const canonicalUrl = `${SARTHI_ORIGIN}/care/doctor/${doctor.id}`;
+    const imageUrl = doctor.profile_image || doctor.avatar_url || `${SARTHI_ORIGIN}/android-chrome-512x512.png`;
+
+    const title = `${docName} - ${specialty} in ${city} | Book OPD Token | OzoSarthi`;
+    const description = `Consult ${docName} (${doctor.qualification || specialty}${doctor.experience_years ? `, ${doctor.experience_years}+ yrs experience` : ''}) at ${doctor.clinic_name || 'Verified Clinic'}, ${city}. Book OPD token or video consultation at ₹${fee} on OzoSarthi.`;
+    const keywords = `${docName}, ${specialty}, ${city} doctor, ${doctor.clinic_name || ''}, OPD token booking, OzoSarthi`;
+
+    const physicianSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'Physician',
+      '@id': `${canonicalUrl}#physician`,
+      name: docName,
+      url: canonicalUrl,
+      image: imageUrl,
+      medicalSpecialty: specialty,
+      description,
+      worksFor: {
+        '@type': 'MedicalClinic',
+        name: doctor.clinic_name || `${docName} Clinic`,
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: city,
+          addressRegion: 'Bihar',
+          addressCountry: 'IN',
+        },
+      },
+      priceRange: `₹${fee}`,
+    };
+
+    const breadcrumbSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'OzoSarthi', item: `${SARTHI_ORIGIN}/` },
+        { '@type': 'ListItem', position: 2, name: specialty, item: `${SARTHI_ORIGIN}/` },
+        { '@type': 'ListItem', position: 3, name: docName, item: canonicalUrl },
+      ],
+    };
+
+    const contentHTML = `
+      <nav class="breadcrumbs">
+        <a href="/">OzoSarthi</a> / <span>${escapeHtml(specialty)}</span> / <span>${escapeHtml(docName)}</span>
+      </nav>
+      <div class="product-grid">
+        <div class="image-container">
+          <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(docName)} - ${escapeHtml(specialty)}" width="400" height="400" />
+        </div>
+        <div class="product-info">
+          <span class="category-tag">${escapeHtml(specialty)} • NMC Verified</span>
+          <h1>${escapeHtml(docName)}</h1>
+          <div class="unit">${escapeHtml(doctor.qualification || specialty)} • ${escapeHtml(doctor.experience_years || 5)}+ Years Experience</div>
+          <div class="price-box">
+            <div class="price-row">
+              <span class="price">₹${escapeHtml(fee)}</span>
+            </div>
+            <div class="stock-status">
+              <div class="stock-indicator"></div>
+              <span>OPD &amp; Video Consultation Available • ${escapeHtml(doctor.clinic_name || 'Verified Clinic')}, ${escapeHtml(city)}</span>
+            </div>
+          </div>
+          <a href="${SARTHI_ORIGIN}/care/book-appointment/${escapeHtml(doctor.id)}" class="cta-button">
+            Book OPD Token on OzoSarthi
+          </a>
+        </div>
+      </div>
+      <h2 class="section-title">About ${escapeHtml(docName)}</h2>
+      <div class="description-box">
+        <p>${escapeHtml(doctor.bio || description)}</p>
+      </div>
+    `;
+
+    const html = renderPageWrapper({
+      title,
+      description,
+      keywords,
+      canonicalUrl,
+      schemas: [physicianSchema, breadcrumbSchema],
+      contentHTML,
+      activeCities,
+      isSarthi: true,
+      ogImage: imageUrl,
+    });
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+    return res.status(200).send(html);
+  } catch (err) {
+    console.error('[SEO] Error rendering OzoSarthi doctor page:', err);
+    return renderSarthiHomepage(res, activeCities);
+  }
 }
 
 async function renderHomepage(res: VercelResponse, activeCities: any[]) {
@@ -1094,20 +1393,36 @@ async function renderCategoryPage(res: VercelResponse, categorySlug: string, cit
   return res.status(200).send(html);
 }
 
-function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[]) {
+function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[], isSarthi = false) {
   let title = '';
   let description = '';
   let h1 = '';
   let contentHTML = '';
 
-  const canonicalUrl = `https://www.ozomart.store/${slug}`;
-  const keywords = `OZO, OZO Mart, ${slug}, online grocery, Bihar`;
+  const baseDomain = isSarthi ? SARTHI_ORIGIN : MART_ORIGIN;
+  const brandLabel = isSarthi ? 'OzoSarthi' : 'OZO Mart';
+  const contactEmail = isSarthi ? SARTHI_EMAIL : 'contact@ozomart.store';
+  const canonicalUrl = `${baseDomain}/${slug}`;
+  const keywords = isSarthi
+    ? `OzoSarthi, ${slug}, verified doctors, OPD tokens, Bihar healthcare`
+    : `OZO, OZO Mart, ${slug}, online grocery, Bihar`;
 
   if (slug === 'about') {
-    title = 'About Us | OZO Mart - Online Grocery Delivery';
-    description = 'Learn about OZO Mart (OZO), our mission, values, and how we deliver fresh groceries to your doorstep in 10-30 minutes across Bihar.';
-    h1 = 'About OZO Mart';
-    contentHTML = `
+    title = isSarthi ? 'About Us | OzoSarthi - Verified Doctors & OPD Network' : 'About Us | OZO Mart - Online Grocery Delivery';
+    description = isSarthi
+      ? 'Learn about OzoSarthi, our mission to connect patients across Bihar with NMC-verified specialist doctors, live OPD queue tokens, and video teleconsultations.'
+      : 'Learn about OZO Mart (OZO), our mission, values, and how we deliver fresh groceries to your doorstep in 10-30 minutes across Bihar.';
+    h1 = `About ${brandLabel}`;
+    contentHTML = isSarthi
+      ? `
+      <div class="static-content">
+        <h1>${h1}</h1>
+        <p>OzoSarthi (ozosarthi.online) is a digital healthcare platform dedicated to connecting patients in Tier 2 and Tier 3 cities of India, starting with Bihar, with NMC-verified specialist doctors.</p>
+        <h2>Our Mission</h2>
+        <p>We eliminate long clinic waiting lines through live OPD queue tokens and encrypted video teleconsultations with transparent fees and digital prescriptions.</p>
+      </div>
+    `
+      : `
       <div class="static-content">
         <h1>${h1}</h1>
         <p>OZO Mart (commonly known as OZO) is a tech-driven hyperlocal quick-commerce platform dedicated to making grocery shopping effortless, affordable, and incredibly fast for families in Tier 2 and Tier 3 cities of India, starting with Bihar.</p>
@@ -1123,30 +1438,39 @@ function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[]
       </div>
     `;
   } else if (slug === 'contact') {
-    title = 'Contact Us | OZO Mart';
-    description = 'Get in touch with OZO Mart customer care. Find our email, phone numbers, and address details for support or partnerships.';
-    h1 = 'Contact OZO Mart';
+    title = `Contact Us | ${brandLabel}`;
+    description = isSarthi
+      ? 'Get in touch with OzoSarthi healthcare support for OPD token help, clinic onboarding, or patient queries.'
+      : 'Get in touch with OZO Mart customer care. Find our email, phone numbers, and address details for support or partnerships.';
+    h1 = `Contact ${brandLabel}`;
     contentHTML = `
       <div class="static-content">
         <h1>${h1}</h1>
-        <p>Have questions, feedback, or need help with your order? Our support team is here to assist you!</p>
+        <p>Have questions, feedback, or need help? Our support team is here to assist you!</p>
         
-        <h2>Customer Support</h2>
-        <p>📧 Email: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" style="color: var(--primary);">contact@ozomart.store</a></p>
-        <p>📞 Phone: +91-XXXXXXXXXX (Mon-Sun, 8 AM - 10 PM)</p>
+        <h2>Support</h2>
+        <p>📧 Email: <a href="mailto:${contactEmail}" style="color: var(--primary);">${contactEmail}</a></p>
         
         <h2>Office Address</h2>
-        <p>OZO Mart Headquarters,<br>Aurangabad, Bihar, India - 824101</p>
-
-        <h2>Partner with Us</h2>
-        <p>If you are a vendor, farmer, or local store owner wishing to list your products on OZO, please write to us at <a href="https://mail.google.com/mail/?view=cm&fs=1&to=partners@ozomart.store" target="_blank" rel="noopener noreferrer" style="color: var(--primary);">partners@ozomart.store</a>.</p>
+        <p>${brandLabel} Headquarters,<br>Aurangabad, Bihar, India - 824101</p>
       </div>
     `;
   } else if (slug === 'help') {
-    title = 'Help & FAQ | OZO Mart';
-    description = 'Get answers to frequently asked questions about orders, payments, refunds, and delivery timelines on OZO Mart.';
+    title = `Help & FAQ | ${brandLabel}`;
+    description = isSarthi
+      ? 'Frequently asked questions about booking OPD tokens, video consultations, and verified doctors on OzoSarthi.'
+      : 'Get answers to frequently asked questions about orders, payments, refunds, and delivery timelines on OZO Mart.';
     h1 = 'Help & Support';
-    contentHTML = `
+    contentHTML = isSarthi
+      ? `
+      <div class="static-content">
+        <h1>${h1}</h1>
+        <p>Find quick answers to common queries regarding OzoSarthi healthcare appointments.</p>
+        <h2>OPD Tokens &amp; Consultations</h2>
+        <p><strong>How do I book an OPD token?</strong><br>Choose any NMC-verified doctor on ozosarthi.online, select your preferred clinic or video slot, and confirm your token.</p>
+      </div>
+    `
+      : `
       <div class="static-content">
         <h1>${h1}</h1>
         <p>Find quick answers to common queries regarding OZO Mart services.</p>
@@ -1163,14 +1487,13 @@ function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[]
     `;
   } else {
     const cleanName = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-    title = `${cleanName} | OZO Mart`;
-    description = `Official ${cleanName} for OZO Mart online grocery delivery services.`;
+    title = `${cleanName} | ${brandLabel}`;
+    description = `Official ${cleanName} for ${brandLabel}.`;
     h1 = cleanName;
     contentHTML = `
       <div class="static-content">
         <h1>${h1}</h1>
-        <p>This is the official page for OZO Mart's ${cleanName}. For detailed inquiries or questions regarding our terms, please contact our legal team at <a href="mailto:legal@ozomart.store" style="color: var(--primary);">legal@ozomart.store</a>.</p>
-        <p>OZO Mart is dedicated to providing transparent, safe, and premium quality service to all our customers in Bihar.</p>
+        <p>This is the official page for ${brandLabel}'s ${cleanName}. For detailed inquiries or questions regarding our terms, please contact us at <a href="mailto:${contactEmail}" style="color: var(--primary);">${contactEmail}</a>.</p>
       </div>
     `;
   }
@@ -1191,10 +1514,11 @@ function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[]
     schemas: [webpageSchema],
     contentHTML,
     activeCities,
-    currentCitySlug: activeCities[0]?.slug || ''
+    currentCitySlug: activeCities[0]?.slug || '',
+    isSarthi,
   });
 
-  res.setHeader('Content-Type', 'text/html');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600');
   return res.status(200).send(html);
 }
@@ -1250,9 +1574,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `);
   }
 
-  const { city, product, homepage, category } = req.query;
+  const { city, product, homepage, category, care, doctorId } = req.query;
+  const isSarthi = isSarthiRequest(req);
 
   const activeCities = await getActiveCities();
+
+  if (care === 'doctor' && doctorId) {
+    return renderSarthiDoctorPage(res, String(doctorId), activeCities);
+  }
+
+  if (care === 'home') {
+    return renderSarthiHomepage(res, activeCities);
+  }
 
   if (category) {
     return renderCategoryPage(res, String(category), city ? String(city) : null, activeCities);
@@ -1273,10 +1606,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (isStaticPage) {
-    return renderStaticPage(res, staticPageSlug, activeCities);
+    return renderStaticPage(res, staticPageSlug, activeCities, isSarthi);
   }
 
   if (isHomepage) {
+    if (isSarthi) {
+      return renderSarthiHomepage(res, activeCities);
+    }
     return renderHomepage(res, activeCities);
   }
 

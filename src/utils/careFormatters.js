@@ -1,5 +1,5 @@
 /**
- * Shared paise-safe currency helpers for OzoCare Admin & Doctor Portal.
+ * Shared paise-safe currency helpers for OzoSarthi Admin & Doctor Portal.
  */
 
 export const roundMoney = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100

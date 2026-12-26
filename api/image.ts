@@ -15,7 +15,7 @@ export const config = {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // CORS setup for both methods
   const origin = req.headers.origin || '';
-  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store"];
+  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store", "https://ozosarthi.online", "https://www.ozosarthi.online"];
   const isAllowed = allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
   res.setHeader('Access-Control-Allow-Origin', isAllowed ? origin : 'https://www.ozomart.store');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -64,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const fallbackStr = String(req.query.fallback);
           try {
             const parsedUrl = new URL(fallbackStr);
-            const allowedCDNs = ['ozomart.store', 'wsrv.nl', 'supabase.co', 'i.ibb.co', 'freeimage.host', 'unsplash.com'];
+            const allowedCDNs = ['ozomart.store', 'ozosarthi.online', 'wsrv.nl', 'supabase.co', 'i.ibb.co', 'freeimage.host', 'unsplash.com'];
             const isAllowedDomain = allowedCDNs.some(d => parsedUrl.hostname === d || parsedUrl.hostname.endsWith('.' + d));
             if (isAllowedDomain) {
               targetUrl = fallbackStr;

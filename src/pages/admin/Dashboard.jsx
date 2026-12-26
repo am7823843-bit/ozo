@@ -897,12 +897,12 @@ const Dashboard = () => {
           </Link>
         </div>
 
-        {/* Pillar 3: OZO Care */}
+        {/* Pillar 3: OzoSarthi */}
         <div className="p-5 bg-white dark:bg-[#15171c] rounded-3xl border border-gray-200/70 dark:border-white/10 shadow-md hover:border-emerald-500/40 transition-all flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
               <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-black text-[10px] uppercase tracking-wider">
-                OZO Care
+                OzoSarthi
               </span>
               <Stethoscope className="w-4 h-4 text-emerald-500" />
             </div>

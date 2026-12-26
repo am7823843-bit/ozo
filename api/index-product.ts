@@ -1,6 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { getActiveCities } from './_supabase.js';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
+import { isSarthiRequest, SARTHI_ORIGIN } from './_brand.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Apply Inbound Rate Limiting (e.g., 10 requests per minute)
@@ -13,43 +14,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const { productSlug, productSlugs, cities } = req.body;
+  const { productSlug, productSlugs, cities, customUrls } = req.body || {};
 
-  if (!productSlug && (!productSlugs || !Array.isArray(productSlugs))) {
-    return res.status(400).json({ error: 'Bad Request: Missing productSlug or productSlugs array' });
+  if (!productSlug && (!productSlugs || !Array.isArray(productSlugs)) && (!customUrls || !Array.isArray(customUrls))) {
+    return res.status(400).json({ error: 'Bad Request: Missing productSlug, productSlugs, or customUrls array' });
   }
 
-  // Fetch active cities from DB or fallback
-  const activeCities = await getActiveCities();
-  const activeCitySlugs = activeCities.map(c => c.slug);
-
-  // Fallback to all serviceable cities if no specific cities were requested
-  const citiesToIndex = Array.isArray(cities) && cities.length > 0 
-    ? cities.filter(c => activeCitySlugs.includes(c))
-    : activeCitySlugs;
-
-  const host = req.headers.host || 'www.ozomart.store';
+  const isSarthi = isSarthiRequest(req) || Boolean(req.body?.sarthi);
+  const host = isSarthi ? 'ozosarthi.online' : (req.headers.host || 'www.ozomart.store');
   const protocol = host.includes('localhost') ? 'http' : 'https';
 
   const urls: string[] = [];
 
-  // Build URLs based on input type
-  if (productSlugs && Array.isArray(productSlugs)) {
-    for (const slug of productSlugs) {
-      for (const city of citiesToIndex) {
-        if (slug === 'all' || slug === 'homepage') {
-          urls.push(`${protocol}://${host}/${city}`);
-        } else {
-          urls.push(`${protocol}://${host}/${city}/${slug}`);
-        }
+  if (Array.isArray(customUrls) && customUrls.length > 0) {
+    const base = isSarthi ? SARTHI_ORIGIN : `${protocol}://${host}`;
+    for (const u of customUrls) {
+      if (typeof u === 'string' && u.trim()) {
+        urls.push(u.startsWith('http') ? u.trim() : `${base}${u.startsWith('/') ? '' : '/'}${u.trim()}`);
       }
     }
-  } else if (productSlug) {
-    for (const city of citiesToIndex) {
-      if (productSlug === 'all' || productSlug === 'homepage') {
-        urls.push(`${protocol}://${host}/${city}`);
-      } else {
-        urls.push(`${protocol}://${host}/${city}/${productSlug}`);
+  } else {
+    // Fetch active cities from DB or fallback
+    const activeCities = await getActiveCities();
+    const activeCitySlugs = activeCities.map(c => c.slug);
+
+    // Fallback to all serviceable cities if no specific cities were requested
+    const citiesToIndex = Array.isArray(cities) && cities.length > 0
+      ? cities.filter(c => activeCitySlugs.includes(c))
+      : activeCitySlugs;
+
+    // Build URLs based on input type
+    if (productSlugs && Array.isArray(productSlugs)) {
+      for (const slug of productSlugs) {
+        for (const city of citiesToIndex) {
+          if (slug === 'all' || slug === 'homepage') {
+            urls.push(`${protocol}://${host}/${city}`);
+          } else {
+            urls.push(`${protocol}://${host}/${city}/${slug}`);
+          }
+        }
+      }
+    } else if (productSlug) {
+      for (const city of citiesToIndex) {
+        if (productSlug === 'all' || productSlug === 'homepage') {
+          urls.push(`${protocol}://${host}/${city}`);
+        } else {
+          urls.push(`${protocol}://${host}/${city}/${productSlug}`);
+        }
       }
     }
   }

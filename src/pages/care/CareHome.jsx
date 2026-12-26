@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -24,6 +24,8 @@ import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import SpecialtyIcon, { CARE_SPECIALTIES } from '../../utils/careIcons'
 import DoctorCardHome from '../../components/care/DoctorCardHome'
 import CareHeroSlider from '../../components/care/CareHeroSlider'
+import SEO from '../../components/SEO'
+import { SARTHI_ORIGIN, SARTHI_EMAIL, isSarthiHost } from '../../config/brandConfig'
 
 export default function CareHome() {
   const navigate = useNavigate()
@@ -50,6 +52,86 @@ export default function CareHome() {
     fetchDoctors()
   }, [])
 
+  const careHomeSchema = useMemo(() => {
+    const doctorItems = (doctors || []).slice(0, 20).map((doc, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      item: {
+        '@type': 'Physician',
+        name: doc.full_name?.startsWith('Dr.') ? doc.full_name : `Dr. ${doc.full_name}`,
+        url: `${SARTHI_ORIGIN}/care/doctor/${doc.id}`,
+        medicalSpecialty: doc.specialty_slug ? doc.specialty_slug.replace(/[-_]/g, ' ') : 'General Medicine',
+        ...(doc.city ? { areaServed: doc.city } : {})
+      }
+    }))
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'MedicalOrganization',
+          '@id': `${SARTHI_ORIGIN}/#organization`,
+          name: 'OzoSarthi',
+          alternateName: ['OzoSarthi', 'OZO Sarthi', 'OzoSarthi Healthcare'],
+          url: SARTHI_ORIGIN,
+          logo: `${SARTHI_ORIGIN}/android-chrome-512x512.png`,
+          email: SARTHI_EMAIL,
+          description: 'OzoSarthi connects patients with NMC-verified specialist doctors for instant OPD queue tokens and online video teleconsultations across Aurangabad, Patna, and Bihar.',
+          areaServed: {
+            '@type': 'State',
+            name: 'Bihar',
+            containedInPlace: { '@type': 'Country', name: 'India' }
+          }
+        },
+        {
+          '@type': 'WebSite',
+          '@id': `${SARTHI_ORIGIN}/#website`,
+          name: 'OzoSarthi',
+          url: `${SARTHI_ORIGIN}/`,
+          publisher: { '@id': `${SARTHI_ORIGIN}/#organization` }
+        },
+        ...(doctorItems.length > 0
+          ? [
+              {
+                '@type': 'ItemList',
+                name: 'Verified Doctors on OzoSarthi',
+                itemListElement: doctorItems
+              }
+            ]
+          : []),
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'What is OzoSarthi?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'OzoSarthi is a digital healthcare platform connecting patients with NMC-verified doctors for live OPD clinic queue tokens and video teleconsultations with ₹0 advance booking options.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'How do I book an OPD token or online doctor consultation on OzoSarthi?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Browse specialists by medical field on OzoSarthi, select a verified doctor, pick your preferred OPD or video slot, and get an instant confirmed queue token.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'Are doctors on OzoSarthi verified?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes, every practitioner on OzoSarthi undergoes National Medical Commission (NMC) / State Medical Council registration verification before appearing to patients.'
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }, [doctors])
+
   // Currently selected specialty details
   const currentSpecialty = CARE_SPECIALTIES.find(
     (s) => s.slug === selectedSpecialty || (s.aliases && s.aliases.includes(selectedSpecialty))
@@ -75,6 +157,14 @@ export default function CareHome() {
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-left pb-28 md:pb-20 font-sans overflow-x-clip">
+      <SEO
+        title="OzoSarthi | Verified Doctors, Live OPD Queue Tokens & Teleconsultation"
+        description="Book NMC-verified doctors, instant OPD queue tokens, and online video teleconsultations on OzoSarthi. Serving Aurangabad, Patna, and Bihar with ₹0 advance clinic tokens."
+        keywords="OzoSarthi, ozosarthi.online, doctor appointment online, OPD token booking, verified doctors Aurangabad, Bihar doctors, online doctor consultation, pediatrician, gynecologist, dermatologist, cardiologist"
+        canonical={isSarthiHost() ? `${SARTHI_ORIGIN}/` : 'https://www.ozomart.store/care'}
+        siteName="OzoSarthi"
+        schema={careHomeSchema}
+      />
       
       {/* 1. HERO BANNER WITH CRISP PUNCHY VALUE PROP & 2 ACTION CARDS */}
       <section className="relative overflow-hidden pt-4 sm:pt-7 pb-6 sm:pb-10 px-3 xs:px-4 sm:px-6 lg:px-8 border-b border-gray-200/80 dark:border-white/5">

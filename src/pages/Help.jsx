@@ -512,9 +512,11 @@ const Help = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-12 transition-colors duration-300">
       <SEO 
-        title="Help Center & Customer Support | OZO Mart"
-        description="Get instant help and support for your OZO Mart orders, payment queries, refunds, cancellations, and tracking. Contact our 24/7 customer care team."
-        keywords="ozo mart customer support, track order ozo, ozo refund policy, contact ozo care, Patna, Aurangabad"
+        title={typeof window !== 'undefined' && window.location.hostname.includes('ozosarthi') ? "Help Center & Patient Support | OzoSarthi" : "Help Center & Customer Support | OZO Mart"}
+        description={typeof window !== 'undefined' && window.location.hostname.includes('ozosarthi')
+          ? "Get instant help for your OzoSarthi OPD appointments, doctor consultations, refunds, and patient queries."
+          : "Get instant help and support for your OZO Mart orders, payment queries, refunds, cancellations, and tracking. Contact our 24/7 customer care team."}
+        keywords="ozo mart customer support, track order ozo, ozo refund policy, contact ozosarthi, Patna, Aurangabad"
         schema={helpSchema}
       />
       {/* Hero Section */}
@@ -1192,7 +1194,7 @@ const Help = () => {
                                   : 'bg-white dark:bg-[#1a1a1a] text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-white/5 rounded-bl-none'
                               }`}>
                                 {!isUser && !isBot && (
-                                  <div className="text-[9px] font-black uppercase text-ozo-red mb-1">{agentName} (OZO Care)</div>
+                                  <div className="text-[9px] font-black uppercase text-ozo-red mb-1">{agentName} (OZO Support)</div>
                                 )}
                                 {msg.message}
                                 <div className={`text-[8px] text-right mt-1.5 font-normal ${isUser ? 'text-white/60' : 'text-gray-400'}`}>

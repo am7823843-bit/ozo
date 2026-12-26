@@ -28,6 +28,7 @@ import {
   Wallet
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
+import SEO from '../../components/SEO'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { supabase } from '../../lib/supabase'
@@ -87,7 +88,7 @@ export default function BookAppointment() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
 
-  // Payment Gateway Config & Selection (independent OzoCare care_payment_config)
+  // Payment Gateway Config & Selection (independent OzoSarthi care_payment_config)
   const [paymentConfig, setPaymentConfig] = useState({
     online_payment_enabled: false,
     cashfree_enabled: false,
@@ -399,7 +400,7 @@ export default function BookAppointment() {
           key: orderData.key_id,
           amount: Math.round(orderData.amount * 100),
           currency: 'INR',
-          name: 'OzoCare',
+          name: 'OzoSarthi',
           description: `Consultation with ${doctor.full_name}`,
           order_id: orderData.razorpay_order_id,
           prefill: {
@@ -473,7 +474,7 @@ export default function BookAppointment() {
           to="/care"
           className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-display font-semibold"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to OzoCare
+          <ArrowLeft className="w-4 h-4" /> Back to OzoSarthi
         </Link>
       </div>
     )
@@ -494,6 +495,12 @@ export default function BookAppointment() {
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white pb-20 font-sans text-left">
+      <SEO
+        title={`Book OPD Token with ${doctorDisplayName} | OzoSarthi`}
+        description={`Confirm your OPD or video consultation token with ${doctorDisplayName} on OzoSarthi.`}
+        robots="noindex, nofollow"
+        siteName="OzoSarthi"
+      />
       {/* Top Header */}
       <div className="sticky top-0 z-30 bg-white/85 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-6xl mx-auto px-3 xs:px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
@@ -621,7 +628,7 @@ export default function BookAppointment() {
                 </div>
 
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>OzoCare Token Booking Convenience</span>
+                  <span>OzoSarthi Token Booking Convenience</span>
                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">FREE</span>
                 </div>
 
@@ -1123,7 +1130,7 @@ export default function BookAppointment() {
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           {onlineGateway
                             ? 'UPI, Cards, Netbanking • Instant verified receipt'
-                            : 'OzoCare online payment is currently OFF'}
+                            : 'OzoSarthi online payment is currently OFF'}
                         </p>
                       </div>
                     </button>
@@ -1275,7 +1282,7 @@ export default function BookAppointment() {
                 onClick={() => navigate('/care')}
                 className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
               >
-                Back to OzoCare Home
+                Back to OzoSarthi Home
               </button>
             </div>
           </div>

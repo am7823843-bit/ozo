@@ -58,7 +58,7 @@ function lookupLocalBarcode(barcode: string): { name: string; brand: string } | 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // CORS setup
   const origin = req.headers.origin || '';
-  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store"];
+  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store", "https://ozosarthi.online", "https://www.ozosarthi.online"];
   const isAllowed = allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
   
   res.setHeader('Access-Control-Allow-Origin', isAllowed ? origin : 'https://www.ozomart.store');

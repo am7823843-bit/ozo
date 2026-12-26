@@ -148,7 +148,7 @@ export default function PharmacyDashboard() {
           
           <div className="flex items-center justify-center gap-2 mt-2 text-xs text-gray-500 dark:text-gray-400 font-medium">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-500 shrink-0" />
-            <span>Connecting to OzoCare Pharmacy Dispensation Registry...</span>
+            <span>Connecting to OzoSarthi Pharmacy Dispensation Registry...</span>
           </div>
 
           {/* Progress bar shimmer */}
@@ -212,7 +212,7 @@ export default function PharmacyDashboard() {
               onClick={() => navigate('/auth?redirect=/pharmacy')}
               className="w-full py-3 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-bold text-xs border border-gray-200 dark:border-white/10 transition-all cursor-pointer"
             >
-              Partner with OzoCare
+              Partner with OzoSarthi
             </button>
           </div>
         </div>
@@ -331,7 +331,7 @@ export default function PharmacyDashboard() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-display font-black text-white text-base tracking-tight">OzoCare</span>
+                <span className="font-display font-black text-white text-base tracking-tight">OzoSarthi</span>
                 <span className="text-[10px] font-display uppercase font-bold tracking-widest px-2 py-0.5 rounded-full bg-teal-950 text-teal-400 border border-teal-800">
                   Chemist Station
                 </span>

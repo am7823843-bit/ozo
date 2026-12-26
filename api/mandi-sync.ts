@@ -36,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   
   // CORS — restrict to OZO domains + localhost
   const origin = (req.headers.origin || '') as string;
-  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store"];
+  const allowedOrigins = ["https://www.ozomart.store", "https://ozomart.store", "https://ozosarthi.online", "https://www.ozosarthi.online"];
   const isAllowed = allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
   res.setHeader('Access-Control-Allow-Origin', isAllowed ? origin : 'https://www.ozomart.store');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

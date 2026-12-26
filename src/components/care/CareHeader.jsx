@@ -31,6 +31,7 @@ import VerticalDropdownHeader from '../VerticalDropdownHeader'
 import OzoLogo from '../OzoLogo'
 import UserAvatar from '../UserAvatar'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import { getCareHomePath } from '../../config/brandConfig'
 import toast from 'react-hot-toast'
 import { isAppointmentActive } from '../../utils/careAppointmentUtils'
 
@@ -94,11 +95,13 @@ export default function CareHeader() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  const careHomePath = getCareHomePath()
+
   const handleLogout = async () => {
     try {
       await signOut()
       toast.success('Logged out successfully')
-      navigate('/care')
+      navigate(careHomePath)
     } catch {
       toast.error('Failed to log out')
     }
@@ -127,7 +130,7 @@ export default function CareHeader() {
               </span>
             </div>
             <div className="flex items-center gap-6">
-              <Link to="/care" className="hover:underline text-emerald-100 hover:text-white transition-colors">Find Doctors</Link>
+              <Link to={careHomePath} className="hover:underline text-emerald-100 hover:text-white transition-colors">Find Doctors</Link>
               {CARE_MEDICINES_ENABLED && (
                 <Link to="/care/order-medicines" className="hover:underline text-emerald-100 hover:text-white transition-colors">Order Medicines</Link>
               )}
@@ -154,7 +157,7 @@ export default function CareHeader() {
 
               {/* Mobile Logo */}
               <div className="lg:hidden flex items-center gap-1.5 min-w-0">
-                <Link to="/care" className="flex items-center gap-1.5 min-w-0 focus:outline-none" aria-label="Ozo Care">
+                <Link to={careHomePath} className="flex items-center gap-1.5 min-w-0 focus:outline-none" aria-label="OzoSarthi">
                   <OzoLogo size="sm" verticalMode="care" />
                 </Link>
               </div>
@@ -329,7 +332,7 @@ export default function CareHeader() {
                                 label: 'Chemist Portal',
                               }] : []),
                               { 
-                                to: '/care', 
+                                to: careHomePath, 
                                 icon: Activity, 
                                 label: 'Find Doctors',
                               },
@@ -565,7 +568,7 @@ export default function CareHeader() {
               {/* Drawer Top Header */}
               <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between shrink-0">
                 <Link
-                  to="/care"
+                  to={careHomePath}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="flex items-center gap-2 focus:outline-none"
                 >
@@ -634,7 +637,7 @@ export default function CareHeader() {
                 {/* Navigation Section */}
                 <div className="space-y-1 text-xs font-semibold">
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 pb-1">
-                    OzoCare Menu
+                    OzoSarthi Menu
                   </p>
 
                   {hasAdminPermission && (
@@ -651,7 +654,7 @@ export default function CareHeader() {
                   )}
 
                   <Link
-                    to="/care"
+                    to={careHomePath}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200 transition-colors"
                   >

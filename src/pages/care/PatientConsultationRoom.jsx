@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useWebRTC } from '../../hooks/useWebRTC'
 import { supabase } from '../../lib/supabase'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import SEO from '../../components/SEO'
 import toast from 'react-hot-toast'
 
 export default function PatientConsultationRoom() {
@@ -124,7 +125,7 @@ export default function PatientConsultationRoom() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 text-white font-sans">
         <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-sm font-semibold text-slate-400">Connecting to OzoCare Teleconsult Room...</p>
+        <p className="text-sm font-semibold text-slate-400">Connecting to OzoSarthi Teleconsult Room...</p>
       </div>
     )
   }
@@ -148,6 +149,12 @@ export default function PatientConsultationRoom() {
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col font-sans overflow-hidden">
+      <SEO
+        title={`Video Consultation Room • Token #${appointment.token_number || ''} | OzoSarthi`}
+        description="Encrypted video teleconsultation room on OzoSarthi."
+        robots="noindex, nofollow"
+        siteName="OzoSarthi"
+      />
       
       {/* 1. TOP HEADER */}
       <header className="h-14 bg-slate-900 border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between shrink-0 z-30">
@@ -191,7 +198,7 @@ export default function PatientConsultationRoom() {
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div
             className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-bold"
-            title="Consultation audio is securely archived by OzoCare for clinical quality & safety"
+            title="Consultation audio is securely archived by OzoSarthi for clinical quality & safety"
           >
             <ShieldCheck size={12} />
             <span>Audio Protected</span>

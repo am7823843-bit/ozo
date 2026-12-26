@@ -106,7 +106,7 @@ const ServiceBooking = lazyWithRetry(() => import('./pages/services/ServiceBooki
 const ServiceInquiry = lazyWithRetry(() => import('./pages/services/ServiceInquiry'))
 const MyBookings = lazyWithRetry(() => import('./pages/services/MyBookings'))
 
-// OZO Care Healthcare & Telemedicine Pages
+// OzoSarthi Healthcare & Telemedicine Pages
 const CareHome = lazyWithRetry(() => import('./pages/care/CareHome'))
 const DoctorProfilePage = lazyWithRetry(() => import('./pages/care/DoctorProfilePage'))
 const BookAppointment = lazyWithRetry(() => import('./pages/care/BookAppointment'))
@@ -116,7 +116,7 @@ const AppointmentDetailPage = lazyWithRetry(() => import('./pages/care/Appointme
 const OrderMedicines = lazyWithRetry(() => import('./pages/care/OrderMedicines'))
 const PatientConsultationRoom = lazyWithRetry(() => import('./pages/care/PatientConsultationRoom'))
 
-// OZO Care Admin & Partner Portals
+// OzoSarthi Admin & Partner Portals
 const AdminCareManage = lazyWithRetry(() => import('./pages/admin/CareManageAdmin'))
 const AdminCareEarnings = lazyWithRetry(() => import('./pages/admin/CareEarningsAdmin'))
 const AdminCarePayouts = lazyWithRetry(() => import('./pages/admin/CareDoctorPayoutsAdmin'))
@@ -168,6 +168,7 @@ import LoginPromptModal from './components/LoginPromptModal'
 // Hooks
 import { useAuthStore } from './stores/authStore'
 import { useCartStore, applyDynamicTheme } from './stores/cartStore'
+import { isSarthiHost } from './config/brandConfig'
 import { CONTACT_DEFAULTS } from './config/contactDefaults'
 import { useCareStore } from './stores/careStore'
 import { useThemeStore } from './stores/themeStore'
@@ -310,6 +311,9 @@ const ServicesRouteGuard = ({ children }) => {
   }
   return children
 }
+
+// Root index route switches cleanly between OZO Mart and OzoSarthi based on hostname
+const RootIndexRoute = () => (isSarthiHost() ? <CareHome /> : <Home />)
 
 // Normal OZO Page Loader for React.Suspense
 const OzoPageLoader = () => (
@@ -568,7 +572,7 @@ function App() {
           <Routes>
           {/* Public Routes */}
           <Route path="/" element={<MainLayout />}>
-            <Route index element={<Home />} />
+            <Route index element={<RootIndexRoute />} />
             <Route path="products" element={<Products />} />
             <Route path="product/:category/:slug" element={<ProductDetail />} />
             <Route path="product/:slug" element={<ProductDetail />} />
@@ -602,11 +606,16 @@ function App() {
             <Route path="services/inquiry" element={<ServicesRouteGuard><ServiceInquiry /></ServicesRouteGuard>} />
             <Route path="services/my-bookings" element={<ServicesRouteGuard><MyBookings /></ServicesRouteGuard>} />
 
-            {/* OZO Care Healthcare Routes */}
+            {/* OzoSarthi Healthcare Routes */}
             <Route path="care" element={<CareHome />} />
+            <Route path="doctors" element={<CareHome />} />
+            <Route path="doctors/:id" element={<DoctorProfilePage />} />
             <Route path="care/doctor/:id" element={<DoctorProfilePage />} />
             <Route path="care/doctor-profile/:id" element={<DoctorProfilePage />} />
+            <Route path="book/:id" element={<BookAppointment />} />
             <Route path="care/book-appointment/:id" element={<BookAppointment />} />
+            <Route path="appointments" element={<MyAppointments />} />
+            <Route path="appointments/:appointmentId" element={<AppointmentDetailPage />} />
             <Route path="care/my-appointments" element={<MyAppointments />} />
             <Route path="care/my-appointments/:appointmentId" element={<AppointmentDetailPage />} />
             <Route path="care/appointments/:appointmentId" element={<AppointmentDetailPage />} />

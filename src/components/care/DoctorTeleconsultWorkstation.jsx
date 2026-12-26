@@ -181,7 +181,7 @@ export default function DoctorTeleconsultWorkstation({
     if (isRecording || recordingStatus === 'recording') {
       const saved = await stopAndUploadRecording()
       if (saved) {
-        toast.success('Consultation audio archived securely in OzoCare Vault')
+        toast.success('Consultation audio archived securely in OzoSarthi Vault')
       }
     }
     await saveCallTelemetry(appointment.id, 'ended', callDuration)

@@ -1,6 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
 import { IncomingMessage } from 'http';
+import { ALLOWED_ORIGINS, resolveAllowedCorsOrigin } from './_brand.js';
 
 // =============================================
 // IMPORTANT: Disable Vercel's automatic body parser.
@@ -111,18 +112,8 @@ async function decryptText(hex: string, secret: string): Promise<string> {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const origin = (req.headers.origin || '') as string;
-  const allowedOrigins = [
-    "https://www.ozomart.store",
-    "https://ozomart.store"
-  ];
-  
-  const isAllowedOrigin = allowedOrigins.includes(origin) || 
-    /^http:\/\/localhost:\d+$/.test(origin) || 
-    /^http:\/\/127\.0\.0\.1:\d+$/.test(origin);
-
   const corsHeaders = {
-    "Access-Control-Allow-Origin": isAllowedOrigin ? origin : "https://www.ozomart.store",
+    "Access-Control-Allow-Origin": resolveAllowedCorsOrigin(req),
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH",
     "Access-Control-Allow-Headers": "*",
     "Access-Control-Expose-Headers": "x-encrypted",

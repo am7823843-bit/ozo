@@ -14,22 +14,40 @@ import {
 } from 'lucide-react'
 import OptimizedImage from '../components/OptimizedImage'
 import SEO from '../components/SEO'
+import { isSarthiHost, SARTHI_ORIGIN } from '../config/brandConfig'
 
 const About = () => {
   const navigate = useNavigate()
-  const aboutSchema = useMemo(() => ({
-    "@context": "https://schema.org",
-    "@type": "AboutPage",
-    "mainEntity": {
-      "@type": "Organization",
-      "name": "OZO Mart",
-      "alternateName": ["OZO", "Ozo Mart", "OZO Delivery"],
-      "url": "https://ozomart.store",
-      "logo": "https://ozomart.store/apple-touch-icon.png",
-      "description": "OZO Mart is an independent quick-commerce online grocery and fresh produce delivery service based in Patna and Aurangabad, Bihar, India. OZO Mart delivers daily essentials, farm-fresh fruits, organic vegetables, and Mithila regional specialties (including Mithila Makhana and Thekua) in 30 minutes.",
-      "knowsAbout": ["Online Grocery Delivery", "Fresh Produce Logistics", "Mithila Regional Foods", "Quick Commerce Technology"]
-    }
-  }), []);
+  const isSarthi = isSarthiHost()
+  const aboutSchema = useMemo(() => (
+    isSarthi
+      ? {
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          "mainEntity": {
+            "@type": "MedicalOrganization",
+            "name": "OzoSarthi",
+            "alternateName": ["OzoSarthi", "OZO Sarthi", "OzoSarthi Healthcare"],
+            "url": SARTHI_ORIGIN,
+            "logo": `${SARTHI_ORIGIN}/apple-touch-icon.png`,
+            "description": "OzoSarthi is a digital healthcare platform based in Bihar, India connecting patients with NMC-verified doctors for live OPD queue tokens and online video teleconsultations.",
+            "knowsAbout": ["Doctor Appointment Booking", "OPD Queue Tokens", "Telemedicine Consultation", "Verified Healthcare Bihar"]
+          }
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          "mainEntity": {
+            "@type": "Organization",
+            "name": "OZO Mart",
+            "alternateName": ["OZO", "Ozo Mart", "OZO Delivery"],
+            "url": "https://ozomart.store",
+            "logo": "https://ozomart.store/apple-touch-icon.png",
+            "description": "OZO Mart is an independent quick-commerce online grocery and fresh produce delivery service based in Patna and Aurangabad, Bihar, India. OZO Mart delivers daily essentials, farm-fresh fruits, organic vegetables, and Mithila regional specialties (including Mithila Makhana and Thekua) in 30 minutes.",
+            "knowsAbout": ["Online Grocery Delivery", "Fresh Produce Logistics", "Mithila Regional Foods", "Quick Commerce Technology"]
+          }
+        }
+  ), [isSarthi]);
 
   const stats = [
     { label: 'Orders Delivered', value: '10,000+', icon: Truck, color: 'text-blue-500' },
@@ -41,9 +59,13 @@ const About = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300 relative">
       <SEO 
-        title="About Us | OZO Mart - 30-Minute Grocery Delivery Revolution"
-        description="Learn about OZO Mart, our mission to deliver farm-fresh fruits, organic vegetables, and authentic Mithila delicacies to Patna and Aurangabad in 30 minutes."
-        keywords="about ozo mart, ozo story, Patna grocery, Aurangabad grocery, quick commerce India"
+        title={isSarthi ? "About Us | OzoSarthi - Verified Doctors & OPD Token Network" : "About Us | OZO Mart - 30-Minute Grocery Delivery Revolution"}
+        description={isSarthi
+          ? "Learn about OzoSarthi, our mission to connect patients across Bihar with NMC-verified specialist doctors, live OPD queue tokens, and video teleconsultations."
+          : "Learn about OZO Mart, our mission to deliver farm-fresh fruits, organic vegetables, and authentic Mithila delicacies to Patna and Aurangabad in 30 minutes."}
+        keywords={isSarthi
+          ? "about OzoSarthi, OzoSarthi healthcare, verified doctors Bihar, OPD token platform, Aurangabad healthcare"
+          : "about ozo mart, ozo story, Patna grocery, Aurangabad grocery, quick commerce India"}
         schema={aboutSchema}
       />
       {/* Back Button */}

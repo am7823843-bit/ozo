@@ -703,7 +703,7 @@ export default function AdminSmartSearch({
         {trimmed.length >= 2 && isSearchingDb && (
           <div className="px-4 py-3 flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />
-            <span>Searching products, orders, users &amp; OzoCare database...</span>
+            <span>Searching products, orders, users &amp; OzoSarthi database...</span>
           </div>
         )}
 

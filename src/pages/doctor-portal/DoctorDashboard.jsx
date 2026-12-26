@@ -466,7 +466,7 @@ export default function DoctorDashboard() {
         timing_slots
       })
       if (res) {
-        toast.success('Application submitted! Pending NMC verification by OzoCare Admin.')
+        toast.success('Application submitted! Pending NMC verification by OzoSarthi Admin.')
       }
     } finally {
       setIsOnboarding(false)
@@ -525,7 +525,7 @@ export default function DoctorDashboard() {
 
           <div className="flex items-center justify-center gap-2 mt-2.5 text-sm text-gray-500 dark:text-gray-400 font-medium">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
-            <span>Checking clinical authorization with OzoCare registry...</span>
+            <span>Checking clinical authorization with OzoSarthi registry...</span>
           </div>
 
           <div className="w-full h-1.5 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden mt-6">
@@ -744,7 +744,7 @@ export default function DoctorDashboard() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-display font-black text-xl text-gray-900 dark:text-white tracking-tight">OzoCare</span>
+                <span className="font-display font-black text-xl text-gray-900 dark:text-white tracking-tight">OzoSarthi</span>
                 <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
                   Doctor
                 </span>
@@ -857,7 +857,7 @@ export default function DoctorDashboard() {
             className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-400 transition-all text-sm font-bold"
           >
             <ExternalLink className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>OzoCare Patient View</span>
+            <span>OzoSarthi Patient View</span>
           </Link>
           <Link
             to="/"
@@ -975,7 +975,7 @@ export default function DoctorDashboard() {
                       Medical Council Verification Pending
                     </p>
                     <p className="text-sm text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                      OzoCare Admin is verifying your registration ({doctor?.council_registration_number || 'N/A'} • {doctor?.council_state || 'State Council'}) on NMC IMR. Your profile will go live to patients once approved.
+                      OzoSarthi Admin is verifying your registration ({doctor?.council_registration_number || 'N/A'} • {doctor?.council_state || 'State Council'}) on NMC IMR. Your profile will go live to patients once approved.
                     </p>
                     {doctor?.verification_notes && (
                       <p className="text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200 mt-1">

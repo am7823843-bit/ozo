@@ -1,5 +1,5 @@
 /**
- * Utility functions for OzoCare appointments:
+ * Utility functions for OzoSarthi appointments:
  * - Parsing dates and slot end times
  * - Determining whether an appointment / token is active, upcoming, or over (expired/past)
  */

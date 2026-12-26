@@ -1,60 +1,32 @@
 import { useEffect } from 'react';
+import { getBrandInfo, getBrandOrigin } from '../config/brandConfig';
 
-const SEO = ({ title, description, keywords, canonical, schema }) => {
+const SEO = ({
+  title,
+  description,
+  keywords,
+  canonical,
+  schema,
+  image,
+  type = 'website',
+  robots = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+  siteName,
+}) => {
   useEffect(() => {
+    const brand = getBrandInfo();
+    const brandOrigin = getBrandOrigin();
+
     // 1. Update document title
     if (title) {
       document.title = title;
     }
 
-    // 2. Update meta description
-    let metaDescription = document.querySelector('meta[name="description"]');
-    if (description) {
-      if (!metaDescription) {
-        metaDescription = document.createElement('meta');
-        metaDescription.setAttribute('name', 'description');
-        document.head.appendChild(metaDescription);
-      }
-      metaDescription.setAttribute('content', description);
-    }
-
-    // 3. Update meta keywords
-    let metaKeywords = document.querySelector('meta[name="keywords"]');
-    if (keywords) {
-      if (!metaKeywords) {
-        metaKeywords = document.createElement('meta');
-        metaKeywords.setAttribute('name', 'keywords');
-        document.head.appendChild(metaKeywords);
-      }
-      metaKeywords.setAttribute('content', keywords);
-    }
-
-    // 4. Update canonical link
-    let canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonical) {
-      if (!canonicalLink) {
-        canonicalLink = document.createElement('link');
-        canonicalLink.setAttribute('rel', 'canonical');
-        document.head.appendChild(canonicalLink);
-      }
-      canonicalLink.setAttribute('href', canonical);
-    } else {
-      // Default canonical to current URL
-      if (!canonicalLink) {
-        canonicalLink = document.createElement('link');
-        canonicalLink.setAttribute('rel', 'canonical');
-        document.head.appendChild(canonicalLink);
-      }
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
-
-    // 5. Update Open Graph and Twitter Meta Tags
-    const updateMeta = (propertyAttr, propertyVal, contentVal) => {
-      let element = document.querySelector(`meta[${propertyAttr}="${propertyVal}"]`);
+    const upsertMeta = (attr, attrVal, contentVal) => {
+      let element = document.querySelector(`meta[${attr}="${attrVal}"]`);
       if (contentVal) {
         if (!element) {
           element = document.createElement('meta');
-          element.setAttribute(propertyAttr, propertyVal);
+          element.setAttribute(attr, attrVal);
           document.head.appendChild(element);
         }
         element.setAttribute('content', contentVal);
@@ -63,29 +35,53 @@ const SEO = ({ title, description, keywords, canonical, schema }) => {
       }
     };
 
-    // Update OG & Twitter titles
-    if (title) {
-      updateMeta('property', 'og:title', title);
-      updateMeta('name', 'twitter:title', title);
-    }
-
-    // Update OG & Twitter descriptions
+    // 2. Update meta description, keywords, robots, theme-color
     if (description) {
-      updateMeta('property', 'og:description', description);
-      updateMeta('name', 'twitter:description', description);
+      upsertMeta('name', 'description', description);
+    }
+    if (keywords) {
+      upsertMeta('name', 'keywords', keywords);
+    }
+    if (robots) {
+      upsertMeta('name', 'robots', robots);
+    }
+    upsertMeta('name', 'theme-color', brand.themeColor);
+    upsertMeta('name', 'author', siteName || brand.name);
+
+    // 3. Update canonical link
+    let canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    const resolvedCanonical =
+      canonical ||
+      `${brandOrigin}${window.location.pathname === '/' ? '/' : window.location.pathname}`;
+    canonicalLink.setAttribute('href', resolvedCanonical);
+
+    // 4. Update Open Graph and Twitter Meta Tags
+    upsertMeta('property', 'og:type', type);
+    upsertMeta('property', 'og:site_name', siteName || brand.name);
+
+    if (title) {
+      upsertMeta('property', 'og:title', title);
+      upsertMeta('name', 'twitter:title', title);
     }
 
-    // Update OG URL & Twitter URL (critical for correct social share URL)
-    const currentUrl = window.location.origin + window.location.pathname;
-    updateMeta('property', 'og:url', currentUrl);
-    updateMeta('name', 'twitter:url', currentUrl);
+    if (description) {
+      upsertMeta('property', 'og:description', description);
+      upsertMeta('name', 'twitter:description', description);
+    }
 
-    // Update OG & Twitter images
-    const defaultImage = 'https://ozomart.store/android-chrome-512x512.png';
-    updateMeta('property', 'og:image', defaultImage);
-    updateMeta('name', 'twitter:image', defaultImage);
+    upsertMeta('property', 'og:url', resolvedCanonical);
+    upsertMeta('name', 'twitter:url', resolvedCanonical);
 
-    // 6. Update JSON-LD schema script
+    const resolvedImage = image || `${brandOrigin}/android-chrome-512x512.png`;
+    upsertMeta('property', 'og:image', resolvedImage);
+    upsertMeta('name', 'twitter:image', resolvedImage);
+
+    // 5. Update JSON-LD schema script
     let schemaScript = document.getElementById('ozo-page-schema');
     if (schema) {
       if (!schemaScript) {
@@ -100,13 +96,12 @@ const SEO = ({ title, description, keywords, canonical, schema }) => {
     }
 
     return () => {
-      // Clean up dynamic schema when unmounted to prevent pollution
       const currentSchemaScript = document.getElementById('ozo-page-schema');
       if (currentSchemaScript) {
         currentSchemaScript.remove();
       }
     };
-  }, [title, description, keywords, canonical, schema]);
+  }, [title, description, keywords, canonical, schema, image, type, robots, siteName]);
 
   return null;
 };

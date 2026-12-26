@@ -749,11 +749,11 @@ export default function CareManageAdmin() {
     },
     pharmacies: {
       title: 'Care Pharmacies & Chemist Licenses',
-      desc: 'Verify Form 20/21 drug licenses, registered pharmacists, and serviceable pincodes for OzoCare medicine delivery.'
+      desc: 'Verify Form 20/21 drug licenses, registered pharmacists, and serviceable pincodes for OzoSarthi medicine delivery.'
     },
     theme: {
       title: 'Care Theme & CSS Engine',
-      desc: 'Customize OzoCare theme colors and global CSS tokens across all patient and clinical care screens.'
+      desc: 'Customize OzoSarthi theme colors and global CSS tokens across all patient and clinical care screens.'
     },
     issues: {
       title: 'Care Patient Issues & Support Desk',
@@ -769,7 +769,7 @@ export default function CareManageAdmin() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-display font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-              OzoCare Healthcare Control Tower
+              OzoSarthi Healthcare Control Tower
             </span>
             <span className="text-xs font-sans font-bold text-gray-400">Database & Live Engine</span>
           </div>
@@ -879,10 +879,10 @@ export default function CareManageAdmin() {
               <div>
                 <h3 className="text-xl font-black text-gray-900 dark:text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-emerald-500" />
-                  <span>OzoCare Dynamic Theme & Color Presets</span>
+                  <span>OzoSarthi Dynamic Theme & Color Presets</span>
                 </h3>
                 <p className="text-xs sm:text-sm text-gray-400 mt-1">
-                  Changes save to Supabase <code className="font-mono text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">app_settings</code> and take effect immediately across all OzoCare screens.
+                  Changes save to Supabase <code className="font-mono text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">app_settings</code> and take effect immediately across all OzoSarthi screens.
                 </p>
               </div>
 
@@ -1134,7 +1134,7 @@ export default function CareManageAdmin() {
               </h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
                 {doctors.length === 0
-                  ? 'Onboard genuine verified doctors to display on OzoCare.'
+                  ? 'Onboard genuine verified doctors to display on OzoSarthi.'
                   : 'Try changing the filter or search query.'}
               </p>
               {doctors.length === 0 && (
@@ -1595,7 +1595,7 @@ export default function CareManageAdmin() {
             <div className="space-y-3">
               {filteredCareIssues.map((ticket) => {
                 const linkedApt = getAppointmentForTicket(ticket)
-                const customerName = ticket.users?.full_name || ticket.patient_name || linkedApt?.patient_name || 'OzoCare Patient'
+                const customerName = ticket.users?.full_name || ticket.patient_name || linkedApt?.patient_name || 'OzoSarthi Patient'
                 const customerContact = ticket.patient_phone || linkedApt?.patient_phone || ticket.users?.phone || ticket.users?.email || ''
 
                 return (
@@ -2817,7 +2817,7 @@ export default function CareManageAdmin() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-black text-gray-900 dark:text-white block">
-                      OzoCare Clinic Pro Subscription (Call, Address, Maps &amp; Priority)
+                      OzoSarthi Clinic Pro Subscription (Call, Address, Maps &amp; Priority)
                     </span>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400">
                       {editingDoctor.reception_desk_expires_at && new Date(editingDoctor.reception_desk_expires_at).getTime() > Date.now()

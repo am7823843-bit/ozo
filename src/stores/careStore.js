@@ -90,7 +90,7 @@ export const useCareStore = create((set, get) => ({
         return theme
       }
     } catch (err) {
-      console.warn('[OzoCare] Failed to fetch theme from DB, using cache/default:', err)
+      console.warn('[OzoSarthi] Failed to fetch theme from DB, using cache/default:', err)
     } finally {
       set({ isThemeLoading: false })
       get().applyThemeVariables(get().themeConfig)
@@ -105,7 +105,7 @@ export const useCareStore = create((set, get) => ({
         .upsert({
           key: 'care_theme_config',
           value: newThemeConfig,
-          description: 'Dynamic Theme & Color configuration for OzoCare vertical',
+          description: 'Dynamic Theme & Color configuration for OzoSarthi vertical',
           updated_at: new Date().toISOString()
         })
 
@@ -114,10 +114,10 @@ export const useCareStore = create((set, get) => ({
       set({ themeConfig: newThemeConfig })
       localStorage.setItem('ozo_care_theme', JSON.stringify(newThemeConfig))
       get().applyThemeVariables(newThemeConfig)
-      toast.success('OzoCare theme updated & applied globally!')
+      toast.success('OzoSarthi theme updated & applied globally!')
       return true
     } catch (err) {
-      console.error('[OzoCare] Update theme error:', err)
+      console.error('[OzoSarthi] Update theme error:', err)
       toast.error('Failed to save theme: ' + (err.message || 'Error'))
       return false
     }
@@ -176,7 +176,7 @@ export const useCareStore = create((set, get) => ({
       set({ doctors: data || [], clinicProFeatures: proFeat })
       return data || []
     } catch (err) {
-      console.error('[OzoCare] Error fetching doctors:', err)
+      console.error('[OzoSarthi] Error fetching doctors:', err)
       toast.error('Failed to load doctors')
       return []
     } finally {
@@ -205,7 +205,7 @@ export const useCareStore = create((set, get) => ({
       if (error) throw error
       return data
     } catch (err) {
-      console.error('[OzoCare] Error fetching doctor detail:', err)
+      console.error('[OzoSarthi] Error fetching doctor detail:', err)
       return null
     }
   },
@@ -223,7 +223,7 @@ export const useCareStore = create((set, get) => ({
       if (error) throw error
       return data || []
     } catch (err) {
-      console.warn('[OzoCare] Error fetching doctor reviews:', err)
+      console.warn('[OzoSarthi] Error fetching doctor reviews:', err)
       return []
     }
   },
@@ -239,7 +239,7 @@ export const useCareStore = create((set, get) => ({
       if (error) throw error
       return { success: true, data }
     } catch (err) {
-      console.error('[OzoCare] Error submitting review:', err)
+      console.error('[OzoSarthi] Error submitting review:', err)
       return { success: false, error: err.message || 'Failed to submit review' }
     }
   },
@@ -263,7 +263,7 @@ export const useCareStore = create((set, get) => ({
         }
       }
     } catch (err) {
-      console.warn('[OzoCare] Error marking review helpful:', err)
+      console.warn('[OzoSarthi] Error marking review helpful:', err)
     }
   },
 
@@ -329,7 +329,7 @@ export const useCareStore = create((set, get) => ({
         bookedSlots
       }
     } catch (err) {
-      console.warn('[OzoCare] Error fetching session queue stats:', err)
+      console.warn('[OzoSarthi] Error fetching session queue stats:', err)
       return { morningBooked: 0, eveningBooked: 0, nextTokenNumber: 1, bookedSlots: [] }
     }
   },
@@ -362,7 +362,7 @@ export const useCareStore = create((set, get) => ({
         clinic_pro_features: proFeat
       }
     } catch (err) {
-      console.warn('[OzoCare] Failed to load care payment config:', err)
+      console.warn('[OzoSarthi] Failed to load care payment config:', err)
       return {
         online_payment_enabled: false,
         cashfree_enabled: false,
@@ -397,7 +397,7 @@ export const useCareStore = create((set, get) => ({
         uploaded_at: new Date().toISOString()
       }
     } catch (err) {
-      console.error('[OzoCare] Error uploading document:', err)
+      console.error('[OzoSarthi] Error uploading document:', err)
       throw err
     }
   },
@@ -457,7 +457,7 @@ export const useCareStore = create((set, get) => ({
       }
       return data
     } catch (err) {
-      console.error('[OzoCare] Error booking appointment:', err)
+      console.error('[OzoSarthi] Error booking appointment:', err)
       toast.error('Booking failed: ' + (err.message || 'Try again'))
       return null
     }
@@ -486,7 +486,7 @@ export const useCareStore = create((set, get) => ({
       set({ myAppointments: data || [] })
       return data || []
     } catch (err) {
-      console.error('[OzoCare] Error fetching patient appointments:', err)
+      console.error('[OzoSarthi] Error fetching patient appointments:', err)
       return []
     } finally {
       set({ isLoadingAppointments: false })
@@ -551,7 +551,7 @@ export const useCareStore = create((set, get) => ({
       set({ myPrescriptions: data || [] })
       return data || []
     } catch (err) {
-      console.error('[OzoCare] Error fetching prescriptions:', err)
+      console.error('[OzoSarthi] Error fetching prescriptions:', err)
       return []
     } finally {
       set({ isLoadingPrescriptions: false })
@@ -576,7 +576,7 @@ export const useCareStore = create((set, get) => ({
       set({ pharmacies: data || [] })
       return data || []
     } catch (err) {
-      console.error('[OzoCare] Error loading pharmacies:', err)
+      console.error('[OzoSarthi] Error loading pharmacies:', err)
       return []
     } finally {
       set({ isLoadingPharmacies: false })
@@ -620,7 +620,7 @@ export const useCareStore = create((set, get) => ({
         reader.readAsDataURL(file)
       })
     } catch (err) {
-      console.warn('[OzoCare] Prescription upload fallback:', err)
+      console.warn('[OzoSarthi] Prescription upload fallback:', err)
       return null
     }
   },
@@ -648,7 +648,7 @@ export const useCareStore = create((set, get) => ({
       toast.success(`Medicine Order #${orderNumber} sent to ${data.care_pharmacies?.store_name || 'Local Chemist'}!`)
       return data
     } catch (err) {
-      console.error('[OzoCare] Error creating medicine order:', err)
+      console.error('[OzoSarthi] Error creating medicine order:', err)
       toast.error('Failed to submit medicine order: ' + (err.message || 'Error'))
       return null
     }
@@ -668,7 +668,7 @@ export const useCareStore = create((set, get) => ({
       set({ myMedicineOrders: data || [] })
       return data || []
     } catch (err) {
-      console.error('[OzoCare] Error fetching medicine orders:', err)
+      console.error('[OzoSarthi] Error fetching medicine orders:', err)
       return []
     } finally {
       set({ isLoadingMedicineOrders: false })

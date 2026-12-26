@@ -5,6 +5,7 @@ import { ShoppingBag, Wrench, Stethoscope } from 'lucide-react'
 import OzoLogo from './OzoLogo'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { useCartStore } from '../stores/cartStore'
+import { isSarthiHost, getCareHomePath, MART_ORIGIN } from '../config/brandConfig'
 
 export default function VerticalDropdownHeader({ fullWidth = false, showLogo = true }) {
   const { currentMode, setMode } = useServiceModeStore()
@@ -12,23 +13,30 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
   const navigate = useNavigate()
   const location = useLocation()
 
+  const isSarthi = isSarthiHost()
   const isServicesEnabled = servicesConfig?.enabled !== false && servicesConfig?.show_in_app !== false
 
-  // Detect current active vertical mode based on path or store
-  const isCare = location.pathname.startsWith('/care') || currentMode === 'care'
+  // Detect current active vertical mode based on path, host, or store
+  const isCare =
+    (isSarthi && !location.pathname.startsWith('/product') && !location.pathname.startsWith('/category') && !location.pathname.startsWith('/cart') && !location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/services')) ||
+    location.pathname.startsWith('/care') ||
+    location.pathname.startsWith('/doctors') ||
+    location.pathname.startsWith('/book') ||
+    location.pathname.startsWith('/appointments') ||
+    currentMode === 'care'
   const isServices = !isCare && isServicesEnabled && (location.pathname.startsWith('/services') || currentMode === 'services')
   const activeMode = isCare ? 'care' : isServices ? 'services' : 'mart'
 
   // Sync mode with route if user navigated directly via URL
   useEffect(() => {
-    if (location.pathname.startsWith('/care') && currentMode !== 'care') {
-      setMode('care')
+    if ((isSarthi && location.pathname === '/') || location.pathname.startsWith('/care') || location.pathname.startsWith('/doctors') || location.pathname.startsWith('/appointments')) {
+      if (currentMode !== 'care') setMode('care')
     } else if (location.pathname.startsWith('/services') && currentMode !== 'services' && isServicesEnabled) {
       setMode('services')
-    } else if ((location.pathname === '/' || location.pathname.startsWith('/product') || location.pathname.startsWith('/category') || location.pathname.startsWith('/cart') || location.pathname.startsWith('/checkout')) && currentMode !== 'mart') {
+    } else if (((!isSarthi && location.pathname === '/') || location.pathname.startsWith('/product') || location.pathname.startsWith('/category') || location.pathname.startsWith('/cart') || location.pathname.startsWith('/checkout')) && currentMode !== 'mart') {
       setMode('mart')
     }
-  }, [location.pathname, currentMode, setMode, isServicesEnabled])
+  }, [location.pathname, currentMode, setMode, isServicesEnabled, isSarthi])
 
   // If services are disabled globally and user is on services mode, switch to mart
   useEffect(() => {
@@ -41,11 +49,19 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
     if (mode === 'services' && !isServicesEnabled) return
     setMode(mode)
     if (mode === 'mart') {
+      if (isSarthi) {
+        window.location.href = `${MART_ORIGIN}/`
+        return
+      }
       navigate('/')
     } else if (mode === 'services') {
+      if (isSarthi) {
+        window.location.href = `${MART_ORIGIN}/services`
+        return
+      }
       navigate('/services')
     } else if (mode === 'care') {
-      navigate('/care')
+      navigate(getCareHomePath())
     }
   }
 
@@ -66,8 +82,8 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
     }] : []),
     {
       id: 'care',
-      suffix: 'care',
-      label: 'Switch to OZO Care',
+      suffix: 'sarthi',
+      label: 'Switch to OzoSarthi',
       icon: Stethoscope,
       gradient: 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 shadow-emerald-500/30'
     }

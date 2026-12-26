@@ -755,7 +755,7 @@ const Messages = () => {
                                 <span>{t.users?.full_name || t.patient_name || 'Ozo Customer'}</span>
                                 {(t.care_appointment_id || t.subject?.startsWith('Care Consultation')) && (
                                   <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[9px] font-black uppercase">
-                                    OzoCare
+                                    OzoSarthi
                                   </span>
                                 )}
                               </div>

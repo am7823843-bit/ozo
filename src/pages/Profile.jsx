@@ -312,7 +312,7 @@ const Profile = () => {
                   Active Vertical Mode
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-white mt-0.5">
-                  {isCare ? 'OZO Care (Doctors & Instant Pharmacy)' : isServices ? 'OZO Services (Doorstep Local Experts)' : 'OZO Mart (Grocery & Essentials)'}
+                  {isCare ? 'OzoSarthi (Doctors & Instant Pharmacy)' : isServices ? 'OZO Services (Doorstep Local Experts)' : 'OZO Mart (Grocery & Essentials)'}
                 </h3>
                 <p className="text-xs text-gray-400 mt-1">
                   {isCare 
@@ -332,13 +332,13 @@ const Profile = () => {
                   } else {
                     navigate('/care')
                   }
-                  toast.success(`Switched to ${nextMode === 'mart' ? 'OZO Mart' : 'OZO Care'}`)
+                  toast.success(`Switched to ${nextMode === 'mart' ? 'OZO Mart' : 'OzoSarthi'}`)
                 }}
                 className={`px-5 py-2.5 rounded-2xl text-xs font-black shadow-md transition-all hover:scale-105 active:scale-95 flex-shrink-0 ${
                   isCare ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white' : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white'
                 }`}
               >
-                Switch to {isCare ? 'OZO Mart' : 'OZO Care'} &rarr;
+                Switch to {isCare ? 'OZO Mart' : 'OzoSarthi'} &rarr;
               </button>
             </div>
 
@@ -381,7 +381,7 @@ const Profile = () => {
             <div className="space-y-4 pt-2">
               <h2 className="text-lg sm:text-xl font-black flex items-center gap-3 text-gray-900 dark:text-white leading-snug">
                 <span className={`w-1.5 h-6 ${isCare ? 'bg-emerald-500' : isServices ? 'bg-sky-500' : 'bg-ozo-red'} rounded-full animate-pulse`} />
-                {isCare ? 'OzoCare Healthcare Portals' : isServices ? 'OZO Services Portals' : (isCustomerOnly ? 'Earn with OZO Mart' : 'OZO Mart Portals')}
+                {isCare ? 'OzoSarthi Healthcare Portals' : isServices ? 'OZO Services Portals' : (isCustomerOnly ? 'Earn with OZO Mart' : 'OZO Mart Portals')}
               </h2>
               <div className="flex flex-col gap-4">
                 {isCityManager && (

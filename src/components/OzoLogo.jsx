@@ -45,7 +45,7 @@ export default function OzoLogo({
       >
         <img
           src="/images/logo_transparent.png"
-          alt="OZO Logo"
+          alt={verticalMode === 'care' ? 'OzoSarthi Logo' : 'OZO Logo'}
           className="w-full h-full object-contain flex-shrink-0"
           style={{
             filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
@@ -65,7 +65,7 @@ export default function OzoLogo({
               style={{ fontFamily: "'Dancing Script', cursive" }} 
               className="text-emerald-600 dark:text-emerald-400 font-bold text-[0.95em] tracking-wide normal-case translate-y-[-1px] select-none"
             >
-              care
+              sarthi
             </span>
           ) : verticalMode === 'services' ? (
             <span 

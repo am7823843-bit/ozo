@@ -714,6 +714,8 @@ export const useAuthStore = create(
                   event.origin === window.location.origin ||
                   event.origin === 'https://ozomart.store' ||
                   event.origin === 'https://www.ozomart.store' ||
+                  event.origin === 'https://ozosarthi.online' ||
+                  event.origin === 'https://www.ozosarthi.online' ||
                   event.origin.includes('localhost') ||
                   event.origin.includes('127.0.0.1')
 

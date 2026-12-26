@@ -23,8 +23,10 @@ import {
 import SEO from '../components/SEO'
 import { useCartStore } from '../stores/cartStore'
 import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
+import { isSarthiHost } from '../config/brandConfig'
 
 const TermsOfService = () => {
+  const isSarthi = isSarthiHost()
   const lastUpdated = 'January 2025'
   const [activeSection, setActiveSection] = useState('info')
   const contactConfig = useCartStore(state => state.contactConfig)
@@ -93,9 +95,13 @@ const TermsOfService = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300">
       <SEO
-        title="Terms of Service | OZO Mart"
-        description="Read OZO Mart's Terms of Service. Learn about our policies on orders, cancellations, refunds, user conduct, and legal terms for grocery delivery in Aurangabad and Patna, Bihar."
-        keywords="OZO Mart terms, terms of service grocery, OZO delivery policy, refund policy, cancellation policy Bihar"
+        title={isSarthi ? "Terms of Service | OzoSarthi" : "Terms of Service | OZO Mart"}
+        description={isSarthi
+          ? "Read OzoSarthi's Terms of Healthcare Service, telemedicine intermediary disclosures, OPD token rules, and legal terms."
+          : "Read OZO Mart's Terms of Service. Learn about our policies on orders, cancellations, refunds, user conduct, and legal terms for grocery delivery in Aurangabad and Patna, Bihar."}
+        keywords={isSarthi
+          ? "OzoSarthi terms of service, telemedicine guidelines, healthcare intermediary terms"
+          : "OZO Mart terms, terms of service grocery, OZO delivery policy, refund policy, cancellation policy Bihar"}
       />
       {/* Header */}
       <div className="bg-white dark:bg-[#0d0d0d] pt-24 pb-32 border-b border-gray-100 dark:border-white/5 relative overflow-hidden">

@@ -279,7 +279,7 @@ export default function DoctorEarningsView({
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `ozocare-earnings-${filterPeriod}-${todayStr}.csv`
+    a.download = `ozosarthi-earnings-${filterPeriod}-${todayStr}.csv`
     a.click()
     URL.revokeObjectURL(url)
     toast.success('Statement downloaded!')
@@ -419,7 +419,7 @@ export default function DoctorEarningsView({
         <div className="bg-white dark:bg-[#141416] p-5 rounded-2xl border border-gray-200/80 dark:border-white/[0.07] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-              Due from OzoCare
+              Due from OzoSarthi
             </span>
             <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-400 flex items-center justify-center">
               <Wallet size={17} />
@@ -477,7 +477,7 @@ export default function DoctorEarningsView({
         <div className="p-4 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <input
             type="text"
-            placeholder="Optional note for OzoCare payout..."
+            placeholder="Optional note for OzoSarthi payout..."
             value={payoutRequestNote}
             onChange={(e) => setPayoutRequestNote(e.target.value)}
             className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-black/30 border border-gray-200 dark:border-white/10 text-sm text-gray-900 dark:text-white outline-none focus:border-emerald-500"
@@ -790,7 +790,7 @@ export default function DoctorEarningsView({
                 <Receipt className="w-8 h-8 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
                 <p className="text-sm font-bold text-gray-700 dark:text-gray-300">No bank payouts received yet</p>
                 <p className="text-xs text-gray-400 mt-1">
-                  Settled UPI / Bank transfers from OzoCare Admin appear here with UTR numbers.
+                  Settled UPI / Bank transfers from OzoSarthi Admin appear here with UTR numbers.
                 </p>
               </div>
             ) : (

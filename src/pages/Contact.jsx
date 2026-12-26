@@ -15,30 +15,34 @@ import toast from 'react-hot-toast'
 import SEO from '../components/SEO'
 import { useCartStore } from '../stores/cartStore'
 import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
+import { isSarthiHost, SARTHI_ORIGIN } from '../config/brandConfig'
 
 const Contact = () => {
   const navigate = useNavigate()
+  const isSarthi = isSarthiHost()
   const contactConfig = useCartStore(state => state.contactConfig)
-  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const { carePhone, careEmail, grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const activePhone = isSarthi ? carePhone : grievancePhone
+  const activeEmail = isSarthi ? careEmail : grievanceEmail
   const contactSchema = useMemo(() => ({
     "@context": "https://schema.org",
     "@type": "ContactPage",
     "mainEntity": {
-      "@type": "Organization",
-      "name": "OZO Mart",
-      "alternateName": ["OZO", "Ozo Mart", "OZO Delivery"],
-      "url": "https://ozomart.store",
+      "@type": isSarthi ? "MedicalOrganization" : "Organization",
+      "name": isSarthi ? "OzoSarthi" : "OZO Mart",
+      "alternateName": isSarthi ? ["OzoSarthi", "OZO Sarthi"] : ["OZO", "Ozo Mart", "OZO Delivery"],
+      "url": isSarthi ? SARTHI_ORIGIN : "https://ozomart.store",
       "contactPoint": {
         "@type": "ContactPoint",
-        "telephone": grievancePhone,
+        "telephone": activePhone,
         "contactType": "customer service",
-        "email": grievanceEmail,
+        "email": activeEmail,
         "contactOption": "TollFree",
         "areaServed": "IN",
         "availableLanguage": ["English", "Hindi"]
       }
     }
-  }), [grievancePhone, grievanceEmail]);
+  }), [isSarthi, activePhone, activeEmail]);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -79,21 +83,21 @@ const Contact = () => {
   const contactMethods = [
     { 
       title: 'Email Us', 
-      value: grievanceEmail, 
+      value: activeEmail, 
       desc: 'Get a response within 2 hours',
       icon: Mail, 
       color: 'text-blue-500', 
       bgColor: 'bg-blue-50 dark:bg-blue-500/10',
-      action: () => window.open(toMailComposeHref(grievanceEmail), '_blank', 'noopener,noreferrer')
+      action: () => window.open(toMailComposeHref(activeEmail), '_blank', 'noopener,noreferrer')
     },
     { 
       title: 'Call Us', 
-      value: grievancePhone, 
+      value: activePhone, 
       desc: 'Mon-Sun, 24 Hours',
       icon: Phone, 
       color: 'text-ozo-green', 
       bgColor: 'bg-green-50 dark:bg-ozo-green/10',
-      action: () => { window.location.href = toTelHref(grievancePhone) }
+      action: () => { window.location.href = toTelHref(activePhone) }
     },
     { 
       title: 'Live Chat', 
@@ -109,9 +113,13 @@ const Contact = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300">
       <SEO 
-        title="Contact Us | OZO Mart - 24/7 Customer Care Helpline"
-        description="Contact OZO Mart customer support. Connect via live chat, call our customer care helpline, or send a message for quick assistance with orders, refunds, and partner enquiries."
-        keywords="contact ozo mart, ozo customer care number, ozo support email, contact ozo delivery, Patna, Aurangabad"
+        title={isSarthi ? "Contact Us | OzoSarthi - Patient & Doctor Support Helpline" : "Contact Us | OZO Mart - 24/7 Customer Care Helpline"}
+        description={isSarthi
+          ? "Contact OzoSarthi healthcare support for help with OPD tokens, doctor onboarding, clinic partnerships, and patient queries."
+          : "Contact OZO Mart customer support. Connect via live chat, call our customer care helpline, or send a message for quick assistance with orders, refunds, and partner enquiries."}
+        keywords={isSarthi
+          ? "contact OzoSarthi, OzoSarthi helpline, OzoSarthi support email, doctor registration Bihar, Aurangabad"
+          : "contact ozo mart, ozo customer care number, ozo support email, contact ozo delivery, Patna, Aurangabad"}
         schema={contactSchema}
       />
       {/* Header */}

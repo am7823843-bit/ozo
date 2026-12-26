@@ -525,7 +525,7 @@ export default function CareEarningsAdmin() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `ozocare-earnings-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `ozosarthi-earnings-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -536,7 +536,7 @@ export default function CareEarningsAdmin() {
       <div className="rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            OzoCare Finance
+            OzoSarthi Finance
           </span>
           <h1 className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-teal-400 mt-0.5 flex items-center gap-2">
             <span>Care Earnings &amp; Payables</span>
@@ -1138,7 +1138,7 @@ export default function CareEarningsAdmin() {
               <div className="p-3 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10">
                 <span className="text-[10px] font-bold uppercase text-gray-400 block">Recipient</span>
                 <span className="font-bold text-gray-900 dark:text-white block mt-0.5">{selectedRecord.recipientName}</span>
-                <span className="text-gray-500 block mt-0.5">{selectedRecord.recipientSub || 'OzoCare'}</span>
+                <span className="text-gray-500 block mt-0.5">{selectedRecord.recipientSub || 'OzoSarthi'}</span>
               </div>
 
               <div className="p-3 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10">

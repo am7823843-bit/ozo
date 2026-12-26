@@ -14,6 +14,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { useCartStore } from '../../stores/cartStore'
 import { resolveContactInfo } from '../../config/contactDefaults'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import SEO from '../../components/SEO'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
 import {
@@ -373,6 +374,12 @@ Details: ${issueDetails.trim()}`
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white pb-28 sm:pb-16 font-sans">
+      <SEO
+        title={`Appointment Token #${appointment.token_number || ''} | OzoSarthi`}
+        description="View OPD appointment token status and digital prescription on OzoSarthi."
+        robots="noindex, nofollow"
+        siteName="OzoSarthi"
+      />
       {/* Sticky Top Action Bar */}
       <div className="sticky top-0 z-30 bg-white/85 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-4xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2">
@@ -1012,7 +1019,7 @@ Details: ${issueDetails.trim()}`
               )}
               <div>
                 <h3 className="text-sm font-extrabold text-gray-900 uppercase">
-                  {doctor?.clinic_name || 'OzoCare Health Partner Clinic'}
+                  {doctor?.clinic_name || 'OzoSarthi Health Partner Clinic'}
                 </h3>
                 <p className="text-[11px] text-gray-600 max-w-[240px] leading-tight mt-0.5">
                   {doctor?.clinic_address || doctor?.city || 'Aurangabad, Bihar'}
@@ -1133,7 +1140,7 @@ Details: ${issueDetails.trim()}`
               {doctor?.id && hasActiveReceptionSubscription(doctor) && (
                 <div className="text-center border border-gray-200 rounded p-1.5 bg-white">
                   <QRCode
-                    value={`https://ozomart.store/care/doctor/${doctor.id}`}
+                    value={`https://ozosarthi.online/care/doctor/${doctor.id}`}
                     size={54}
                   />
                   <span className="block text-[8px] font-bold text-gray-500 mt-0.5 uppercase">
@@ -1152,8 +1159,8 @@ Details: ${issueDetails.trim()}`
           </div>
 
           <div className="border-t border-gray-200 pt-2 flex justify-between items-center text-[9px] text-gray-400">
-            <span>Generated via OzoCare Digital Health Platform • ozomart.store</span>
-            {CARE_MEDICINES_ENABLED && <span>1-Click Medicine Delivery: www.ozomart.store/care/order-medicines</span>}
+            <span>Generated via OzoSarthi Digital Health Platform • ozosarthi.online</span>
+            {CARE_MEDICINES_ENABLED && <span>1-Click Medicine Delivery: ozosarthi.online/care/order-medicines</span>}
           </div>
         </div>,
         document.body
@@ -1164,7 +1171,7 @@ Details: ${issueDetails.trim()}`
         <div id="print-token-container" className="hidden print:block bg-white text-gray-900 p-8 font-sans max-w-[800px] mx-auto">
           <div className="flex justify-between items-center border-b-2 border-emerald-700 pb-4 mb-6">
             <div>
-              <h2 className="text-2xl font-black text-emerald-900 tracking-tight">OzoCare OPD TOKEN SLIP</h2>
+              <h2 className="text-2xl font-black text-emerald-900 tracking-tight">OzoSarthi OPD TOKEN SLIP</h2>
               <p className="text-xs text-gray-500 font-semibold uppercase">Appointment &amp; Clinic Queue Pass</p>
             </div>
             <div className="text-right">
@@ -1184,7 +1191,7 @@ Details: ${issueDetails.trim()}`
 
             <div>
               <span className="text-gray-500 block uppercase font-bold text-[10px]">Clinic &amp; Location</span>
-              <strong className="text-gray-900">{doctor?.clinic_name || 'OzoCare Partner Clinic'}</strong>
+              <strong className="text-gray-900">{doctor?.clinic_name || 'OzoSarthi Partner Clinic'}</strong>
               <p className="text-gray-600 mt-0.5">{doctor?.clinic_address || 'Aurangabad, Bihar'}</p>
             </div>
 
@@ -1217,13 +1224,13 @@ Details: ${issueDetails.trim()}`
             <ul className="list-disc list-inside space-y-1 text-gray-600">
               <li>Please be ready during your chosen OPD session: <strong>{appointment.time_slot}</strong> (patients are seen in serial Queue Token order).</li>
               <li>Present this token slip or show Queue Token <strong>#{appointment.token_number}</strong> at the clinic reception / video call.</li>
-              <li>Digital prescription (Rx) will be available in your OzoCare account immediately after consultation.</li>
+              <li>Digital prescription (Rx) will be available in your OzoSarthi account immediately after consultation.</li>
             </ul>
           </div>
 
           <div className="border-t border-gray-200 pt-3 flex justify-between items-center text-[10px] text-gray-400">
-            <span>OzoCare Digital Health Platform • Direct Clinic Tokens</span>
-            <span>Helpline: {carePhone} • ozomart.store/care</span>
+            <span>OzoSarthi Digital Health Platform • Direct Clinic Tokens</span>
+            <span>Helpline: {carePhone} • ozosarthi.online</span>
           </div>
         </div>,
         document.body

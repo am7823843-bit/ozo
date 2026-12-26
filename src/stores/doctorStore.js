@@ -627,7 +627,7 @@ export const useDoctorStore = create((set, get) => ({
             ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
             : state.subscriptionHistory
         }))
-        toast.success('OzoCare Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
+        toast.success('OzoSarthi Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
         return true
       }
 
@@ -638,7 +638,7 @@ export const useDoctorStore = create((set, get) => ({
             key: orderData.key_id,
             amount: Math.round(Number(orderData.amount) * 100),
             currency: 'INR',
-            name: 'OzoCare Partner Billing',
+            name: 'OzoSarthi Partner Billing',
             description: `${orderData.plan?.name || 'Reception Desk'} (${orderData.plan?.duration_days || 30} Days)`,
             order_id: orderData.razorpay_order_id,
             prefill: {
@@ -671,7 +671,7 @@ export const useDoctorStore = create((set, get) => ({
                     ? [vData.subscription, ...state.subscriptionHistory.filter((s) => s.id !== vData.subscription.id)]
                     : state.subscriptionHistory
                 }))
-                toast.success('OzoCare Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
+                toast.success('OzoSarthi Clinic Pro activated! In-Clinic OPD & Pro features are now live.')
                 resolve(true)
               } catch (err) {
                 toast.error(err.message || 'Verification failed')
@@ -766,7 +766,7 @@ export const useDoctorStore = create((set, get) => ({
         p_doctor_note: note?.trim() || null
       })
       if (error) throw error
-      toast.success('Payout request sent to OzoCare Admin!')
+      toast.success('Payout request sent to OzoSarthi Admin!')
       await get().fetchPayoutData()
       return true
     } catch (err) {

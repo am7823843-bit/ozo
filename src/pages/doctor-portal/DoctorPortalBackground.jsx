@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 
 /**
- * High-performance, responsive dual-theme background for OzoCare Doctor Portal
+ * High-performance, responsive dual-theme background for OzoSarthi Doctor Portal
  * Features:
  * - Native Light & Dark Mode 3D medical clinical illustrations
  * - Seamless Light Mode (fresh 3D clinic desk & stethoscope) and Dark Mode (sleek neon medical tablet & monitoring)
@@ -16,7 +16,7 @@ export default function DoctorPortalBackground() {
       <picture className="dark:hidden">
         <img
           src="/images/care/doctor-bg-light.jpg"
-          alt="OzoCare Clinical Background Light"
+          alt="OzoSarthi Clinical Background Light"
           loading="eager"
           decoding="async"
           fetchPriority="high"
@@ -31,7 +31,7 @@ export default function DoctorPortalBackground() {
       <picture className="hidden dark:block">
         <img
           src="/images/care/doctor-bg-dark.jpg"
-          alt="OzoCare Clinical Background Dark"
+          alt="OzoSarthi Clinical Background Dark"
           loading="eager"
           decoding="async"
           fetchPriority="high"

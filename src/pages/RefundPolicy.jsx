@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion'
 import { RefreshCw, ShieldAlert, DollarSign, Clock } from 'lucide-react'
 import SEO from '../components/SEO'
+import { isSarthiHost } from '../config/brandConfig'
 
 const RefundPolicy = () => {
+  const isSarthi = isSarthiHost()
   const lastUpdated = 'June 14, 2026'
 
   const sections = [
@@ -32,9 +34,13 @@ const RefundPolicy = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300">
       <SEO
-        title="Refund Policy | OZO Mart"
-        description="OZO Mart's refund and return policy for fresh groceries. Understand how to report issues within 15 minutes of delivery and get refunds for wrong, damaged, or missing items."
-        keywords="OZO Mart refund, grocery refund policy, return policy OZO, damaged item refund Bihar"
+        title={isSarthi ? "Refund & Cancellation Policy | OzoSarthi" : "Refund Policy | OZO Mart"}
+        description={isSarthi
+          ? "OzoSarthi's refund and cancellation policy for OPD token bookings and online video consultations."
+          : "OZO Mart's refund and return policy for fresh groceries. Understand how to report issues within 15 minutes of delivery and get refunds for wrong, damaged, or missing items."}
+        keywords={isSarthi
+          ? "OzoSarthi refund policy, appointment cancellation policy, teleconsultation refund"
+          : "OZO Mart refund, grocery refund policy, return policy OZO, damaged item refund Bihar"}
       />
       {/* Header */}
       <div className="bg-white dark:bg-[#0d0d0d] pt-24 pb-32 border-b border-gray-100 dark:border-white/5 relative overflow-hidden">

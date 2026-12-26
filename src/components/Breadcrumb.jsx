@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Home, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getBrandOrigin } from '../config/brandConfig';
 
 /**
  * Premium SEO-Optimized Breadcrumb Component for Ozo Mart
@@ -29,8 +30,8 @@ const Breadcrumb = ({
     if (!items || items.length === 0) return;
 
     // Generate JSON-LD schema dynamically
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ozomart.store';
-    const href = typeof window !== 'undefined' ? window.location.href : 'https://ozomart.store';
+    const origin = typeof window !== 'undefined' ? window.location.origin : getBrandOrigin();
+    const href = typeof window !== 'undefined' ? window.location.href : getBrandOrigin();
 
     const breadcrumbSchema = {
       "@context": "https://schema.org",

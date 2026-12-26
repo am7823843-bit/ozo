@@ -1,8 +1,9 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase, getActiveCities } from './_supabase.js';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
+import { isSarthiRequest, SARTHI_ORIGIN, MART_ORIGIN } from './_brand.js';
 
-const DOMAIN = 'https://www.ozomart.store';
+const DOMAIN = MART_ORIGIN;
 const CHUNK_SIZE = 35000;
 
 /**
@@ -60,28 +61,42 @@ export function toDbCitySlug(canonicalSlug: string): string {
  * 1. Child Static Sitemap: Low-volatility brand & legal routes.
  * Strips <priority> and <changefreq>. Uses stable content modification dates.
  */
-export function getStaticSitemapXml(): { xml: string; latestMod: string } {
-  const staticPages = [
-    { loc: `${DOMAIN}/`, lastmod: '2026-10-25' },
-    { loc: `${DOMAIN}/products`, lastmod: '2026-10-25' },
-    { loc: `${DOMAIN}/categories`, lastmod: '2026-10-25' },
-    { loc: `${DOMAIN}/offers`, lastmod: '2026-10-25' },
-    { loc: `${DOMAIN}/services`, lastmod: '2026-10-25' },
-    { loc: `${DOMAIN}/about`, lastmod: '2026-10-20' },
-    { loc: `${DOMAIN}/help`, lastmod: '2026-10-20' },
-    { loc: `${DOMAIN}/contact`, lastmod: '2026-10-20' },
-    { loc: `${DOMAIN}/careers`, lastmod: '2026-10-15' },
-    { loc: `${DOMAIN}/blog`, lastmod: '2026-10-28' },
-    { loc: `${DOMAIN}/press`, lastmod: '2026-10-15' },
-    { loc: `${DOMAIN}/developer`, lastmod: '2026-10-15' },
-    { loc: `${DOMAIN}/privacy`, lastmod: '2026-10-10' },
-    { loc: `${DOMAIN}/terms`, lastmod: '2026-10-10' },
-    { loc: `${DOMAIN}/cookies`, lastmod: '2026-10-10' },
-    { loc: `${DOMAIN}/shipping`, lastmod: '2026-10-10' },
-    { loc: `${DOMAIN}/refund-policy`, lastmod: '2026-10-10' },
-  ];
+export function getStaticSitemapXml(isSarthi = false): { xml: string; latestMod: string } {
+  const baseDomain = isSarthi ? SARTHI_ORIGIN : DOMAIN;
+  const staticPages = isSarthi
+    ? [
+        { loc: `${baseDomain}/`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/about`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/contact`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/help`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/careers`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/developer`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/privacy`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/terms`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/cookies`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/refund-policy`, lastmod: '2026-12-26' },
+      ]
+    : [
+        { loc: `${baseDomain}/`, lastmod: '2026-10-25' },
+        { loc: `${baseDomain}/products`, lastmod: '2026-10-25' },
+        { loc: `${baseDomain}/categories`, lastmod: '2026-10-25' },
+        { loc: `${baseDomain}/offers`, lastmod: '2026-10-25' },
+        { loc: `${baseDomain}/services`, lastmod: '2026-10-25' },
+        { loc: `${baseDomain}/about`, lastmod: '2026-10-20' },
+        { loc: `${baseDomain}/help`, lastmod: '2026-10-20' },
+        { loc: `${baseDomain}/contact`, lastmod: '2026-10-20' },
+        { loc: `${baseDomain}/careers`, lastmod: '2026-10-15' },
+        { loc: `${baseDomain}/blog`, lastmod: '2026-10-28' },
+        { loc: `${baseDomain}/press`, lastmod: '2026-10-15' },
+        { loc: `${baseDomain}/developer`, lastmod: '2026-10-15' },
+        { loc: `${baseDomain}/privacy`, lastmod: '2026-10-10' },
+        { loc: `${baseDomain}/terms`, lastmod: '2026-10-10' },
+        { loc: `${baseDomain}/cookies`, lastmod: '2026-10-10' },
+        { loc: `${baseDomain}/shipping`, lastmod: '2026-10-10' },
+        { loc: `${baseDomain}/refund-policy`, lastmod: '2026-10-10' },
+      ];
 
-  let latestMod = '2026-10-25';
+  let latestMod = isSarthi ? '2026-12-26' : '2026-10-25';
   const urls = staticPages.map(page => {
     if (page.lastmod > latestMod) latestMod = page.lastmod;
     return `  <url>
@@ -89,6 +104,49 @@ export function getStaticSitemapXml(): { xml: string; latestMod: string } {
     <lastmod>${page.lastmod}</lastmod>
   </url>`;
   }).join('\n');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>`.trim();
+
+  return { xml, latestMod };
+}
+
+/**
+ * OzoSarthi Doctors Sitemap: All verified medical practitioners on OzoSarthi.
+ */
+export async function getDoctorsSitemapXml(): Promise<{ xml: string; latestMod: string }> {
+  let doctors: any[] = [];
+  try {
+    const { data, error } = await supabase
+      .from('care_doctors_public')
+      .select('*')
+      .eq('is_verified', true);
+
+    if (!error && data) {
+      doctors = data;
+    }
+  } catch (err) {
+    console.error('[Sitemap] Error fetching OzoSarthi doctors:', err);
+  }
+
+  let latestMod = '2026-12-26';
+  const doctorEntries = doctors.map(doc => {
+    const mod = formatDate(doc.updated_at || doc.created_at || '2026-12-26');
+    if (mod > latestMod) latestMod = mod;
+    return `  <url>
+    <loc>${SARTHI_ORIGIN}/care/doctor/${xmlEscape(doc.id)}</loc>
+    <lastmod>${mod}</lastmod>
+  </url>`;
+  });
+
+  const homeEntry = `  <url>
+    <loc>${SARTHI_ORIGIN}/</loc>
+    <lastmod>${latestMod}</lastmod>
+  </url>`;
+
+  const urls = [homeEntry, ...doctorEntries].join('\n');
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -309,6 +367,7 @@ function setSitemapHeaders(res: VercelResponse, maxAge = 1800, sMaxAge = 3600) {
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const type = String(req.query.type || 'index').toLowerCase();
+  const isSarthi = isSarthiRequest(req);
 
   // Rate Limiting (30 requests / minute)
   const rateLimitResult = await checkRateLimit(req, 30, 60);
@@ -321,6 +380,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 1. MASTER INDEX: /sitemap.xml
   // -------------------------------------------------------------
   if (type === 'index') {
+    if (isSarthi) {
+      const { latestMod: staticMod } = getStaticSitemapXml(true);
+      const todayDate = formatDate(new Date());
+      const indexEntries = [
+        `  <sitemap>
+    <loc>${SARTHI_ORIGIN}/sitemap-static.xml</loc>
+    <lastmod>${staticMod}</lastmod>
+  </sitemap>`,
+        `  <sitemap>
+    <loc>${SARTHI_ORIGIN}/sitemap-doctors.xml</loc>
+    <lastmod>${todayDate}</lastmod>
+  </sitemap>`,
+      ];
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${indexEntries.join('\n')}
+</sitemapindex>`.trim();
+
+      setSitemapHeaders(res, 600, 1800);
+      return res.status(200).send(xml);
+    }
+
     try {
       const activeCities = await getActiveCities();
 
@@ -330,7 +412,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       );
 
       // Child sitemap: Static
-      const { latestMod: staticMod } = getStaticSitemapXml();
+      const { latestMod: staticMod } = getStaticSitemapXml(false);
       let indexEntries = [
         `  <sitemap>
     <loc>${DOMAIN}/sitemap-static.xml</loc>
@@ -389,9 +471,23 @@ ${indexEntries.join('\n')}
   // 2. CHILD STATIC SITEMAP: /sitemap-static.xml
   // -------------------------------------------------------------
   if (type === 'static') {
-    const { xml } = getStaticSitemapXml();
+    const { xml } = getStaticSitemapXml(isSarthi);
     setSitemapHeaders(res, 86400, 86400);
     return res.status(200).send(xml);
+  }
+
+  // -------------------------------------------------------------
+  // 2b. OZOSARTHI DOCTORS SITEMAP: /sitemap-doctors.xml
+  // -------------------------------------------------------------
+  if (type === 'doctors') {
+    try {
+      const { xml } = await getDoctorsSitemapXml();
+      setSitemapHeaders(res, 1800, 3600);
+      return res.status(200).send(xml);
+    } catch (error) {
+      console.error('[Sitemap Doctors] Error:', error);
+      return res.status(500).send('Error generating doctors sitemap');
+    }
   }
 
   // -------------------------------------------------------------

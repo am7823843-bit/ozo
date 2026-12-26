@@ -13,6 +13,8 @@ import {
   formatPaymentLabel
 } from '../../utils/careAppointmentUtils'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import SEO from '../../components/SEO'
+import { getCareHomePath } from '../../config/brandConfig'
 
 export default function MyAppointments() {
   const navigate = useNavigate()
@@ -116,14 +118,20 @@ export default function MyAppointments() {
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white pb-28 sm:pb-16 font-sans">
+      <SEO
+        title="My OPD Tokens & Appointments | OzoSarthi"
+        description="Track your live OPD queue tokens, video consultations, and digital prescriptions on OzoSarthi."
+        robots="noindex, nofollow"
+        siteName="OzoSarthi"
+      />
       {/* Top Navbar */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-5xl mx-auto px-3 xs:px-4 h-14 flex items-center justify-between gap-2">
           <Link 
-            to="/care"
+            to={getCareHomePath()}
             className="flex items-center gap-1.5 xs:gap-2 text-xs xs:text-sm font-display font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0"
           >
-            <ArrowLeft className="w-4 h-4 shrink-0" /> <span>Back to OzoCare</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" /> <span>Back to OzoSarthi</span>
           </Link>
           <div className="flex items-center gap-2 shrink-0">
             {CARE_MEDICINES_ENABLED && (

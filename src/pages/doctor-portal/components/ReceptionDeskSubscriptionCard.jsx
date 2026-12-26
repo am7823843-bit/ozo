@@ -162,7 +162,7 @@ export default function ReceptionDeskSubscriptionCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-base font-black tracking-tight text-gray-900 dark:text-white">
-                OzoCare Clinic Pro
+                OzoSarthi Clinic Pro
               </h4>
               {isActive ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">

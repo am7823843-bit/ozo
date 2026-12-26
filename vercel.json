@@ -57,6 +57,14 @@
   ],
   "rewrites": [
     {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    },
+    {
+      "source": "/manifest.json",
+      "destination": "/api/manifest"
+    },
+    {
       "source": "/api/proxy/:path*",
       "destination": "/api/proxy"
     },
@@ -67,6 +75,10 @@
     {
       "source": "/sitemap-static.xml",
       "destination": "/api/sitemap?type=static"
+    },
+    {
+      "source": "/sitemap-doctors.xml",
+      "destination": "/api/sitemap?type=doctors"
     },
     {
       "source": "/sitemap-categories.xml",
@@ -106,6 +118,61 @@
         }
       ],
       "destination": "/api/render-seo?homepage=true"
+    },
+    {
+      "source": "/care",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=home"
+    },
+    {
+      "source": "/doctors",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=home"
+    },
+    {
+      "source": "/care/doctor/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=doctor&doctorId=:id"
+    },
+    {
+      "source": "/care/doctor-profile/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=doctor&doctorId=:id"
+    },
+    {
+      "source": "/doctors/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=doctor&doctorId=:id"
     },
     {
       "source": "/category/:slug",

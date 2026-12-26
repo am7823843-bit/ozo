@@ -38,6 +38,7 @@ const SeoDashboard = () => {
   const [indexingCity, setIndexingCity] = useState('')
   const [isBulkIndexing, setIsBulkIndexing] = useState(false)
   const [isSingleIndexing, setIsSingleIndexing] = useState(false)
+  const [isSarthiIndexing, setIsSarthiIndexing] = useState(false)
   const [copiedKey, setCopiedKey] = useState(false)
   const [showBulkConfirm, setShowBulkConfirm] = useState(false)
   const [bulkStatus, setBulkStatus] = useState('idle') // 'idle', 'fetching', 'indexing', 'completed', 'failed', 'paused'
@@ -227,6 +228,51 @@ const SeoDashboard = () => {
       toast.error(err.message || 'Indexing API failed', { id: toastId })
     } finally {
       setIsSingleIndexing(false)
+    }
+  }
+
+  const triggerSarthiIndex = async () => {
+    setIsSarthiIndexing(true)
+    const toastId = toast.loading('Submitting OzoSarthi & verified doctor URLs to IndexNow...')
+    try {
+      const { data: docs } = await supabase
+        .from('care_doctors_public')
+        .select('id')
+        .eq('is_verified', true)
+
+      const customUrls = [
+        'https://ozosarthi.online/',
+        'https://ozosarthi.online/about',
+        'https://ozosarthi.online/contact',
+        'https://ozosarthi.online/help',
+        ...(docs || []).map((d) => `https://ozosarthi.online/care/doctor/${d.id}`)
+      ]
+
+      const res = await fetch('/api/index-product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sarthi: true,
+          customUrls
+        })
+      })
+      const result = await res.json()
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'OzoSarthi indexing failed')
+      }
+      toast.success(`Submitted ${result.indexedUrls?.length || customUrls.length} OzoSarthi URLs!`, { id: toastId })
+      setDiagnosticsLog(prev => [
+        {
+          timestamp: new Date().toLocaleTimeString(),
+          message: `Submitted ${result.indexedUrls?.length || customUrls.length} OzoSarthi URLs (ozosarthi.online) to IndexNow.`,
+          type: 'success'
+        },
+        ...prev
+      ])
+    } catch (err) {
+      toast.error(err.message || 'Failed to index OzoSarthi URLs', { id: toastId })
+    } finally {
+      setIsSarthiIndexing(false)
     }
   }
 
@@ -571,6 +617,29 @@ const SeoDashboard = () => {
                 </div>
                 <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-ozo-red transition-all" />
               </a>
+
+              <a
+                href="/sitemap-doctors.xml"
+                target="_blank"
+                rel="noreferrer"
+                className="p-3 bg-gray-50 dark:bg-white/5 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/10 rounded-xl border border-gray-150 dark:border-white/5 flex items-center justify-between group transition-all"
+              >
+                <div className="min-w-0">
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase block">OzoSarthi Doctors</span>
+                  <span className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate mt-0.5">/sitemap-doctors.xml</span>
+                </div>
+                <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-emerald-500 transition-all" />
+              </a>
+
+              <button
+                type="button"
+                onClick={triggerSarthiIndex}
+                disabled={isSarthiIndexing}
+                className="p-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer disabled:opacity-55"
+              >
+                {isSarthiIndexing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+                <span>Index OzoSarthi URLs</span>
+              </button>
             </div>
           </div>
         </div>

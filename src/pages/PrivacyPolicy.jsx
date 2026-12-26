@@ -3,8 +3,10 @@ import { Shield, Lock, Eye, Globe } from 'lucide-react'
 import SEO from '../components/SEO'
 import { useCartStore } from '../stores/cartStore'
 import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
+import { isSarthiHost } from '../config/brandConfig'
 
 const PrivacyPolicy = () => {
+  const isSarthi = isSarthiHost()
   const lastUpdated = 'May 15, 2024'
   const contactConfig = useCartStore(state => state.contactConfig)
   const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
@@ -35,9 +37,13 @@ const PrivacyPolicy = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300">
       <SEO
-        title="Privacy Policy | OZO Mart"
-        description="Read OZO Mart's Privacy Policy. Learn how we collect, use, and protect your personal data when you use our grocery delivery service in Aurangabad and Patna, Bihar."
-        keywords="OZO Mart privacy policy, data protection, user data OZO, privacy Bihar grocery"
+        title={isSarthi ? "Privacy Policy | OzoSarthi" : "Privacy Policy | OZO Mart"}
+        description={isSarthi
+          ? "Read OzoSarthi's Privacy Policy. Learn how we protect your health consultation records, appointment tokens, and personal information."
+          : "Read OZO Mart's Privacy Policy. Learn how we collect, use, and protect your personal data when you use our grocery delivery service in Aurangabad and Patna, Bihar."}
+        keywords={isSarthi
+          ? "OzoSarthi privacy policy, patient data protection, telemedicine privacy Bihar"
+          : "OZO Mart privacy policy, data protection, user data OZO, privacy Bihar grocery"}
       />
       {/* Header */}
       <div className="bg-white dark:bg-[#0d0d0d] pt-24 pb-32 border-b border-gray-100 dark:border-white/5 relative overflow-hidden">

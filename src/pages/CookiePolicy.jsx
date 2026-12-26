@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion'
 import { Cookie, Settings2, Activity, FileText } from 'lucide-react'
 import SEO from '../components/SEO'
+import { isSarthiHost } from '../config/brandConfig'
 
 const CookiePolicy = () => {
+  const isSarthi = isSarthiHost()
   const lastUpdated = 'May 28, 2026'
 
   const sections = [
@@ -31,9 +33,13 @@ const CookiePolicy = () => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 transition-colors duration-300">
       <SEO
-        title="Cookie Policy | OZO Mart"
-        description="Learn how OZO Mart uses cookies and tracking technologies to improve your grocery shopping experience. Manage your cookie preferences and understand what data we collect."
-        keywords="OZO Mart cookies, cookie policy, tracking policy, browser cookies grocery app"
+        title={isSarthi ? "Cookie Policy | OzoSarthi" : "Cookie Policy | OZO Mart"}
+        description={isSarthi
+          ? "Learn how OzoSarthi uses cookies and web storage to keep your healthcare appointments and sessions secure."
+          : "Learn how OZO Mart uses cookies and tracking technologies to improve your grocery shopping experience. Manage your cookie preferences and understand what data we collect."}
+        keywords={isSarthi
+          ? "OzoSarthi cookies, cookie policy, web storage healthcare"
+          : "OZO Mart cookies, cookie policy, tracking policy, browser cookies grocery app"}
       />
       {/* Header */}
       <div className="bg-white dark:bg-[#0d0d0d] pt-24 pb-32 border-b border-gray-100 dark:border-white/5 relative overflow-hidden">

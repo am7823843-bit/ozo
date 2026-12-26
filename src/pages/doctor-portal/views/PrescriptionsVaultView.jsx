@@ -40,8 +40,8 @@ export default function PrescriptionsVaultView({
     const medsText = (rx.medicines || [])
       .map((m, i) => `${i + 1}. ${m.name} — ${m.dosage || ''} (${m.duration || ''}) ${m.instructions || ''}`.trim())
       .join('\n')
-    const docName = doctor?.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor?.full_name || 'OzoCare Doctor'}`
-    const text = `*OzoCare Digital Prescription*\nDoctor: ${docName}\nPatient: ${rx.patient_name}\nDiagnosis: ${rx.diagnosis}\n\n*Medicines:*\n${medsText}\n\nAdvice: ${rx.general_advice || '-'}${rx.follow_up_date ? `\nFollow-up: ${rx.follow_up_date}` : ''}`
+    const docName = doctor?.full_name?.startsWith('Dr.') ? doctor.full_name : `Dr. ${doctor?.full_name || 'OzoSarthi Doctor'}`
+    const text = `*OzoSarthi Digital Prescription*\nDoctor: ${docName}\nPatient: ${rx.patient_name}\nDiagnosis: ${rx.diagnosis}\n\n*Medicines:*\n${medsText}\n\nAdvice: ${rx.general_advice || '-'}${rx.follow_up_date ? `\nFollow-up: ${rx.follow_up_date}` : ''}`
     if (navigator.share) {
       navigator.share({ title: `Rx for ${rx.patient_name}`, text }).catch(() => {})
     } else {
@@ -202,7 +202,7 @@ export default function PrescriptionsVaultView({
                 />
               )}
               <div>
-                <h1 className="text-2xl font-black text-emerald-700">{doctor?.clinic_name || 'OzoCare Medical Clinic'}</h1>
+                <h1 className="text-2xl font-black text-emerald-700">{doctor?.clinic_name || 'OzoSarthi Medical Clinic'}</h1>
                 <p className="text-sm text-gray-600 mt-0.5">{doctor?.clinic_address || doctor?.city || ''}</p>
                 {doctor?.phone && <p className="text-xs text-gray-500 mt-0.5">Ph: {doctor.phone}</p>}
               </div>
@@ -286,11 +286,11 @@ export default function PrescriptionsVaultView({
           </div>
 
           <div className="flex justify-between items-end pt-6 border-t border-gray-300">
-            <p className="text-xs text-gray-500">Generated via OzoCare Clinical Workstation • ozomart.store/care</p>
+            <p className="text-xs text-gray-500">Generated via OzoSarthi Clinical Workstation • ozosarthi.online</p>
             <div className="flex items-end gap-4">
               {doctor?.id && hasActiveReceptionSubscription(doctor) && (
                 <div className="text-center border border-gray-200 rounded p-1.5 bg-white">
-                  <QRCode value={`https://ozomart.store/care/doctor/${doctor.id}`} size={52} />
+                  <QRCode value={`https://ozosarthi.online/care/doctor/${doctor.id}`} size={52} />
                   <span className="block text-[8px] font-bold text-gray-500 mt-0.5 uppercase">Re-Book</span>
                 </div>
               )}

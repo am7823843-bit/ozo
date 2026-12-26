@@ -156,7 +156,7 @@ const AdminLayout = () => {
       ]
     },
     {
-      title: 'OzoCare Healthcare',
+      title: 'OzoSarthi Healthcare',
       items: [
         {
           icon: TrendingUp,

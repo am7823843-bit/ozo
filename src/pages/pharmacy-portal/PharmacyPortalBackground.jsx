@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 
 /**
- * High-performance, responsive dual-theme background for OzoCare Pharmacy Portal
+ * High-performance, responsive dual-theme background for OzoSarthi Pharmacy Portal
  * Features:
  * - Native Light & Dark Mode 3D pharmacy dispensary illustrations
  * - Seamless Light Mode (modern retail pharmacy dispensary counter) and Dark Mode (sleek neon apothecary tech)
@@ -16,7 +16,7 @@ export default function PharmacyPortalBackground() {
       <picture className="dark:hidden">
         <img
           src="/images/care/pharmacy-bg-light.jpg"
-          alt="OzoCare Pharmacy Background Light"
+          alt="OzoSarthi Pharmacy Background Light"
           loading="eager"
           decoding="async"
           fetchPriority="high"
@@ -31,7 +31,7 @@ export default function PharmacyPortalBackground() {
       <picture className="hidden dark:block">
         <img
           src="/images/care/pharmacy-bg-dark.jpg"
-          alt="OzoCare Pharmacy Background Dark"
+          alt="OzoSarthi Pharmacy Background Dark"
           loading="eager"
           decoding="async"
           fetchPriority="high"

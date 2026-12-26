@@ -2621,7 +2621,7 @@ const AdminSettings = () => {
                     </div>
                     <div>
                       <h2 className="text-lg font-black text-gray-800 dark:text-white">Contact &amp; Helpline Numbers</h2>
-                      <p className="text-xs text-gray-400">Synced live across Footer, OzoCare, Help, Contact &amp; Legal pages</p>
+                      <p className="text-xs text-gray-400">Synced live across Footer, OzoSarthi, Help, Contact &amp; Legal pages</p>
                     </div>
                   </div>
                   <button
@@ -2637,7 +2637,7 @@ const AdminSettings = () => {
                         care_phone: mainPhone,
                         grievance_phone: mainPhone
                       }))
-                      toast.success('Copied primary number to OzoCare & Customer Care! Click Save Changes.')
+                      toast.success('Copied primary number to OzoSarthi & Customer Care! Click Save Changes.')
                     }}
                     className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors flex-shrink-0"
                   >
@@ -2676,7 +2676,7 @@ const AdminSettings = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
-                        OzoCare Helpline Phone
+                        OzoSarthi Helpline Phone
                       </label>
                       <input
                         type="text"
@@ -2715,13 +2715,13 @@ const AdminSettings = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">
-                        OzoCare Email
+                        OzoSarthi Email
                       </label>
                       <input
                         type="email"
                         value={contactConfig.care_email || ''}
                         onChange={(e) => setContactConfig({ ...contactConfig, care_email: e.target.value })}
-                        placeholder="care@ozofast.com"
+                        placeholder="care@ozosarthi.online"
                         className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                       />
                     </div>
@@ -2742,7 +2742,7 @@ const AdminSettings = () => {
               </div>
 
               <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/5 text-[11px] text-gray-400">
-                Stored in <code className="bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">app_settings.contact_config</code>. Leave OzoCare/Customer Care blank to automatically mirror Primary Support Phone.
+                Stored in <code className="bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">app_settings.contact_config</code>. Leave OzoSarthi/Customer Care blank to automatically mirror Primary Support Phone.
               </div>
             </motion.div>
 

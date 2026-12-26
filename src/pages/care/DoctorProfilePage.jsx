@@ -9,6 +9,8 @@ import {
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
+import { getCareHomePath, SARTHI_ORIGIN } from '../../config/brandConfig'
+import SEO from '../../components/SEO'
 import { supabase } from '../../lib/supabase'
 import DoctorReviewsComponent from '../../components/care/DoctorReviewsComponent'
 import { buildBookableSlotsForDoctor } from '../../utils/doctorSchedule'
@@ -24,6 +26,7 @@ import toast from 'react-hot-toast'
 export default function DoctorProfilePage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const careHomePath = getCareHomePath()
   const { user } = useAuthStore()
   const { getDoctorById, fetchCarePaymentConfig, themeConfig, applyThemeVariables } = useCareStore()
   const { addressDetails, nearestCity } = useLocationStore()
@@ -74,7 +77,7 @@ export default function DoctorProfilePage() {
     const docTitle = doctor?.full_name?.startsWith('Dr.') ? doctor?.full_name : `Dr. ${doctor?.full_name}`
     if (navigator.share) {
       navigator.share({
-        title: `${docTitle} on OzoCare`,
+        title: `${docTitle} on OzoSarthi`,
         text: `Book verified consultation token with ${docTitle} (${doctor?.qualification})`,
         url: window.location.href
       }).catch(() => {})
@@ -119,10 +122,10 @@ export default function DoctorProfilePage() {
           The doctor profile you are searching for might be inactive or awaiting verification.
         </p>
         <Link 
-          to="/care"
+          to={careHomePath}
           className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-display font-semibold hover:opacity-90 transition-opacity"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to OzoCare
+          <ArrowLeft className="w-4 h-4" /> Back to OzoSarthi
         </Link>
       </div>
     )
@@ -179,15 +182,65 @@ export default function DoctorProfilePage() {
     ? (doctor.consultation_fee || 500)
     : (doctor.teleconsult_fee || doctor.consultation_fee || 450)
 
+  const specialtyLabel = doctor.specialty_slug
+    ? doctor.specialty_slug.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'Specialist Doctor'
+
+  const doctorSeoSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Physician',
+        '@id': `${SARTHI_ORIGIN}/care/doctor/${doctor.id}#physician`,
+        name: doctorDisplayName,
+        url: `${SARTHI_ORIGIN}/care/doctor/${doctor.id}`,
+        ...(avatarSrc ? { image: avatarSrc } : {}),
+        medicalSpecialty: specialtyLabel,
+        description:
+          doctor.bio ||
+          `Consult ${doctorDisplayName} (${doctor.qualification || specialtyLabel}) at ${doctor.clinic_name || 'Verified Clinic'}, ${doctor.city || activeCityName} on OzoSarthi.`,
+        worksFor: {
+          '@type': 'MedicalClinic',
+          name: doctor.clinic_name || `${doctorDisplayName} Clinic`,
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: doctor.city || activeCityName,
+            addressRegion: 'Bihar',
+            addressCountry: 'IN',
+            ...(showPublicAddress && doctor.clinic_address ? { streetAddress: doctor.clinic_address } : {})
+          }
+        },
+        priceRange: `₹${currentFee}`
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'OzoSarthi', item: `${SARTHI_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: specialtyLabel, item: `${SARTHI_ORIGIN}/` },
+          { '@type': 'ListItem', position: 3, name: doctorDisplayName, item: `${SARTHI_ORIGIN}/care/doctor/${doctor.id}` }
+        ]
+      }
+    ]
+  }
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f8fafc] dark:bg-[#0c1015] text-slate-900 dark:text-white pb-24 font-sans text-left transition-colors">
+      <SEO
+        title={`${doctorDisplayName} - ${specialtyLabel} in ${doctor.city || activeCityName} | OzoSarthi`}
+        description={`Book OPD token or video consultation with ${doctorDisplayName} (${doctor.qualification || specialtyLabel}${doctor.experience_years ? `, ${doctor.experience_years}+ yrs exp` : ''}) at ${doctor.clinic_name || 'Verified Clinic'}, ${doctor.city || activeCityName}. Fee ₹${currentFee} on OzoSarthi.`}
+        keywords={`${doctorDisplayName}, ${specialtyLabel}, ${doctor.city || activeCityName} doctor, book OPD token, OzoSarthi`}
+        canonical={`${SARTHI_ORIGIN}/care/doctor/${doctor.id}`}
+        image={avatarSrc || undefined}
+        siteName="OzoSarthi"
+        schema={doctorSeoSchema}
+      />
       
       {/* 1. TOP HEADER & BREADCRUMBS */}
       <div className="sticky top-0 z-30 bg-white/90 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button 
-              onClick={() => navigate('/care')} 
+              onClick={() => navigate(careHomePath)} 
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs sm:text-sm font-display font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" /> Back to Doctors
@@ -265,7 +318,7 @@ export default function DoctorProfilePage() {
                 {/* Live Online Dot Badge */}
                 <span 
                   className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-display font-bold border-2 border-white dark:border-[#121820] flex items-center gap-1 shadow-xs"
-                  title="Active on OzoCare"
+                  title="Active on OzoSarthi"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                   <span>Live</span>
@@ -625,7 +678,7 @@ export default function DoctorProfilePage() {
                         </a>
 
                         <a
-                          href={`https://wa.me/91${doctor.phone}?text=${encodeURIComponent(`Hi ${doctorDisplayName}, I am inquiring about OPD token availability via OzoCare.`)}`}
+                          href={`https://wa.me/91${doctor.phone}?text=${encodeURIComponent(`Hi ${doctorDisplayName}, I am inquiring about OPD token availability via OzoSarthi.`)}`}
                           target="_blank"
                           rel="noreferrer"
                           onClick={() => trackClickEvent('whatsapp_click')}
@@ -970,7 +1023,7 @@ export default function DoctorProfilePage() {
               ) : (
                 <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-center gap-2 text-xs text-slate-400">
                   <ShieldCheck size={14} className="text-emerald-500" />
-                  <span>Verified Medical Partner • OzoCare Protected</span>
+                  <span>Verified Medical Partner • OzoSarthi Protected</span>
                 </div>
               )}
 

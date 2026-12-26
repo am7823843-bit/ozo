@@ -24,9 +24,11 @@ import { useLocationStore } from '../../stores/locationStore'
 import { useCartStore } from '../../stores/cartStore'
 import { resolveContactInfo, toTelHref } from '../../config/contactDefaults'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import { getCareHomePath } from '../../config/brandConfig'
 
 export default function CareFooter() {
   const currentYear = new Date().getFullYear()
+  const careHomePath = getCareHomePath()
   const { addressDetails, nearestCity } = useLocationStore()
   const contactConfig = useCartStore(state => state.contactConfig)
   const { carePhone, careEmail } = resolveContactInfo(contactConfig)
@@ -56,11 +58,11 @@ export default function CareFooter() {
   ]
 
   const specialistLinks = [
-    { label: 'General Physician', to: '/care' },
-    { label: 'Pediatrician (Child Care)', to: '/care' },
-    { label: 'Gynecologist & Obstetrics', to: '/care' },
-    { label: 'Dermatologist (Skin & Hair)', to: '/care' },
-    { label: 'Orthopedic & Joint Care', to: '/care' },
+    { label: 'General Physician', to: careHomePath },
+    { label: 'Pediatrician (Child Care)', to: careHomePath },
+    { label: 'Gynecologist & Obstetrics', to: careHomePath },
+    { label: 'Dermatologist (Skin & Hair)', to: careHomePath },
+    { label: 'Orthopedic & Joint Care', to: careHomePath },
     { label: 'My Appointments & Tokens', to: '/care/my-appointments' }
   ]
 
@@ -133,13 +135,13 @@ export default function CareFooter() {
           
           {/* Brand & Purpose (2 Columns Wide on Desktop) */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/care" className="inline-flex items-center gap-2 group">
+            <Link to={careHomePath} className="inline-flex items-center gap-2 group">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
                 <Stethoscope size={20} />
               </div>
               <div className="flex flex-col">
                 <span className="font-display font-black text-xl tracking-tight text-slate-900 dark:text-white flex items-center gap-1">
-                  Ozo<span className="text-emerald-600 dark:text-emerald-400">Care</span>
+                  Ozo<span className="text-emerald-600 dark:text-emerald-400">Sarthi</span>
                 </span>
                 <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest -mt-1">
                   {CARE_MEDICINES_ENABLED ? 'Healthcare & Pharmacy Network' : 'Verified Healthcare Network'}
@@ -245,17 +247,17 @@ export default function CareFooter() {
             </span>
           </div>
           <p className="text-[11px] font-sans text-slate-600 dark:text-slate-400 leading-relaxed">
-            Ozo operates strictly as a digital technology intermediary platform under Section 79 of the Information Technology Act, 2000, read with the Telemedicine Practice Guidelines, 2020 and the Drugs and Cosmetics Act, 1940. Ozo does not practice medicine, provide medical advice, diagnosis, or triage, nor does it independently dispense, stock, or sell pharmaceutical formulations. All medical consultations, clinical examinations, prescriptions, and advice are rendered independently by autonomous, registered medical practitioners (NMC/State Medical Council certified). All medicines and medical supplies are fulfilled, billed, and dispatched directly by independent, licensed retail pharmacies holding valid Form 20 and Form 21 licenses.
+            OzoSarthi operates strictly as a digital technology intermediary platform under Section 79 of the Information Technology Act, 2000, read with the Telemedicine Practice Guidelines, 2020 and the Drugs and Cosmetics Act, 1940. OzoSarthi does not practice medicine, provide medical advice, diagnosis, or triage, nor does it independently dispense, stock, or sell pharmaceutical formulations. All medical consultations, clinical examinations, prescriptions, and advice are rendered independently by autonomous, registered medical practitioners (NMC/State Medical Council certified). All medicines and medical supplies are fulfilled, billed, and dispatched directly by independent, licensed retail pharmacies holding valid Form 20 and Form 21 licenses.
           </p>
         </div>
 
         {/* 5. BOTTOM BAR: COPYRIGHT & POLICIES */}
         <div className="pt-6 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-sans text-slate-500 dark:text-slate-500">
           <p>
-            © {currentYear} OzoCare Technologies. All rights reserved.
+            © {currentYear} OzoSarthi Technologies. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <Link to="/about" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">About OZO</Link>
+            <Link to="/about" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">About OzoSarthi</Link>
             <span>•</span>
             <Link to="/developer" className="hover:text-slate-800 dark:hover:text-slate-300 transition-colors">Developers &amp; Founder</Link>
             <span>•</span>

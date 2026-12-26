@@ -16,6 +16,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { useCareStore } from '../../stores/careStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import { getCareHomePath, isSarthiHost } from '../../config/brandConfig'
 import { CARE_SPECIALTIES } from '../../utils/careIcons'
 import { prefetchRoute } from '../../utils/routePrefetch'
 import { isAppointmentActive, isAppointmentToday } from '../../utils/careAppointmentUtils'
@@ -70,10 +71,13 @@ export default function BottomNavCare() {
   const todayActive = activeAppointments.find(isAppointmentToday)
   const latestActiveAppointment = todayActive || activeAppointments[0] || null
 
+  const careHomePath = getCareHomePath()
+  const isSarthi = isSarthiHost()
+
   const isCurrentPath = (path) => {
     const current = location.pathname
-    if (path === '/care') {
-      return current === '/care' || current.startsWith('/care/doctor') || current.startsWith('/care/book')
+    if (path === careHomePath) {
+      return (isSarthi && current === '/') || current === '/care' || current.startsWith('/doctors') || current.startsWith('/care/doctor') || current.startsWith('/care/book') || current.startsWith('/book')
     }
     if (path === '/care/order-medicines') {
       return current.startsWith('/care/order-medicines')
@@ -113,8 +117,8 @@ export default function BottomNavCare() {
   const handleApplySpecialty = (slug) => {
     setSelectedSpecialty(slug)
     setShowSearchModal(false)
-    if (location.pathname !== '/care') {
-      navigate('/care')
+    if (location.pathname !== careHomePath) {
+      navigate(careHomePath)
     }
     setTimeout(() => {
       document.getElementById('doctors-section')?.scrollIntoView({ behavior: 'smooth' })
@@ -125,8 +129,8 @@ export default function BottomNavCare() {
     e.preventDefault()
     setSearchQuery(localSearch.trim())
     setShowSearchModal(false)
-    if (location.pathname !== '/care') {
-      navigate('/care')
+    if (location.pathname !== careHomePath) {
+      navigate(careHomePath)
     }
     setTimeout(() => {
       document.getElementById('doctors-section')?.scrollIntoView({ behavior: 'smooth' })
@@ -149,7 +153,7 @@ export default function BottomNavCare() {
     {
       id: 'doctors',
       label: 'Doctors',
-      path: '/care',
+      path: careHomePath,
       icon: Stethoscope,
       activeColor: 'text-emerald-600 dark:text-emerald-400',
       activeGlow: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'

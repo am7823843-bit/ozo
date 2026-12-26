@@ -156,7 +156,7 @@ export default function CareDoctorPayoutsAdmin() {
   const [editingAptPct, setEditingAptPct] = useState('')
   const [savingAptPct, setSavingAptPct] = useState(false)
 
-  // Separate OzoCare Payment & Policy Configuration (independent from Mart payment_config)
+  // Separate OzoSarthi Payment & Policy Configuration (independent from Mart payment_config)
   const [carePayConfig, setCarePayConfig] = useState({
     online_payment_enabled: false,
     cashfree_enabled: false,
@@ -253,8 +253,8 @@ export default function CareDoctorPayoutsAdmin() {
       toast.success(
         customMessage ||
           (payload.online_payment_enabled
-            ? 'OzoCare settings saved (Online Payments ON • Mart Untouched)'
-            : 'OzoCare settings saved (Online Payments OFF • Mart Untouched)')
+            ? 'OzoSarthi settings saved (Online Payments ON • Mart Untouched)'
+            : 'OzoSarthi settings saved (Online Payments OFF • Mart Untouched)')
       )
     } catch (err) {
       console.error('[CareDoctorPayouts] Save config error:', err)
@@ -644,7 +644,7 @@ export default function CareDoctorPayoutsAdmin() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `ozocare-doctor-settlements-${new Date().toISOString().split('T')[0]}.csv`
+    link.download = `ozosarthi-doctor-settlements-${new Date().toISOString().split('T')[0]}.csv`
     link.click()
     URL.revokeObjectURL(url)
     toast.success('Settlement ledger exported as CSV')
@@ -698,7 +698,7 @@ export default function CareDoctorPayoutsAdmin() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-              OzoCare Payments &amp; Payouts
+              OzoSarthi Payments &amp; Payouts
             </span>
             {stats.pendingRequestsCount > 0 && (
               <button
@@ -796,7 +796,7 @@ export default function CareDoctorPayoutsAdmin() {
                 </h3>
                 <InfoTip
                   title="Online & Clinic Payment Routing"
-                  text="Independently control OzoCare consultation payment methods (Cashfree, Razorpay, or Pay at Clinic cash) without affecting OZO Mart checkout settings."
+                  text="Independently control OzoSarthi consultation payment methods (Cashfree, Razorpay, or Pay at Clinic cash) without affecting OZO Mart checkout settings."
                 />
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
                   Mart Untouched
@@ -1280,7 +1280,7 @@ export default function CareDoctorPayoutsAdmin() {
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                   <Phone size={16} className="text-teal-500" />
-                  <span>OzoCare Clinic Pro Plans</span>
+                  <span>OzoSarthi Clinic Pro Plans</span>
                 </h3>
                 <InfoTip
                   title="Clinic Pro Add-On Features"
@@ -1919,7 +1919,7 @@ export default function CareDoctorPayoutsAdmin() {
                 <span>All Completed Doctor Payout Settlements ({allSettlements.length})</span>
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                Immutable audit log of every UTR transfer settled from OzoCare Platform to doctors.
+                Immutable audit log of every UTR transfer settled from OzoSarthi Platform to doctors.
               </p>
             </div>
             <button

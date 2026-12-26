@@ -13,6 +13,8 @@ import { useWishlistStore } from '../stores/wishlistStore'
 import { useProductStore } from '../stores/productStore'
 import { useLocationStore } from '../stores/locationStore'
 import { useServiceModeStore } from '../stores/serviceModeStore'
+import { isSarthiHost } from '../config/brandConfig'
+import { CARE_MEDICINES_ENABLED } from '../config/careConfig'
 
 const MainLayout = () => {
   const { user } = useAuthStore()
@@ -37,10 +39,25 @@ const MainLayout = () => {
     })
   }, [fetchActiveCities])
 
-  // Geo-Guard: Redirect to select location if no address has been set at all
+  // Geo-Guard: Redirect to select location if no address has been set at all (skip for OzoSarthi OPD browsing when medicines delivery is off)
   useEffect(() => {
     const address = useLocationStore.getState().address
-    if (isLocationInitialized && !address && !isSelectLocation && !isAuthPage && !isAdminPage) {
+    const isSarthi = isSarthiHost()
+    const isCareOrSarthiRoute =
+      isSarthi ||
+      location.pathname.startsWith('/care') ||
+      location.pathname.startsWith('/doctors') ||
+      location.pathname.startsWith('/appointments') ||
+      location.pathname.startsWith('/book')
+
+    if (
+      isLocationInitialized &&
+      !address &&
+      !isSelectLocation &&
+      !isAuthPage &&
+      !isAdminPage &&
+      !(isCareOrSarthiRoute && !CARE_MEDICINES_ENABLED)
+    ) {
       navigate('/select-location', { replace: true, state: { from: location.pathname + location.search } })
     }
   }, [isLocationInitialized, isSelectLocation, isAuthPage, isAdminPage, navigate, location])
@@ -86,21 +103,28 @@ const MainLayout = () => {
   const isProductsPage = location.pathname === '/products'
   const isSearchPage = location.pathname === '/search'
   
+  const isSarthi = isSarthiHost()
   const currentMode = useServiceModeStore(state => state.currentMode)
 
-  const isCarePath = location.pathname.startsWith('/care') ||
+  const isCarePath =
+    (isSarthi && location.pathname === '/') ||
+    location.pathname.startsWith('/care') ||
+    location.pathname.startsWith('/doctors') ||
+    location.pathname.startsWith('/book') ||
+    location.pathname.startsWith('/appointments') ||
     location.pathname.startsWith('/doctor') ||
     location.pathname.startsWith('/pharmacy') ||
     location.pathname.startsWith('/patient')
 
-  const isMartExplicitPath = location.pathname === '/' ||
+  const isMartExplicitPath =
+    (!isSarthi && location.pathname === '/') ||
     location.pathname.startsWith('/product') ||
     location.pathname.startsWith('/category') ||
     location.pathname.startsWith('/cart') ||
     location.pathname.startsWith('/checkout') ||
     location.pathname.startsWith('/services')
 
-  const isCareMode = isCarePath || (currentMode === 'care' && !isMartExplicitPath)
+  const isCareMode = isCarePath || (isSarthi && !isMartExplicitPath) || (currentMode === 'care' && !isMartExplicitPath)
   
   const hideHeader = isSelectLocation || isAuthPage || isCategoryPage || (isSearchPage && isMobile)
   const hideHeaderFooter = isSelectLocation || isAuthPage

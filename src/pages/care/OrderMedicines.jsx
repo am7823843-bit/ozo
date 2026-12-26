@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { useCareStore } from '../../stores/careStore'
 import { useAuthStore } from '../../stores/authStore'
+import SEO from '../../components/SEO'
+import { SARTHI_ORIGIN, getCareHomePath } from '../../config/brandConfig'
 import toast from 'react-hot-toast'
 
 export default function OrderMedicines() {
@@ -147,11 +149,18 @@ export default function OrderMedicines() {
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-slate-900 dark:text-white pb-20 font-sans">
+      <SEO
+        title="Order Medicines Online from Licensed Chemists | OzoSarthi"
+        description="Upload your prescription or attach your OzoSarthi e-Rx for 30-minute medicine delivery from Form 20/21 licensed local pharmacies."
+        keywords="order medicines online, upload prescription, licensed chemist delivery, OzoSarthi pharmacy"
+        canonical={`${SARTHI_ORIGIN}/care/order-medicines`}
+        siteName="OzoSarthi"
+      />
       {/* Top Navbar */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-[#0c1015]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-6xl mx-auto px-3 xs:px-4 h-14 flex items-center justify-between gap-2">
           <Link 
-            to="/care"
+            to={getCareHomePath()}
             className="flex items-center gap-1.5 xs:gap-2 text-xs xs:text-sm font-display font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" /> <span>Back to Care</span>
@@ -177,7 +186,7 @@ export default function OrderMedicines() {
               Order Medicines with Verified Prescription
             </h1>
             <p className="text-xs sm:text-sm font-sans text-emerald-100 mt-1.5 sm:mt-2 leading-relaxed">
-              Upload your doctor's prescription or attach your OzoCare e-Rx. Dispensed exclusively by certified retail pharmacies with authentic batch bills.
+              Upload your doctor's prescription or attach your OzoSarthi e-Rx. Dispensed exclusively by certified retail pharmacies with authentic batch bills.
             </p>
           </div>
           <div className="absolute right-6 -bottom-6 opacity-15 hidden sm:block">
