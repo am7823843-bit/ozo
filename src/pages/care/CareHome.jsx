@@ -341,7 +341,7 @@ export default function CareHome() {
                   <SpecialtyIcon slug={spec.slug} size={42} className="relative z-10 drop-shadow-sm" />
                 </div>
                 <div className="w-full min-w-0 flex items-center justify-center min-h-[32px]">
-                  <span className="text-xs sm:text-[13px] font-display font-bold text-gray-900 dark:text-white leading-tight text-center break-words line-clamp-2">
+                  <span className="text-[11px] sm:text-xs font-display font-bold text-gray-900 dark:text-white leading-tight text-center break-normal line-clamp-2">
                     {spec.title}
                   </span>
                 </div>

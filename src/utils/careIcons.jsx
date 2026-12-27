@@ -633,6 +633,279 @@ export function PathologyIcon({ size = 36, className = '' }) {
   )
 }
 
+export function FamilyMedicineIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="fam-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0d9488" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#fam-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 11 23 L 24 12 L 37 23" stroke="#0f766e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M 15 21 V 35 H 33 V 21" fill="#14b8a6" fillOpacity="0.9" />
+      <path d="M 24 23.5 V 31.5 M 20 27.5 H 28" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function NephrologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="nephro-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0284c7" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#0369a1" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#nephro-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0284c7" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 18 14 C 13 14 11 18.5 12 24 C 13 29 17 32 20 29 C 21.5 27.5 19.5 25 20.5 23 C 21.5 21 22 14 18 14 Z" fill="#0284c7" />
+      <path d="M 30 14 C 35 14 37 18.5 36 24 C 35 29 31 32 28 29 C 26.5 27.5 28.5 25 27.5 23 C 26.5 21 26 14 30 14 Z" fill="#0ea5e9" />
+      <path d="M 20.5 24 Q 24 27 24 35 M 27.5 24 Q 24 27 24 35" stroke="#0369a1" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function RheumatologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="rheum-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ea580c" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#d97706" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#rheum-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#ea580c" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 19 12 L 22 21 M 29 36 L 26 27" stroke="#f59e0b" strokeWidth="4.5" strokeLinecap="round" />
+      <circle cx="24" cy="24" r="5" fill="#ea580c" fillOpacity="0.25" stroke="#ea580c" strokeWidth="2" />
+      <path d="M 13 24 H 16.5 M 31.5 24 H 35 M 15.5 17 L 18 19 M 30 29 L 32.5 31" stroke="#dc2626" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function OncologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="onco-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#e11d48" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#be123c" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#onco-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#e11d48" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 18 35 L 28.5 19 C 30.5 16 28.5 12 24 12 C 19.5 12 17.5 16 19.5 19 L 30 35" stroke="#e11d48" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="17.5" r="2" fill="#fda4af" />
+    </svg>
+  )
+}
+
+export function HematologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="hema-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#dc2626" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#991b1b" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#hema-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#dc2626" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 24 11 C 24 11 14 22.5 14 29 C 14 34 18.5 37.5 24 37.5 C 29.5 37.5 34 34 34 29 C 34 22.5 24 11 24 11 Z" fill="#dc2626" />
+      <ellipse cx="22.5" cy="28" rx="4.5" ry="3.5" fill="#fca5a5" fillOpacity="0.45" />
+      <ellipse cx="22.5" cy="28" rx="2.2" ry="1.6" fill="#991b1b" />
+    </svg>
+  )
+}
+
+export function FertilityIvfIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="ivf-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ec4899" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#db2777" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#ivf-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#ec4899" strokeWidth="1" strokeOpacity="0.25" />
+      <circle cx="22" cy="26" r="9.5" fill="#f472b6" fillOpacity="0.25" stroke="#db2777" strokeWidth="2" />
+      <circle cx="19.5" cy="24.5" r="2.6" fill="#db2777" />
+      <circle cx="24.5" cy="28" r="2.2" fill="#ec4899" />
+      <path d="M 35 12 L 26.5 20.5" stroke="#0284c7" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="35.5" cy="11.5" r="2" fill="#38bdf8" />
+    </svg>
+  )
+}
+
+export function SexologyAndrologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="sexol-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0f766e" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#0d9488" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#sexol-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.25" />
+      <circle cx="20.5" cy="27.5" r="7.5" stroke="#0f766e" strokeWidth="2.5" fill="#ccfbf1" fillOpacity="0.45" />
+      <path d="M 26 22 L 34 14 M 28 14 H 34 V 20" stroke="#0d9488" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M 20.5 24.5 L 22 27.5 L 20.5 30.5 L 19 27.5 Z" fill="#0f766e" />
+    </svg>
+  )
+}
+
+export function CosmeticPlasticIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="cosm-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#cosm-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#14b8a6" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 24 12 C 18 12 15 17 15 23 C 15 29.5 19.5 35.5 24 35.5 C 28.5 35.5 33 29.5 33 23 C 33 17 30 12 24 12 Z" fill="#ccfbf1" stroke="#0d9488" strokeWidth="2" />
+      <path d="M 24 12 V 35.5" stroke="#0d9488" strokeWidth="1.3" strokeDasharray="2.5 2.5" />
+      <path d="M 34.5 12 L 35.5 14.5 L 38 15.5 L 35.5 16.5 L 34.5 19 L 33.5 16.5 L 31 15.5 L 33.5 14.5 Z" fill="#f59e0b" />
+    </svg>
+  )
+}
+
+export function KayachikitsaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="kaya-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#d97706" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#kaya-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#d97706" strokeWidth="1" strokeOpacity="0.26" />
+      <path d="M 18 15 H 30 L 28.5 19 C 32 21.5 33.5 25 32.5 29.5 C 31.5 33.5 28 36 24 36 C 20 36 16.5 33.5 15.5 29.5 C 14.5 25 16 21.5 19.5 19 Z" fill="#d97706" />
+      <path d="M 24 10 C 21.5 13 21.5 15.5 24 16.5 C 26.5 15.5 26.5 13 24 10 Z" fill="#10b981" />
+      <path d="M 24 23 V 29 M 21 26 H 27" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function PanchakarmaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="pancha-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#b45309" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#pancha-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#f59e0b" strokeWidth="1" strokeOpacity="0.28" />
+      <path d="M 16 12 H 32 L 29 19 C 28 20.5 26.2 21 24 21 C 21.8 21 20 20.5 19 19 Z" fill="#b45309" />
+      <path d="M 24 21 V 29" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="24" cy="31" r="2.2" fill="#f59e0b" />
+      <path d="M 14 35 C 17 31.5 31 31.5 34 35" stroke="#059669" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function ShalyaTantraIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="shalya-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#065f46" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#shalya-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.28" />
+      <path d="M 14 34 L 31 15 L 34 18 L 19 34 Z" fill="#0f766e" />
+      <path d="M 16 17 C 19 13 26 14 27 19 C 28 24 22 28 25 33 C 27 36 32 36 34 32" stroke="#10b981" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="3 2" />
+    </svg>
+  )
+}
+
+export function PrasutiStriRogaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="prasuti-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.2" />
+          <stop offset="100%" stopColor="#10b981" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#prasuti-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#f43f5e" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 24 34 C 17 32 14 25 17 19 C 20 20 23 23 24 26 C 25 23 28 20 31 19 C 34 25 31 32 24 34 Z" fill="#e11d48" />
+      <path d="M 24 13 C 21 16.5 21 20 24 22.5 C 27 20 27 16.5 24 13 Z" fill="#10b981" />
+    </svg>
+  )
+}
+
+export function KaumarabhrityaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="kaum-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#kaum-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#10b981" strokeWidth="1" strokeOpacity="0.25" />
+      <circle cx="24" cy="28" r="8" fill="#fef3c7" stroke="#f59e0b" strokeWidth="2" />
+      <circle cx="21.5" cy="27" r="1.1" fill="#92400e" />
+      <circle cx="26.5" cy="27" r="1.1" fill="#92400e" />
+      <path d="M 21.5 30.5 Q 24 32.5 26.5 30.5" stroke="#92400e" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M 24 10 C 24 10 20.5 14.5 20.5 16.8 C 20.5 18.6 22 20 24 20 C 26 20 27.5 18.6 27.5 16.8 C 27.5 14.5 24 10 24 10 Z" fill="#f59e0b" />
+    </svg>
+  )
+}
+
+export function ShalakyaTantraIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="shalak-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0891b2" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#shalak-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0891b2" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 11 24 C 15 17.5 33 17.5 37 24 C 33 30.5 15 30.5 11 24 Z" fill="#ffffff" stroke="#0891b2" strokeWidth="2" />
+      <circle cx="24" cy="24" r="4.8" fill="#059669" />
+      <circle cx="24" cy="24" r="2" fill="#0f172a" />
+      <path d="M 24 10 C 27 12.5 27 15.5 24 17.5 C 21 15.5 21 12.5 24 10 Z" fill="#10b981" />
+    </svg>
+  )
+}
+
+export function RasayanaVajikaranaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="rasa-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#16a34a" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#eab308" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#rasa-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#16a34a" strokeWidth="1" strokeOpacity="0.26" />
+      <circle cx="24" cy="26" r="9.5" fill="#16a34a" />
+      <path d="M 24 17 V 35 M 18 19 C 21 23 21 29 18 33 M 30 19 C 27 23 27 29 30 33" stroke="#bbf7d0" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M 24 11 L 25.4 14 L 28.5 14.5 L 26 16.5 L 26.8 19.5 L 24 18 L 21.2 19.5 L 22 16.5 L 19.5 14.5 L 22.6 14 Z" fill="#f59e0b" />
+    </svg>
+  )
+}
+
 export function HomeopathyIcon({ size = 36, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
@@ -659,6 +932,64 @@ export function HomeopathyIcon({ size = 36, className = '' }) {
   )
 }
 
+export function ElectroHomeopathyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="ehomeo-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#059669" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#0284c7" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#ehomeo-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#059669" strokeWidth="1" strokeOpacity="0.28" />
+      <path d="M 25 11 L 16 25 H 23 L 21 37 L 32 22 H 25 Z" fill="#059669" />
+      <path d="M 14 33 C 14 28 19 26 21 28 C 19 32 16 34 14 33 Z" fill="#34d399" />
+      <circle cx="33" cy="15" r="2.5" fill="#0284c7" />
+    </svg>
+  )
+}
+
+export function UnaniMedicineIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="unani-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#047857" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#unani-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.28" />
+      <path d="M 28 11 L 34 15 L 25 26 L 21 23 Z" fill="#14b8a6" />
+      <path d="M 13 24 H 35 C 35 31.5 30 36 24 36 C 18 36 13 31.5 13 24 Z" fill="#059669" />
+      <path d="M 11.5 24 H 36.5" stroke="#065f46" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="19" y="36" width="10" height="2.5" rx="1.2" fill="#065f46" />
+    </svg>
+  )
+}
+
+export function SiddhaMedicineIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="siddha-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#047857" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#d97706" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#siddha-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#047857" strokeWidth="1" strokeOpacity="0.28" />
+      <circle cx="24" cy="24" r="10" stroke="#047857" strokeWidth="2.2" fill="#ecfdf5" />
+      <circle cx="24" cy="24" r="4" fill="#d97706" />
+      <circle cx="24" cy="14" r="2" fill="#059669" />
+      <circle cx="24" cy="34" r="2" fill="#059669" />
+      <circle cx="14" cy="24" r="2" fill="#059669" />
+      <circle cx="34" cy="24" r="2" fill="#059669" />
+    </svg>
+  )
+}
+
 export function NaturopathyIcon({ size = 36, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
@@ -679,21 +1010,37 @@ export function NaturopathyIcon({ size = 36, className = '' }) {
   )
 }
 
-export function UnaniSiddhaIcon({ size = 36, className = '' }) {
+export function PsychologyIcon({ size = 36, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <defs>
-        <linearGradient id="unani-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
-          <stop offset="100%" stopColor="#047857" stopOpacity="0.1" />
+        <linearGradient id="psych-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0891b2" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#0d9488" stopOpacity="0.1" />
         </linearGradient>
       </defs>
-      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#unani-bg)" />
-      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.28" />
-      <path d="M 28 11 L 34 15 L 25 26 L 21 23 Z" fill="#14b8a6" />
-      <path d="M 13 24 H 35 C 35 31.5 30 36 24 36 C 18 36 13 31.5 13 24 Z" fill="#059669" />
-      <path d="M 11.5 24 H 36.5" stroke="#065f46" strokeWidth="2.4" strokeLinecap="round" />
-      <rect x="19" y="36" width="10" height="2.5" rx="1.2" fill="#065f46" />
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#psych-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0891b2" strokeWidth="1" strokeOpacity="0.25" />
+      <path d="M 13 18 C 13 14.5 16 12 20 12 H 29 C 33 12 35 14.5 35 18 V 25 C 35 28.5 32 31 28 31 H 21 L 15 36 V 31 C 13.8 29.8 13 27.6 13 25 Z" fill="#0891b2" />
+      <path d="M 19 22 C 21 19 24 19 24 21.5 C 24 19 27 19 29 22 C 30 24.5 24 27.5 24 27.5 C 24 27.5 18 24.5 19 22 Z" fill="#ffffff" />
+    </svg>
+  )
+}
+
+export function SpeechAudiologyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="speech-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0284c7" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#14b8a6" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#speech-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0284c7" strokeWidth="1" strokeOpacity="0.25" />
+      <rect x="16" y="13" width="8" height="14" rx="4" fill="#0284c7" />
+      <path d="M 13 23 C 13 28 16.5 31 20 31 C 23.5 31 27 28 27 23 M 20 31 V 36 M 16 36 H 24" stroke="#0369a1" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M 30 18 C 32 20 32 24 30 26 M 33.5 15.5 C 36.5 19 36.5 25 33.5 28.5" stroke="#14b8a6" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   )
 }
@@ -766,7 +1113,7 @@ export const CARE_SPECIALTIES = [
     title: 'Family Medicine',
     subtitle: 'All-Age Care',
     description: 'Preventive checkups & ongoing family healthcare',
-    icon: GeneralPhysicianIcon,
+    icon: FamilyMedicineIcon,
     gradient: 'from-teal-500 to-emerald-600',
     accentColor: '#0d9488',
     badge: 'Primary Care',
@@ -864,7 +1211,7 @@ export const CARE_SPECIALTIES = [
     title: 'Nephrology',
     subtitle: 'Kidney Care',
     description: 'CKD management, dialysis guidance & renal hypertension',
-    icon: UrologyIcon,
+    icon: NephrologyIcon,
     gradient: 'from-sky-600 to-cyan-700',
     accentColor: '#0284c7',
     badge: 'Kidney',
@@ -876,7 +1223,7 @@ export const CARE_SPECIALTIES = [
     title: 'Rheumatology',
     subtitle: 'Autoimmune & Arthritis',
     description: 'Rheumatoid arthritis, lupus, gout & joint inflammation',
-    icon: OrthopedicIcon,
+    icon: RheumatologyIcon,
     gradient: 'from-amber-500 to-orange-600',
     accentColor: '#d97706',
     badge: 'Joints',
@@ -888,7 +1235,7 @@ export const CARE_SPECIALTIES = [
     title: 'Oncology',
     subtitle: 'Cancer Care',
     description: 'Oncology consultations, second opinions & supportive care',
-    icon: CardiologyIcon,
+    icon: OncologyIcon,
     gradient: 'from-rose-500 to-red-600',
     accentColor: '#e11d48',
     badge: 'Oncology',
@@ -900,7 +1247,7 @@ export const CARE_SPECIALTIES = [
     title: 'Hematology',
     subtitle: 'Blood Disorders',
     description: 'Anemia, clotting disorders & platelet care',
-    icon: PathologyIcon,
+    icon: HematologyIcon,
     gradient: 'from-rose-600 to-red-700',
     accentColor: '#be123c',
     badge: 'Blood',
@@ -912,7 +1259,7 @@ export const CARE_SPECIALTIES = [
     title: 'Fertility & IVF',
     subtitle: 'Reproductive Medicine',
     description: 'IUI, IVF counseling & fertility evaluation',
-    icon: GynecologyIcon,
+    icon: FertilityIvfIcon,
     gradient: 'from-rose-500 to-pink-600',
     accentColor: '#e11d48',
     badge: 'IVF',
@@ -924,7 +1271,7 @@ export const CARE_SPECIALTIES = [
     title: 'Andrology & Sexology',
     subtitle: 'Sexual Wellness',
     description: 'Confidential reproductive & sexual health care',
-    icon: UrologyIcon,
+    icon: SexologyAndrologyIcon,
     gradient: 'from-teal-600 to-emerald-700',
     accentColor: '#0d9488',
     badge: 'Andrology',
@@ -998,7 +1345,7 @@ export const CARE_SPECIALTIES = [
     title: 'Cosmetic & Plastic',
     subtitle: 'Aesthetics',
     description: 'Reconstructive & aesthetic surgical consultations',
-    icon: DermatologyIcon,
+    icon: CosmeticPlasticIcon,
     gradient: 'from-emerald-500 to-teal-600',
     accentColor: '#059669',
     badge: 'Cosmetic',
@@ -1024,9 +1371,9 @@ export const CARE_SPECIALTIES = [
     title: 'Kayachikitsa',
     subtitle: 'Ayurvedic Medicine',
     description: 'Ayurvedic internal medicine for chronic ailments',
-    icon: AyurvedaIcon,
-    gradient: 'from-emerald-600 to-teal-700',
-    accentColor: '#059669',
+    icon: KayachikitsaIcon,
+    gradient: 'from-amber-500 to-emerald-600',
+    accentColor: '#d97706',
     badge: 'Ayurveda',
     aliases: ['kayachikitsa', 'ayurvedic medicine', 'bams']
   },
@@ -1036,9 +1383,9 @@ export const CARE_SPECIALTIES = [
     title: 'Panchakarma',
     subtitle: 'Detox & Therapy',
     description: 'Basti, Vamana, Virechana, Nasya & rejuvenation',
-    icon: AyurvedaIcon,
-    gradient: 'from-green-600 to-emerald-700',
-    accentColor: '#16a34a',
+    icon: PanchakarmaIcon,
+    gradient: 'from-amber-500 to-orange-600',
+    accentColor: '#b45309',
     badge: 'Ayurveda',
     aliases: ['panchakarma', 'detox', 'ayurveda therapy']
   },
@@ -1048,7 +1395,7 @@ export const CARE_SPECIALTIES = [
     title: 'Shalya Tantra',
     subtitle: 'Ksharsutra & Surgery',
     description: 'Ksharsutra therapy, anorectal & Ayurvedic surgery',
-    icon: AyurvedaIcon,
+    icon: ShalyaTantraIcon,
     gradient: 'from-teal-600 to-emerald-700',
     accentColor: '#0d9488',
     badge: 'Ayurveda',
@@ -1060,9 +1407,9 @@ export const CARE_SPECIALTIES = [
     title: 'Prasuti & Stri Roga',
     subtitle: 'Ayurvedic Gynae',
     description: 'Ayurvedic women wellness, PCOS & Garbhini care',
-    icon: AyurvedaIcon,
-    gradient: 'from-emerald-600 to-teal-700',
-    accentColor: '#059669',
+    icon: PrasutiStriRogaIcon,
+    gradient: 'from-rose-500 to-emerald-600',
+    accentColor: '#e11d48',
     badge: 'Ayurveda',
     aliases: ['prasuti-stri-roga', 'stri roga', 'ayurvedic gynecology']
   },
@@ -1072,9 +1419,9 @@ export const CARE_SPECIALTIES = [
     title: 'Kaumarabhritya',
     subtitle: 'Ayurvedic Pediatrics',
     description: 'Swarnaprashana & Ayurvedic child immunity',
-    icon: AyurvedaIcon,
-    gradient: 'from-teal-500 to-green-600',
-    accentColor: '#10b981',
+    icon: KaumarabhrityaIcon,
+    gradient: 'from-amber-500 to-emerald-600',
+    accentColor: '#f59e0b',
     badge: 'Ayurveda',
     aliases: ['kaumarabhritya', 'ayurvedic pediatrics']
   },
@@ -1084,9 +1431,9 @@ export const CARE_SPECIALTIES = [
     title: 'Shalakya Tantra',
     subtitle: 'Ayurvedic ENT & Eye',
     description: 'Netra tarpana, sinus & ENT Ayurvedic care',
-    icon: AyurvedaIcon,
-    gradient: 'from-emerald-600 to-green-700',
-    accentColor: '#047857',
+    icon: ShalakyaTantraIcon,
+    gradient: 'from-cyan-600 to-emerald-600',
+    accentColor: '#0891b2',
     badge: 'Ayurveda',
     aliases: ['shalakya-tantra', 'ayurvedic ent', 'ayurvedic eye']
   },
@@ -1096,9 +1443,9 @@ export const CARE_SPECIALTIES = [
     title: 'Rasayana & Vajikarana',
     subtitle: 'Immunity & Vitality',
     description: 'Ayurvedic longevity, strength & reproductive vitality',
-    icon: AyurvedaIcon,
-    gradient: 'from-green-600 to-teal-700',
-    accentColor: '#15803d',
+    icon: RasayanaVajikaranaIcon,
+    gradient: 'from-green-600 to-amber-500',
+    accentColor: '#16a34a',
     badge: 'Ayurveda',
     aliases: ['rasayana-vajikarana', 'rasayana', 'vajikarana']
   },
@@ -1122,8 +1469,8 @@ export const CARE_SPECIALTIES = [
     title: 'Electro Homeopathy',
     subtitle: 'BEMS / Herbal Drops',
     description: 'Plant-based spagyric electro-homeopathic formulations',
-    icon: HomeopathyIcon,
-    gradient: 'from-emerald-500 to-teal-600',
+    icon: ElectroHomeopathyIcon,
+    gradient: 'from-emerald-500 to-sky-600',
     accentColor: '#059669',
     badge: 'BEMS',
     aliases: ['electro-homeopathy', 'electropathy', 'bems']
@@ -1134,7 +1481,7 @@ export const CARE_SPECIALTIES = [
     title: 'Unani Medicine',
     subtitle: 'BUMS / Ilaj-bil-Tadbeer',
     description: 'Unani herbal regimens, hijama & mizaj care',
-    icon: UnaniSiddhaIcon,
+    icon: UnaniMedicineIcon,
     gradient: 'from-teal-600 to-emerald-700',
     accentColor: '#0f766e',
     badge: 'BUMS',
@@ -1146,8 +1493,8 @@ export const CARE_SPECIALTIES = [
     title: 'Siddha Medicine',
     subtitle: 'BSMS / Traditional',
     description: 'Siddha herbal, varmam & chronic wellness care',
-    icon: UnaniSiddhaIcon,
-    gradient: 'from-emerald-600 to-green-700',
+    icon: SiddhaMedicineIcon,
+    gradient: 'from-emerald-600 to-amber-600',
     accentColor: '#047857',
     badge: 'BSMS',
     aliases: ['siddha', 'bsms', 'varmam']
@@ -1184,9 +1531,9 @@ export const CARE_SPECIALTIES = [
     title: 'Clinical Psychology',
     subtitle: 'Therapy & CBT',
     description: 'Counseling, CBT, behavioral therapy & stress support',
-    icon: PsychiatryIcon,
-    gradient: 'from-teal-500 to-cyan-600',
-    accentColor: '#0d9488',
+    icon: PsychologyIcon,
+    gradient: 'from-cyan-500 to-teal-600',
+    accentColor: '#0891b2',
     badge: 'Therapy',
     aliases: ['psychology', 'psychologist', 'counseling', 'therapist']
   },
@@ -1220,9 +1567,9 @@ export const CARE_SPECIALTIES = [
     title: 'Speech & Audiology',
     subtitle: 'BASLP',
     description: 'Speech delay, stammering & hearing rehabilitation',
-    icon: EntIcon,
-    gradient: 'from-cyan-500 to-teal-600',
-    accentColor: '#0891b2',
+    icon: SpeechAudiologyIcon,
+    gradient: 'from-sky-500 to-teal-600',
+    accentColor: '#0284c7',
     badge: 'Speech',
     aliases: ['speech-therapy', 'audiology', 'baslp', 'speech therapist']
   },
