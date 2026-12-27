@@ -633,25 +633,114 @@ export function PathologyIcon({ size = 36, className = '' }) {
   )
 }
 
+export function HomeopathyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="homeo-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#0f766e" stopOpacity="0.1" />
+        </linearGradient>
+        <linearGradient id="homeo-vial" x1="15" y1="12" x2="31" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2dd4bf" />
+          <stop offset="100%" stopColor="#0d9488" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#homeo-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#14b8a6" strokeWidth="1" strokeOpacity="0.28" />
+      <rect x="19" y="10" width="8" height="4.5" rx="1.5" fill="#0f766e" />
+      <rect x="15" y="15" width="16" height="22" rx="4" fill="url(#homeo-vial)" />
+      <rect x="17.5" y="21" width="11" height="8" rx="1.8" fill="#ffffff" fillOpacity="0.92" />
+      <path d="M 23 23 V 27 M 21 25 H 25" stroke="#0d9488" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="34.5" cy="31" r="2.6" fill="#ffffff" stroke="#0d9488" strokeWidth="1" />
+      <circle cx="32.5" cy="36" r="2.2" fill="#ffffff" stroke="#0d9488" strokeWidth="1" />
+      <circle cx="36.5" cy="35.5" r="2" fill="#ccfbf1" stroke="#0d9488" strokeWidth="0.9" />
+    </svg>
+  )
+}
+
+export function NaturopathyIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="nat-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#nat-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#10b981" strokeWidth="1" strokeOpacity="0.26" />
+      <circle cx="24" cy="14" r="3" fill="#f59e0b" />
+      <path d="M 24 20 C 20 20 18 27 24 34 C 30 27 28 20 24 20 Z" fill="#059669" />
+      <path d="M 18 33 C 12 31 11 24 15 22 C 18 24 19 29 18 33 Z" fill="#34d399" />
+      <path d="M 30 33 C 36 31 37 24 33 22 C 30 24 29 29 30 33 Z" fill="#34d399" />
+      <path d="M 16 36.5 H 32" stroke="#047857" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function UnaniSiddhaIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="unani-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#047857" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#unani-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0d9488" strokeWidth="1" strokeOpacity="0.28" />
+      <path d="M 28 11 L 34 15 L 25 26 L 21 23 Z" fill="#14b8a6" />
+      <path d="M 13 24 H 35 C 35 31.5 30 36 24 36 C 18 36 13 31.5 13 24 Z" fill="#059669" />
+      <path d="M 11.5 24 H 36.5" stroke="#065f46" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="19" y="36" width="10" height="2.5" rx="1.2" fill="#065f46" />
+    </svg>
+  )
+}
+
+export function VetCareIcon({ size = 36, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <defs>
+        <linearGradient id="vet-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#d97706" stopOpacity="0.1" />
+        </linearGradient>
+      </defs>
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#vet-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" stroke="#f59e0b" strokeWidth="1" strokeOpacity="0.28" />
+      <circle cx="15" cy="19" r="3" fill="#d97706" />
+      <circle cx="21" cy="14" r="3" fill="#d97706" />
+      <circle cx="27" cy="14" r="3" fill="#d97706" />
+      <circle cx="33" cy="19" r="3" fill="#d97706" />
+      <path d="M 24 21 C 19 21 15 26.5 16 32 C 16.6 35 19.8 36.5 24 35.5 C 28.2 36.5 31.4 35 32 32 C 33 26.5 29 21 24 21 Z" fill="#f59e0b" />
+      <path d="M 24 25.5 V 31.5 M 21 28.5 H 27" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 // ==========================================
 // SPECIALTIES MASTER CONFIGURATION
 // ==========================================
 export const CARE_SPECIALTIES = [
+  // Primary Care
   {
     slug: 'general-physician',
+    category: 'Primary',
     title: 'General Physician',
-    subtitle: 'Fever & Common Care',
+    subtitle: 'MBBS / Primary Care',
     description: 'Fever, cough, infections, diabetes & chronic care',
     icon: GeneralPhysicianIcon,
     gradient: 'from-emerald-500 to-teal-600',
     accentColor: '#059669',
     badge: 'Primary Care',
-    aliases: ['general-physician', 'physician', 'general_physician']
+    aliases: ['general-physician', 'physician', 'general_physician', 'mbbs']
   },
   {
     slug: 'pediatrics',
+    category: 'Primary',
     title: 'Pediatrics',
-    subtitle: 'Child & Infant Care',
+    subtitle: 'Child & Infant',
     description: 'Infant growth, newborn vaccines, child fever & flu',
     icon: PediatricsIcon,
     gradient: 'from-cyan-500 to-blue-600',
@@ -661,41 +750,47 @@ export const CARE_SPECIALTIES = [
   },
   {
     slug: 'gynecology',
-    title: 'Women Health',
-    subtitle: 'Obstetrics & Gynae',
+    category: 'Primary',
+    title: 'Obstetrics & Gynae',
+    subtitle: 'Women Health',
     description: 'Pregnancy, period pain, PCOS, fertility & hormonal care',
     icon: GynecologyIcon,
     gradient: 'from-rose-500 to-pink-600',
     accentColor: '#e11d48',
     badge: 'Women Health',
-    aliases: ['gynecology', 'gynecologist', 'obstetrics']
+    aliases: ['gynecology', 'gynecologist', 'obstetrics', 'women health']
   },
   {
-    slug: 'orthopedic',
-    title: 'Orthopedic',
-    subtitle: 'Bone & Joint Specialist',
-    description: 'Joint pain, arthritis, fractures, spine & knee issues',
-    icon: OrthopedicIcon,
-    gradient: 'from-amber-500 to-orange-600',
-    accentColor: '#d97706',
-    badge: 'Joints & Bones',
-    aliases: ['orthopedic', 'orthopedics', 'orthopedist']
+    slug: 'family-medicine',
+    category: 'Primary',
+    title: 'Family Medicine',
+    subtitle: 'All-Age Care',
+    description: 'Preventive checkups & ongoing family healthcare',
+    icon: GeneralPhysicianIcon,
+    gradient: 'from-teal-500 to-emerald-600',
+    accentColor: '#0d9488',
+    badge: 'Primary Care',
+    aliases: ['family-medicine', 'family physician']
   },
+
+  // Allopathy Specialists
   {
     slug: 'dermatology',
+    category: 'Specialists',
     title: 'Dermatology',
-    subtitle: 'Skin & Hair Expert',
+    subtitle: 'Skin & Hair',
     description: 'Acne, eczema, fungal infections, hairfall & allergies',
     icon: DermatologyIcon,
-    gradient: 'from-purple-500 to-indigo-600',
-    accentColor: '#7c3aed',
+    gradient: 'from-teal-500 to-emerald-600',
+    accentColor: '#0d9488',
     badge: 'Skin & Hair',
     aliases: ['dermatology', 'dermatologist']
   },
   {
     slug: 'cardiology',
+    category: 'Specialists',
     title: 'Cardiology',
-    subtitle: 'Heart Specialist',
+    subtitle: 'Heart & BP',
     description: 'Blood pressure, chest tightness, ECG review & heart health',
     icon: CardiologyIcon,
     gradient: 'from-red-500 to-rose-600',
@@ -704,53 +799,22 @@ export const CARE_SPECIALTIES = [
     aliases: ['cardiology', 'cardiologist']
   },
   {
-    slug: 'ent',
-    title: 'ENT Care',
-    subtitle: 'Ear, Nose & Throat',
-    description: 'Tonsils, ear discharge, sinusitis, hearing & voice issues',
-    icon: EntIcon,
-    gradient: 'from-teal-500 to-emerald-600',
-    accentColor: '#0d9488',
-    badge: 'ENT Specialist',
-    aliases: ['ent', 'ent-specialist', 'ent-care']
-  },
-  {
-    slug: 'dental',
-    title: 'Dental Care',
-    subtitle: 'Teeth & Oral Health',
-    description: 'Toothache, cavity filling, root canal & scaling',
-    icon: DentalIcon,
-    gradient: 'from-blue-500 to-cyan-600',
-    accentColor: '#2563eb',
-    badge: 'Dental & Oral',
-    aliases: ['dental', 'dentist', 'dentistry']
-  },
-  {
-    slug: 'ophthalmology',
-    title: 'Eye Care',
-    subtitle: 'Vision & Cataract',
-    description: 'Eye vision tests, cataract, glaucoma, spectacles & irritation',
-    icon: OphthalmologyIcon,
-    gradient: 'from-sky-500 to-blue-700',
-    accentColor: '#0284c7',
-    badge: 'Ophthalmology',
-    aliases: ['ophthalmology', 'ophthalmologist', 'eye-care']
-  },
-  {
     slug: 'neurology',
+    category: 'Specialists',
     title: 'Neurology',
-    subtitle: 'Brain & Spine Expert',
+    subtitle: 'Brain & Nerves',
     description: 'Migraines, numbness, seizures, tremors, spine & stroke recovery',
     icon: NeurologyIcon,
-    gradient: 'from-violet-600 to-indigo-700',
-    accentColor: '#7c3aed',
+    gradient: 'from-sky-500 to-blue-700',
+    accentColor: '#0284c7',
     badge: 'Brain & Nerves',
     aliases: ['neurology', 'neurologist']
   },
   {
     slug: 'pulmonology',
-    title: 'Chest & Lungs',
-    subtitle: 'Asthma & Breathing',
+    category: 'Specialists',
+    title: 'Pulmonology',
+    subtitle: 'Chest & Lungs',
     description: 'Chronic cough, asthma, bronchitis, COPD & lung infections',
     icon: PulmonologyIcon,
     gradient: 'from-cyan-600 to-teal-700',
@@ -760,85 +824,389 @@ export const CARE_SPECIALTIES = [
   },
   {
     slug: 'gastroenterology',
-    title: 'Gastro Care',
-    subtitle: 'Stomach & Digestion',
+    category: 'Specialists',
+    title: 'Gastroenterology',
+    subtitle: 'Stomach & Liver',
     description: 'Acidity, GERD, stomach ulcers, constipation & liver health',
     icon: GastroenterologyIcon,
     gradient: 'from-orange-500 to-red-600',
     accentColor: '#ea580c',
-    badge: 'Gastroenterology',
+    badge: 'Gastro Care',
     aliases: ['gastroenterology', 'gastroenterologist', 'gastro']
   },
   {
-    slug: 'urology',
-    title: 'Urology',
-    subtitle: 'Kidney & Urinary Care',
-    description: 'Kidney stones, UTI, prostate enlargement & bladder pain',
-    icon: UrologyIcon,
-    gradient: 'from-blue-600 to-indigo-800',
-    accentColor: '#1d4ed8',
-    badge: 'Kidney & Urine',
-    aliases: ['urology', 'urologist']
-  },
-  {
-    slug: 'psychiatry',
-    title: 'Mental Health',
-    subtitle: 'Psychiatry & Mind',
-    description: 'Anxiety, depression, sleep issues, panic & stress management',
-    icon: PsychiatryIcon,
-    gradient: 'from-fuchsia-500 to-pink-600',
-    accentColor: '#c026d3',
-    badge: 'Mind Wellness',
-    aliases: ['psychiatry', 'psychiatrist', 'mental-health']
-  },
-  {
     slug: 'endocrinology',
-    title: 'Diabetes & Thyroid',
-    subtitle: 'Hormones & Sugar',
+    category: 'Specialists',
+    title: 'Endocrinology',
+    subtitle: 'Diabetes & Thyroid',
     description: 'Type 1/2 diabetes, thyroid disorders, metabolism & PCOS',
     icon: EndocrinologyIcon,
     gradient: 'from-yellow-500 to-amber-600',
     accentColor: '#d97706',
-    badge: 'Endocrinology',
-    aliases: ['endocrinology', 'endocrinologist', 'diabetologist']
+    badge: 'Hormones',
+    aliases: ['endocrinology', 'endocrinologist', 'diabetologist', 'diabetes']
+  },
+  {
+    slug: 'urology',
+    category: 'Specialists',
+    title: 'Urology',
+    subtitle: 'Urinary & Prostate',
+    description: 'Kidney stones, UTI, prostate enlargement & bladder pain',
+    icon: UrologyIcon,
+    gradient: 'from-blue-600 to-sky-700',
+    accentColor: '#1d4ed8',
+    badge: 'Urology',
+    aliases: ['urology', 'urologist']
+  },
+  {
+    slug: 'nephrology',
+    category: 'Specialists',
+    title: 'Nephrology',
+    subtitle: 'Kidney Care',
+    description: 'CKD management, dialysis guidance & renal hypertension',
+    icon: UrologyIcon,
+    gradient: 'from-sky-600 to-cyan-700',
+    accentColor: '#0284c7',
+    badge: 'Kidney',
+    aliases: ['nephrology', 'nephrologist', 'kidney']
+  },
+  {
+    slug: 'rheumatology',
+    category: 'Specialists',
+    title: 'Rheumatology',
+    subtitle: 'Autoimmune & Arthritis',
+    description: 'Rheumatoid arthritis, lupus, gout & joint inflammation',
+    icon: OrthopedicIcon,
+    gradient: 'from-amber-500 to-orange-600',
+    accentColor: '#d97706',
+    badge: 'Joints',
+    aliases: ['rheumatology', 'rheumatologist', 'arthritis']
+  },
+  {
+    slug: 'oncology',
+    category: 'Specialists',
+    title: 'Oncology',
+    subtitle: 'Cancer Care',
+    description: 'Oncology consultations, second opinions & supportive care',
+    icon: CardiologyIcon,
+    gradient: 'from-rose-500 to-red-600',
+    accentColor: '#e11d48',
+    badge: 'Oncology',
+    aliases: ['oncology', 'oncologist', 'cancer']
+  },
+  {
+    slug: 'hematology',
+    category: 'Specialists',
+    title: 'Hematology',
+    subtitle: 'Blood Disorders',
+    description: 'Anemia, clotting disorders & platelet care',
+    icon: PathologyIcon,
+    gradient: 'from-rose-600 to-red-700',
+    accentColor: '#be123c',
+    badge: 'Blood',
+    aliases: ['hematology', 'hematologist']
+  },
+  {
+    slug: 'fertility-ivf',
+    category: 'Specialists',
+    title: 'Fertility & IVF',
+    subtitle: 'Reproductive Medicine',
+    description: 'IUI, IVF counseling & fertility evaluation',
+    icon: GynecologyIcon,
+    gradient: 'from-rose-500 to-pink-600',
+    accentColor: '#e11d48',
+    badge: 'IVF',
+    aliases: ['fertility-ivf', 'ivf', 'fertility', 'infertility']
+  },
+  {
+    slug: 'sexology',
+    category: 'Specialists',
+    title: 'Andrology & Sexology',
+    subtitle: 'Sexual Wellness',
+    description: 'Confidential reproductive & sexual health care',
+    icon: UrologyIcon,
+    gradient: 'from-teal-600 to-emerald-700',
+    accentColor: '#0d9488',
+    badge: 'Andrology',
+    aliases: ['sexology', 'sexologist', 'andrology']
+  },
+
+  // Surgery, Bones & Sensory
+  {
+    slug: 'orthopedic',
+    category: 'Surgery',
+    title: 'Orthopedics',
+    subtitle: 'Bone & Joints',
+    description: 'Joint pain, arthritis, fractures, spine & knee issues',
+    icon: OrthopedicIcon,
+    gradient: 'from-amber-500 to-orange-600',
+    accentColor: '#d97706',
+    badge: 'Bones',
+    aliases: ['orthopedic', 'orthopedics', 'orthopedist']
   },
   {
     slug: 'general-surgery',
+    category: 'Surgery',
     title: 'General Surgery',
     subtitle: 'Laparoscopic & Minor',
     description: 'Hernia, gallstones, piles, fissure & laparoscopic procedures',
     icon: GeneralSurgeryIcon,
     gradient: 'from-slate-700 to-slate-900',
     accentColor: '#334155',
-    badge: 'Surgical Care',
+    badge: 'Surgery',
     aliases: ['general-surgery', 'surgeon', 'general-surgeon']
   },
   {
+    slug: 'ent',
+    category: 'Surgery',
+    title: 'ENT',
+    subtitle: 'Ear, Nose & Throat',
+    description: 'Tonsils, ear discharge, sinusitis, hearing & voice issues',
+    icon: EntIcon,
+    gradient: 'from-teal-500 to-emerald-600',
+    accentColor: '#0d9488',
+    badge: 'ENT',
+    aliases: ['ent', 'ent-specialist', 'ent-care']
+  },
+  {
+    slug: 'ophthalmology',
+    category: 'Surgery',
+    title: 'Ophthalmology',
+    subtitle: 'Eye & Vision',
+    description: 'Eye vision tests, cataract, glaucoma, spectacles & irritation',
+    icon: OphthalmologyIcon,
+    gradient: 'from-sky-500 to-blue-700',
+    accentColor: '#0284c7',
+    badge: 'Eye Care',
+    aliases: ['ophthalmology', 'ophthalmologist', 'eye-care']
+  },
+  {
+    slug: 'dental',
+    category: 'Surgery',
+    title: 'Dental Care',
+    subtitle: 'BDS / MDS Oral',
+    description: 'Toothache, cavity filling, root canal & scaling',
+    icon: DentalIcon,
+    gradient: 'from-blue-500 to-cyan-600',
+    accentColor: '#2563eb',
+    badge: 'Dental',
+    aliases: ['dental', 'dentist', 'dentistry', 'bds']
+  },
+  {
+    slug: 'plastic-surgery',
+    category: 'Surgery',
+    title: 'Cosmetic & Plastic',
+    subtitle: 'Aesthetics',
+    description: 'Reconstructive & aesthetic surgical consultations',
+    icon: DermatologyIcon,
+    gradient: 'from-emerald-500 to-teal-600',
+    accentColor: '#059669',
+    badge: 'Cosmetic',
+    aliases: ['plastic-surgery', 'cosmetic', 'plastic surgeon']
+  },
+
+  // Ayurveda Streams (BAMS / MD Ayurveda)
+  {
+    slug: 'ayurveda',
+    category: 'Ayurveda',
+    title: 'Ayurveda',
+    subtitle: 'BAMS Holistic',
+    description: 'Ayurvedic therapies, prakriti analysis & herbal care',
+    icon: AyurvedaIcon,
+    gradient: 'from-emerald-600 to-green-700',
+    accentColor: '#047857',
+    badge: 'Ayurveda',
+    aliases: ['ayurveda', 'ayurvedic', 'bams']
+  },
+  {
+    slug: 'kayachikitsa',
+    category: 'Ayurveda',
+    title: 'Kayachikitsa',
+    subtitle: 'Ayurvedic Medicine',
+    description: 'Ayurvedic internal medicine for chronic ailments',
+    icon: AyurvedaIcon,
+    gradient: 'from-emerald-600 to-teal-700',
+    accentColor: '#059669',
+    badge: 'Ayurveda',
+    aliases: ['kayachikitsa', 'ayurvedic medicine', 'bams']
+  },
+  {
+    slug: 'panchakarma',
+    category: 'Ayurveda',
+    title: 'Panchakarma',
+    subtitle: 'Detox & Therapy',
+    description: 'Basti, Vamana, Virechana, Nasya & rejuvenation',
+    icon: AyurvedaIcon,
+    gradient: 'from-green-600 to-emerald-700',
+    accentColor: '#16a34a',
+    badge: 'Ayurveda',
+    aliases: ['panchakarma', 'detox', 'ayurveda therapy']
+  },
+  {
+    slug: 'shalya-tantra',
+    category: 'Ayurveda',
+    title: 'Shalya Tantra',
+    subtitle: 'Ksharsutra & Surgery',
+    description: 'Ksharsutra therapy, anorectal & Ayurvedic surgery',
+    icon: AyurvedaIcon,
+    gradient: 'from-teal-600 to-emerald-700',
+    accentColor: '#0d9488',
+    badge: 'Ayurveda',
+    aliases: ['shalya-tantra', 'ksharsutra', 'ayurvedic surgery']
+  },
+  {
+    slug: 'prasuti-stri-roga',
+    category: 'Ayurveda',
+    title: 'Prasuti & Stri Roga',
+    subtitle: 'Ayurvedic Gynae',
+    description: 'Ayurvedic women wellness, PCOS & Garbhini care',
+    icon: AyurvedaIcon,
+    gradient: 'from-emerald-600 to-teal-700',
+    accentColor: '#059669',
+    badge: 'Ayurveda',
+    aliases: ['prasuti-stri-roga', 'stri roga', 'ayurvedic gynecology']
+  },
+  {
+    slug: 'kaumarabhritya',
+    category: 'Ayurveda',
+    title: 'Kaumarabhritya',
+    subtitle: 'Ayurvedic Pediatrics',
+    description: 'Swarnaprashana & Ayurvedic child immunity',
+    icon: AyurvedaIcon,
+    gradient: 'from-teal-500 to-green-600',
+    accentColor: '#10b981',
+    badge: 'Ayurveda',
+    aliases: ['kaumarabhritya', 'ayurvedic pediatrics']
+  },
+  {
+    slug: 'shalakya-tantra',
+    category: 'Ayurveda',
+    title: 'Shalakya Tantra',
+    subtitle: 'Ayurvedic ENT & Eye',
+    description: 'Netra tarpana, sinus & ENT Ayurvedic care',
+    icon: AyurvedaIcon,
+    gradient: 'from-emerald-600 to-green-700',
+    accentColor: '#047857',
+    badge: 'Ayurveda',
+    aliases: ['shalakya-tantra', 'ayurvedic ent', 'ayurvedic eye']
+  },
+  {
+    slug: 'rasayana-vajikarana',
+    category: 'Ayurveda',
+    title: 'Rasayana & Vajikarana',
+    subtitle: 'Immunity & Vitality',
+    description: 'Ayurvedic longevity, strength & reproductive vitality',
+    icon: AyurvedaIcon,
+    gradient: 'from-green-600 to-teal-700',
+    accentColor: '#15803d',
+    badge: 'Ayurveda',
+    aliases: ['rasayana-vajikarana', 'rasayana', 'vajikarana']
+  },
+
+  // Homeopathy & Other AYUSH Streams
+  {
+    slug: 'homeopathy',
+    category: 'Homeopathy & AYUSH',
+    title: 'Homeopathy',
+    subtitle: 'BHMS / Classical',
+    description: 'Constitutional homeopathic remedies for acute & chronic care',
+    icon: HomeopathyIcon,
+    gradient: 'from-teal-500 to-emerald-600',
+    accentColor: '#0d9488',
+    badge: 'BHMS',
+    aliases: ['homeopathy', 'homeopathic', 'bhms', 'md homeopathy']
+  },
+  {
+    slug: 'electro-homeopathy',
+    category: 'Homeopathy & AYUSH',
+    title: 'Electro Homeopathy',
+    subtitle: 'BEMS / Herbal Drops',
+    description: 'Plant-based spagyric electro-homeopathic formulations',
+    icon: HomeopathyIcon,
+    gradient: 'from-emerald-500 to-teal-600',
+    accentColor: '#059669',
+    badge: 'BEMS',
+    aliases: ['electro-homeopathy', 'electropathy', 'bems']
+  },
+  {
+    slug: 'unani',
+    category: 'Homeopathy & AYUSH',
+    title: 'Unani Medicine',
+    subtitle: 'BUMS / Ilaj-bil-Tadbeer',
+    description: 'Unani herbal regimens, hijama & mizaj care',
+    icon: UnaniSiddhaIcon,
+    gradient: 'from-teal-600 to-emerald-700',
+    accentColor: '#0f766e',
+    badge: 'BUMS',
+    aliases: ['unani', 'bums', 'hikmat', 'hijama']
+  },
+  {
+    slug: 'siddha',
+    category: 'Homeopathy & AYUSH',
+    title: 'Siddha Medicine',
+    subtitle: 'BSMS / Traditional',
+    description: 'Siddha herbal, varmam & chronic wellness care',
+    icon: UnaniSiddhaIcon,
+    gradient: 'from-emerald-600 to-green-700',
+    accentColor: '#047857',
+    badge: 'BSMS',
+    aliases: ['siddha', 'bsms', 'varmam']
+  },
+  {
+    slug: 'yoga-naturopathy',
+    category: 'Homeopathy & AYUSH',
+    title: 'Yoga & Naturopathy',
+    subtitle: 'BNYS / Natural Care',
+    description: 'Therapeutic yoga, hydrotherapy, mud & diet cure',
+    icon: NaturopathyIcon,
+    gradient: 'from-emerald-500 to-green-600',
+    accentColor: '#10b981',
+    badge: 'BNYS',
+    aliases: ['yoga-naturopathy', 'naturopathy', 'yoga', 'bnys']
+  },
+
+  // Mental Health, Rehab & Allied Streams
+  {
+    slug: 'psychiatry',
+    category: 'Rehab & Allied',
+    title: 'Psychiatry',
+    subtitle: 'Mental Health',
+    description: 'Anxiety, depression, sleep issues, panic & stress management',
+    icon: PsychiatryIcon,
+    gradient: 'from-rose-500 to-pink-600',
+    accentColor: '#e11d48',
+    badge: 'Mental Health',
+    aliases: ['psychiatry', 'psychiatrist', 'mental-health']
+  },
+  {
+    slug: 'psychology',
+    category: 'Rehab & Allied',
+    title: 'Clinical Psychology',
+    subtitle: 'Therapy & CBT',
+    description: 'Counseling, CBT, behavioral therapy & stress support',
+    icon: PsychiatryIcon,
+    gradient: 'from-teal-500 to-cyan-600',
+    accentColor: '#0d9488',
+    badge: 'Therapy',
+    aliases: ['psychology', 'psychologist', 'counseling', 'therapist']
+  },
+  {
     slug: 'physiotherapy',
+    category: 'Rehab & Allied',
     title: 'Physiotherapy',
-    subtitle: 'Rehab & Pain Relief',
+    subtitle: 'BPT / MPT Rehab',
     description: 'Back pain, neck stiffness, sports injuries & post-op recovery',
     icon: PhysiotherapyIcon,
     gradient: 'from-lime-500 to-emerald-600',
     accentColor: '#65a30d',
-    badge: 'Physio & Rehab',
-    aliases: ['physiotherapy', 'physiotherapist']
-  },
-  {
-    slug: 'ayurveda',
-    title: 'Ayurveda',
-    subtitle: 'Herbal & Holistic',
-    description: 'Ayurvedic therapies, panchakarma & natural lifestyle wellness',
-    icon: AyurvedaIcon,
-    gradient: 'from-emerald-600 to-green-700',
-    accentColor: '#047857',
-    badge: 'Ayush Holistic',
-    aliases: ['ayurveda', 'ayurvedic']
+    badge: 'BPT / Rehab',
+    aliases: ['physiotherapy', 'physiotherapist', 'bpt']
   },
   {
     slug: 'nutrition',
+    category: 'Rehab & Allied',
     title: 'Diet & Nutrition',
-    subtitle: 'Weight & Meal Plans',
+    subtitle: 'Clinical Dietitian',
     description: 'Weight loss, clinical diet charts, gut health & lifestyle plans',
     icon: NutritionIcon,
     gradient: 'from-green-500 to-emerald-600',
@@ -847,15 +1215,40 @@ export const CARE_SPECIALTIES = [
     aliases: ['nutrition', 'dietitian', 'nutritionist']
   },
   {
+    slug: 'speech-therapy',
+    category: 'Rehab & Allied',
+    title: 'Speech & Audiology',
+    subtitle: 'BASLP',
+    description: 'Speech delay, stammering & hearing rehabilitation',
+    icon: EntIcon,
+    gradient: 'from-cyan-500 to-teal-600',
+    accentColor: '#0891b2',
+    badge: 'Speech',
+    aliases: ['speech-therapy', 'audiology', 'baslp', 'speech therapist']
+  },
+  {
     slug: 'pathology',
-    title: 'Lab & Diagnostics',
-    subtitle: 'Blood Tests & Scans',
+    category: 'Rehab & Allied',
+    title: 'Lab & Pathology',
+    subtitle: 'Diagnostics',
     description: 'Full body checkups, CBC, thyroid tests, lipid profile & reports',
     icon: PathologyIcon,
-    gradient: 'from-indigo-500 to-purple-700',
-    accentColor: '#4f46e5',
-    badge: 'Pathology & Lab',
+    gradient: 'from-sky-500 to-cyan-700',
+    accentColor: '#0284c7',
+    badge: 'Pathology',
     aliases: ['pathology', 'pathologist', 'diagnostics']
+  },
+  {
+    slug: 'veterinary',
+    category: 'Rehab & Allied',
+    title: 'Veterinary',
+    subtitle: 'Pet & Animal Care',
+    description: 'Pet vaccinations, nutrition & livestock consultations',
+    icon: VetCareIcon,
+    gradient: 'from-amber-500 to-orange-600',
+    accentColor: '#d97706',
+    badge: 'BVSc',
+    aliases: ['veterinary', 'vet', 'pet doctor', 'bvsc']
   }
 ]
 

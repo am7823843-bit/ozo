@@ -76,7 +76,7 @@ export default function DoctorOnboarding({
   const selectedSpecialty = CARE_SPECIALTIES.find((s) => s.slug === onboardForm.specialty_slug) || CARE_SPECIALTIES[0]
 
   const quickCities = ['Bhagalpur', 'Aurangabad', 'Patna', 'Gaya', 'Darbhanga']
-  const qualificationChips = ['MBBS', 'MD', 'MS', 'DNB', 'DM', 'BAMS', 'BHMS']
+  const qualificationChips = ['MBBS', 'MD', 'MS', 'DNB', 'BAMS', 'BHMS', 'BUMS', 'BNYS', 'BDS', 'BPT']
   const avatarPresets = [
     { id: 'male1', url: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=256&h=256&fit=crop&crop=faces', label: 'Doctor 1' },
     { id: 'female1', url: 'https://images.unsplash.com/photo-1594824813586-2a6234eb1a47?w=256&h=256&fit=crop&crop=faces', label: 'Doctor 2' },
