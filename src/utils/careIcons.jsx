@@ -1014,12 +1014,12 @@ export function PsychologyIcon({ size = 36, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <defs>
-        <linearGradient id="psych-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+        <linearGradient id="psychol-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#0891b2" stopOpacity="0.22" />
           <stop offset="100%" stopColor="#0d9488" stopOpacity="0.1" />
         </linearGradient>
       </defs>
-      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#psych-bg)" />
+      <rect x="5" y="5" width="38" height="38" rx="13" fill="url(#psychol-bg)" />
       <rect x="5" y="5" width="38" height="38" rx="13" stroke="#0891b2" strokeWidth="1" strokeOpacity="0.25" />
       <path d="M 13 18 C 13 14.5 16 12 20 12 H 29 C 33 12 35 14.5 35 18 V 25 C 35 28.5 32 31 28 31 H 21 L 15 36 V 31 C 13.8 29.8 13 27.6 13 25 Z" fill="#0891b2" />
       <path d="M 19 22 C 21 19 24 19 24 21.5 C 24 19 27 19 29 22 C 30 24.5 24 27.5 24 27.5 C 24 27.5 18 24.5 19 22 Z" fill="#ffffff" />
