@@ -57,6 +57,12 @@
   ],
   "redirects": [
     {
+      "source": "/book-doctors-online",
+      "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
+      "destination": "https://ozosarthi.online/book-doctors-online",
+      "permanent": true
+    },
+    {
       "source": "/care",
       "has": [{ "type": "host", "value": "(www\\.)?ozomart\\.store" }],
       "destination": "https://ozosarthi.online/",
@@ -218,6 +224,28 @@
         }
       ],
       "destination": "/api/render-seo?homepage=true"
+    },
+    {
+      "source": "/book-doctors-online",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=home"
+    },
+    {
+      "source": "/care/speciality/:specialty([a-zA-Z0-9_-]+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([bB]ot|[cC]rawl|[sS]pider|[gG]oogle|[bB]ing|[yY]andex|[bB]aidu|[dD]uck[dD]uck|[sS]lurp|[pP]interest|[fF]acebook|[tT]witter|[lL]inked[iI]n|[wW]hats[aA]pp|[tT]elegram).*"
+        }
+      ],
+      "destination": "/api/render-seo?care=specialty&specialty=:specialty"
     },
     {
       "source": "/care",

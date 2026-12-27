@@ -608,6 +608,8 @@ function App() {
 
             {/* OzoSarthi Healthcare Routes */}
             <Route path="care" element={<CareHome />} />
+            <Route path="book-doctors-online" element={<CareHome />} />
+            <Route path="care/speciality/:specialty" element={<CareHome />} />
             <Route path="doctors" element={<CareHome />} />
             <Route path="doctors/:id" element={<DoctorProfilePage />} />
             <Route path="care/doctor/:id" element={<DoctorProfilePage />} />

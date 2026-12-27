@@ -707,9 +707,9 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
   }
 
   const activeCityNames = activeCities.map(c => c.name.split(',')[0].trim()).join(', ') || 'Aurangabad, Patna';
-  const title = 'OzoSarthi | Verified Doctors, Live OPD Queue Tokens & Teleconsultation';
-  const description = `Book NMC-verified doctors, instant OPD queue tokens, and online video teleconsultations on OzoSarthi (${SARTHI_ORIGIN}). Serving ${activeCityNames}, Bihar with ₹0 advance clinic tokens.`;
-  const keywords = 'OzoSarthi, ozosarthi.online, doctor appointment online, OPD token booking, verified doctors Bihar, Aurangabad doctors, Patna doctors, teleconsultation India, general physician, pediatrician, gynecologist';
+  const title = 'OzoSarthi (Ozo Sarthi) | Book Doctors Online, Live OPD Tokens & Teleconsultation';
+  const description = `Book doctors online on OzoSarthi (Ozo Sarthi — ${SARTHI_ORIGIN}). Consult NMC-verified specialists, get instant OPD queue tokens with ₹0 advance, or book HD video teleconsultations in ${activeCityNames}, Bihar.`;
+  const keywords = 'OzoSarthi, Ozo Sarthi, ozosarthi, ozosarthi.online, book doctors online, book doctor online, doctor appointment online, OPD token booking, verified doctors Bihar, Aurangabad doctors, Patna doctors, teleconsultation India, general physician, pediatrician, gynecologist';
   const canonicalUrl = `${SARTHI_ORIGIN}/`;
 
   const orgSchema = {
@@ -717,7 +717,7 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
     '@type': 'MedicalOrganization',
     '@id': `${SARTHI_ORIGIN}/#organization`,
     name: 'OzoSarthi',
-    alternateName: ['OzoSarthi', 'OZO Sarthi', 'OzoSarthi Healthcare'],
+    alternateName: ['Ozo Sarthi', 'OzoSarthi', 'Ozo Sarathi', 'OZOsarthi', 'OzoSarthi Healthcare'],
     url: SARTHI_ORIGIN,
     logo: `${SARTHI_ORIGIN}/android-chrome-512x512.png`,
     email: SARTHI_EMAIL,
@@ -734,8 +734,14 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
     '@type': 'WebSite',
     '@id': `${SARTHI_ORIGIN}/#website`,
     name: 'OzoSarthi',
+    alternateName: ['Ozo Sarthi', 'OzoSarthi', 'Ozo Sarathi'],
     url: canonicalUrl,
     publisher: { '@id': `${SARTHI_ORIGIN}/#organization` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${SARTHI_ORIGIN}/?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
   };
 
   const doctorsItemListSchema = {
@@ -760,26 +766,26 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
     mainEntity: [
       {
         '@type': 'Question',
-        name: 'What is OzoSarthi?',
+        name: 'What is OzoSarthi (Ozo Sarthi)?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'OzoSarthi (ozosarthi.online) is a digital healthcare platform connecting patients with NMC-verified specialist doctors for instant OPD queue tokens and online video teleconsultations.',
+          text: 'OzoSarthi (Ozo Sarthi — ozosarthi.online) is a digital healthcare platform where you can book doctors online for instant OPD clinic queue tokens with ₹0 advance and HD video teleconsultations.',
         },
       },
       {
         '@type': 'Question',
-        name: 'How do I book an OPD token on OzoSarthi?',
+        name: 'How do I book doctors online or get an OPD token on OzoSarthi?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Select a verified doctor on OzoSarthi, choose In-Clinic OPD or Video Consultation, pick a slot, and get an instant confirmed queue token.',
+          text: 'Select a verified specialist doctor on OzoSarthi (Ozo Sarthi), choose In-Clinic OPD or Video Consultation, pick a slot, and get an instant confirmed queue token.',
         },
       },
     ],
   };
 
   const specialtiesHTML = SARTHI_SPECIALTIES.map(s => `
-    <a href="/care" class="grid-link-card">
-      <span>${escapeHtml(s.title)}</span>
+    <a href="/care/speciality/${escapeHtml(s.slug)}" class="grid-link-card">
+      <span>Book ${escapeHtml(s.title)} Online</span>
     </a>
   `).join('');
 
@@ -802,19 +808,22 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
 
   const contentHTML = `
     <div style="text-align: center; margin-bottom: 48px;">
-      <h1>OzoSarthi — Verified Doctors &amp; Instant OPD Tokens</h1>
+      <h1>OzoSarthi (Ozo Sarthi) — Book Doctors Online &amp; Live OPD Tokens</h1>
       <p style="font-size: 18px; color: var(--text-muted); max-width: 720px; margin: 16px auto;">
-        Consult NMC-verified specialist doctors online or book instant clinic OPD queue tokens with ₹0 advance in ${escapeHtml(activeCityNames)}, Bihar.
+        Book doctors online on <strong>OzoSarthi (Ozo Sarthi)</strong>. Consult NMC-verified specialists via video or reserve instant clinic OPD queue tokens with ₹0 advance in ${escapeHtml(activeCityNames)}, Bihar.
+      </p>
+      <p style="margin-top: 12px;">
+        <a href="/book-doctors-online" class="cta-button" style="display: inline-block; width: auto; padding: 12px 28px;">Book Doctors Online</a>
       </p>
     </div>
 
-    <h2 class="section-title">Medical Specialities</h2>
+    <h2 class="section-title">Book Doctors Online by Speciality</h2>
     <div class="grid-links">
       ${specialtiesHTML}
     </div>
 
     ${doctors.length > 0 ? `
-      <h2 class="section-title">Verified Doctors on OzoSarthi</h2>
+      <h2 class="section-title">Verified Doctors on OzoSarthi (Ozo Sarthi)</h2>
       <div class="related-grid">
         ${doctorsHTML}
       </div>
@@ -823,12 +832,12 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
     <h2 class="section-title">Frequently Asked Questions</h2>
     <div class="faq-container">
       <div class="faq-card">
-        <h3>What is OzoSarthi?</h3>
-        <p>OzoSarthi (ozosarthi.online) connects patients with NMC-verified specialist doctors for instant OPD clinic queue tokens and video teleconsultations.</p>
+        <h3>What is OzoSarthi (Ozo Sarthi)?</h3>
+        <p>OzoSarthi (also searched as Ozo Sarthi at ozosarthi.online) connects patients with NMC-verified specialist doctors for online doctor booking, instant OPD clinic queue tokens, and video teleconsultations.</p>
       </div>
       <div class="faq-card">
-        <h3>How do I book an OPD token on OzoSarthi?</h3>
-        <p>Browse specialists, view verified doctor profiles, select your OPD or video slot, and receive a confirmed queue token instantly.</p>
+        <h3>How do I book doctors online on OzoSarthi?</h3>
+        <p>Browse specialists above, view verified doctor profiles, select your OPD or video slot, and receive a confirmed queue token instantly with ₹0 advance.</p>
       </div>
     </div>
   `;
@@ -839,6 +848,112 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
     keywords,
     canonicalUrl,
     schemas: [orgSchema, websiteSchema, doctorsItemListSchema, faqSchema],
+    contentHTML,
+    activeCities,
+    isSarthi: true,
+  });
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  setSeoCacheHeaders(res, 3600, 86400);
+  return res.status(200).send(html);
+}
+
+async function renderSarthiSpecialtyPage(res: VercelResponse, specialtySlug: string, activeCities: any[]) {
+  const cleanSlug = String(specialtySlug || 'general-physician').toLowerCase().trim();
+  const matchedSpec = SARTHI_SPECIALTIES.find(s => s.slug === cleanSlug);
+  const specTitle = matchedSpec?.title || cleanSlug.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const activeCityNames = activeCities.map(c => c.name.split(',')[0].trim()).join(', ') || 'Aurangabad, Patna';
+
+  let doctors: any[] = [];
+  try {
+    const { data } = await supabase
+      .from('care_doctors_public')
+      .select('*')
+      .eq('is_verified', true)
+      .order('rating', { ascending: false })
+      .limit(50);
+
+    if (data && data.length > 0) {
+      const token = cleanSlug.split('-')[0];
+      const filtered = data.filter((d: any) => {
+        const ds = String(d.specialty_slug || '').toLowerCase();
+        return ds === cleanSlug || ds.includes(token) || cleanSlug.includes(ds);
+      });
+      doctors = filtered.length > 0 ? filtered : data.slice(0, 12);
+    }
+  } catch (err) {
+    console.error('[SEO] Error fetching specialty doctors:', err);
+  }
+
+  const canonicalUrl = `${SARTHI_ORIGIN}/care/speciality/${encodeURIComponent(cleanSlug)}`;
+  const title = `Book ${specTitle} Doctors Online | OzoSarthi (Ozo Sarthi)`;
+  const description = `Book NMC-verified ${specTitle} doctors online on OzoSarthi (Ozo Sarthi) in ${activeCityNames}, Bihar. Instant clinic OPD tokens with ₹0 advance & HD video consultations.`;
+  const keywords = `book ${specTitle} doctor online, ${specTitle} in Aurangabad, ${specTitle} Bihar, OzoSarthi, Ozo Sarthi, book doctors online, OPD token booking`;
+
+  const listSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${specTitle} Doctors on OzoSarthi`,
+    itemListElement: doctors.map((doc, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      item: {
+        '@type': 'Physician',
+        name: doc.full_name?.startsWith('Dr.') ? doc.full_name : `Dr. ${doc.full_name}`,
+        url: `${SARTHI_ORIGIN}/care/doctor/${doc.id}`,
+        medicalSpecialty: specTitle,
+      },
+    })),
+  };
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'OzoSarthi (Ozo Sarthi)', item: `${SARTHI_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: 'Book Doctors Online', item: `${SARTHI_ORIGIN}/book-doctors-online` },
+      { '@type': 'ListItem', position: 3, name: specTitle, item: canonicalUrl },
+    ],
+  };
+
+  const doctorsHTML = doctors.map(doc => {
+    const docName = doc.full_name?.startsWith('Dr.') ? doc.full_name : `Dr. ${doc.full_name || 'Specialist'}`;
+    const fee = doc.consultation_fee || doc.teleconsult_fee || 500;
+    const img = doc.profile_image || doc.avatar_url;
+    return `
+      <div class="related-card">
+        <a href="/care/doctor/${escapeHtml(doc.id)}">
+          ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(docName)} - ${escapeHtml(specTitle)}" loading="lazy" />` : ''}
+          <h3>${escapeHtml(docName)}</h3>
+          <p>₹${escapeHtml(fee)}</p>
+          <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(specTitle)} • ${escapeHtml(doc.city || 'Bihar')}</span>
+        </a>
+      </div>
+    `;
+  }).join('');
+
+  const contentHTML = `
+    <nav class="breadcrumbs">
+      <a href="/">OzoSarthi</a> / <a href="/book-doctors-online">Book Doctors Online</a> / <span>${escapeHtml(specTitle)}</span>
+    </nav>
+    <div style="text-align: center; margin-bottom: 40px;">
+      <h1>Book ${escapeHtml(specTitle)} Doctors Online on OzoSarthi (Ozo Sarthi)</h1>
+      <p style="font-size: 17px; color: var(--text-muted); max-width: 720px; margin: 14px auto;">
+        Consult NMC-verified ${escapeHtml(specTitle)} specialists in ${escapeHtml(activeCityNames)}, Bihar. Book instant OPD clinic tokens with ₹0 advance or schedule a video teleconsultation.
+      </p>
+    </div>
+    <h2 class="section-title">Verified ${escapeHtml(specTitle)} Specialists</h2>
+    <div class="related-grid">
+      ${doctorsHTML || '<p style="color: var(--text-muted);">Browse all verified doctors on OzoSarthi.</p>'}
+    </div>
+  `;
+
+  const html = renderPageWrapper({
+    title,
+    description,
+    keywords,
+    canonicalUrl,
+    schemas: [listSchema, breadcrumbSchema],
     contentHTML,
     activeCities,
     isSarthi: true,
@@ -1619,7 +1734,7 @@ function findMatchingCity(cityStr: string | null | undefined, activeCities: any[
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const { city, product, homepage, category, care, doctorId, services } = req.query;
+  const { city, product, homepage, category, care, doctorId, services, specialty } = req.query;
 
   // Fast-exit before rate-limiting or DB queries for private routes & static/scanner extensions
   if (isNonSeoPath(city, category, product)) {
@@ -1663,6 +1778,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (care === 'doctor' && doctorId) {
     return renderSarthiDoctorPage(res, String(doctorId), activeCities);
+  }
+
+  if (care === 'specialty' && specialty) {
+    return renderSarthiSpecialtyPage(res, String(specialty), activeCities);
   }
 
   if (care === 'home') {

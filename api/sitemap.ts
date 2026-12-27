@@ -63,20 +63,40 @@ export function toDbCitySlug(canonicalSlug: string): string {
  */
 export function getStaticSitemapXml(isSarthi = false): { xml: string; latestMod: string } {
   const baseDomain = isSarthi ? SARTHI_ORIGIN : DOMAIN;
+  const sarthiSpecialtyPaths = [
+    'general-physician',
+    'pediatrics',
+    'gynecology',
+    'orthopedic',
+    'dermatology',
+    'cardiology',
+    'ent',
+    'dental',
+    'ophthalmology',
+    'neurology',
+    'gastroenterology',
+    'endocrinology',
+  ];
   const staticPages = isSarthi
     ? [
-        { loc: `${baseDomain}/`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/services`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/services/categories`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/about`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/contact`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/help`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/careers`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/developer`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/privacy`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/terms`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/cookies`, lastmod: '2026-12-26' },
-        { loc: `${baseDomain}/refund-policy`, lastmod: '2026-12-26' },
+        { loc: `${baseDomain}/`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/book-doctors-online`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/doctors`, lastmod: '2026-12-27' },
+        ...sarthiSpecialtyPaths.map(slug => ({
+          loc: `${baseDomain}/care/speciality/${slug}`,
+          lastmod: '2026-12-27',
+        })),
+        { loc: `${baseDomain}/services`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/services/categories`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/about`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/contact`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/help`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/careers`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/developer`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/privacy`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/terms`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/cookies`, lastmod: '2026-12-27' },
+        { loc: `${baseDomain}/refund-policy`, lastmod: '2026-12-27' },
       ]
     : [
         { loc: `${baseDomain}/`, lastmod: '2026-10-25' },

@@ -48,7 +48,7 @@
 
 
     <!-- GroceryStore Local Business Schema — Aurangabad Hyperlocal SEO -->
-    <script type="application/ld+json">
+    <script id="ozo-initial-schema" type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "GroceryStore",
@@ -104,11 +104,58 @@
           var host = (window.location.hostname || '').toLowerCase();
           var isSarthi = host === 'ozosarthi.online' || host === 'www.ozosarthi.online' || host.endsWith('.ozosarthi.online') || (window.location.search || '').indexOf('brand=sarthi') !== -1;
           if (isSarthi) {
-            document.title = 'OzoSarthi | Verified Doctors, Live OPD Queue Tokens & Teleconsultation';
-            var themeMeta = document.querySelector('meta[name="theme-color"]');
-            if (themeMeta) themeMeta.setAttribute('content', '#059669');
-            var descMeta = document.querySelector('meta[name="description"]');
-            if (descMeta) descMeta.setAttribute('content', 'Book NMC-verified doctors, instant OPD queue tokens, and video teleconsultations on OzoSarthi. Serving Aurangabad, Patna, and Bihar with zero advance booking.');
+            var sarthiTitle = 'OzoSarthi (Ozo Sarthi) | Book Doctors Online, Live OPD Tokens & Teleconsultation';
+            var sarthiDesc = 'Book doctors online on OzoSarthi (Ozo Sarthi). Consult NMC-verified specialists, get instant OPD queue tokens with ₹0 advance, and book HD video consultations across Aurangabad, Patna & Bihar.';
+            var sarthiKeywords = 'OzoSarthi, Ozo Sarthi, ozosarthi, ozosarthi.online, book doctors online, book doctor online, doctor appointment online, OPD token booking, verified doctors Bihar, Aurangabad doctors, Patna doctors, teleconsultation India';
+            document.title = sarthiTitle;
+            var setMeta = function(attr, key, val) {
+              var el = document.querySelector('meta[' + attr + '="' + key + '"]');
+              if (el) el.setAttribute('content', val);
+            };
+            setMeta('name', 'theme-color', '#059669');
+            setMeta('name', 'author', 'OzoSarthi');
+            setMeta('name', 'description', sarthiDesc);
+            setMeta('name', 'keywords', sarthiKeywords);
+            setMeta('property', 'og:title', sarthiTitle);
+            setMeta('property', 'og:description', sarthiDesc);
+            setMeta('property', 'og:url', 'https://ozosarthi.online/');
+            setMeta('property', 'og:image', 'https://ozosarthi.online/android-chrome-512x512.png');
+            setMeta('name', 'twitter:title', sarthiTitle);
+            setMeta('name', 'twitter:description', sarthiDesc);
+            setMeta('name', 'twitter:image', 'https://ozosarthi.online/android-chrome-512x512.png');
+
+            var schemaEl = document.getElementById('ozo-initial-schema');
+            if (schemaEl) {
+              schemaEl.textContent = JSON.stringify({
+                '@context': 'https://schema.org',
+                '@graph': [
+                  {
+                    '@type': 'MedicalOrganization',
+                    '@id': 'https://ozosarthi.online/#organization',
+                    name: 'OzoSarthi',
+                    alternateName: ['Ozo Sarthi', 'OzoSarthi', 'Ozo Sarathi', 'OZOsarthi', 'OzoSarthi Healthcare'],
+                    url: 'https://ozosarthi.online',
+                    logo: 'https://ozosarthi.online/android-chrome-512x512.png',
+                    email: 'support@ozosarthi.online',
+                    description: sarthiDesc,
+                    areaServed: { '@type': 'State', name: 'Bihar', containedInPlace: { '@type': 'Country', name: 'India' } }
+                  },
+                  {
+                    '@type': 'WebSite',
+                    '@id': 'https://ozosarthi.online/#website',
+                    name: 'OzoSarthi',
+                    alternateName: ['Ozo Sarthi', 'OzoSarthi', 'Ozo Sarathi'],
+                    url: 'https://ozosarthi.online/',
+                    publisher: { '@id': 'https://ozosarthi.online/#organization' },
+                    potentialAction: {
+                      '@type': 'SearchAction',
+                      target: 'https://ozosarthi.online/?q={search_term_string}',
+                      'query-input': 'required name=search_term_string'
+                    }
+                  }
+                ]
+              });
+            }
           }
         } catch (e) {}
       })();
