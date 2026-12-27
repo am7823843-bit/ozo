@@ -597,7 +597,7 @@ export default function DoctorDashboard() {
   // 3. Doctor self-registration / onboarding view
   if (!doctor) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#070709] text-gray-900 dark:text-white py-12 px-4 flex flex-col items-center justify-center overflow-y-auto transition-colors duration-300 gap-6 relative">
+      <div className="min-h-screen bg-gray-50 dark:bg-[#070709] text-gray-900 dark:text-white py-4 sm:py-6 px-3 sm:px-6 flex flex-col items-center justify-center overflow-y-auto transition-colors duration-300 relative">
         <DoctorPortalBackground />
 
         <div className="absolute top-4 left-4 z-20">
