@@ -117,6 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH",
     "Access-Control-Allow-Headers": "*",
     "Access-Control-Expose-Headers": "x-encrypted",
+    "Vary": "Origin",
   };
 
   // Set CORS headers

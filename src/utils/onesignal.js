@@ -5,6 +5,7 @@
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { syncFcmTokenWithDatabase } from '../lib/firebase'
+import { isSarthiHost, isLocalHost } from '../config/brandConfig'
 
 let initPromise = null;
 let resolveInitPromise = null;
@@ -24,7 +25,7 @@ const ensureInitPromise = () => {
 // A helper to wait for the initialization promise with a timeout
 const getOneSignal = () => {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || window.__oneSignalSkipped) {
       resolve(null);
       return;
     }
@@ -68,9 +69,19 @@ export const initOneSignal = async () => {
 
   initPromise = new Promise((resolve) => {
     try {
-      const appId = import.meta.env.VITE_ONESIGNAL_APP_ID;
-      if (!appId) {
-        console.warn('[OneSignal] VITE_ONESIGNAL_APP_ID is not defined in environment variables.');
+      const hostname = (window.location.hostname || '').toLowerCase();
+      const onSarthi = isSarthiHost(hostname);
+      const onLocal = isLocalHost(hostname);
+      const isMartProductionOrigin = hostname === 'www.ozomart.store' || hostname === 'ozomart.store';
+
+      // Use dedicated Sarthi App ID on ozosarthi.online if configured; otherwise skip
+      // cleanly to avoid domain-mismatch errors against the OZO Mart OneSignal app.
+      const appId = onSarthi
+        ? import.meta.env.VITE_SARTHI_ONESIGNAL_APP_ID
+        : import.meta.env.VITE_ONESIGNAL_APP_ID;
+
+      if (!appId || (!onSarthi && !onLocal && !isMartProductionOrigin)) {
+        window.__oneSignalSkipped = true;
         resolve(null);
         if (resolveInitPromise) resolveInitPromise(null);
         return;
