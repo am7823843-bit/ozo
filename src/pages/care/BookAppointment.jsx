@@ -46,6 +46,24 @@ import {
 } from '../../utils/receptionSubscription'
 import toast from 'react-hot-toast'
 
+const RazorpayMark = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M14.5 2L3.5 14.8h5.6L18.5 2h-4z" fill="#3395FF" />
+    <path d="M13.6 10.5L9.4 22h5l3.6-11.5h-4.4z" fill="#072654" />
+  </svg>
+)
+
+const RazorpayPill = ({ compact = false }) => (
+  <span
+    className={`inline-flex items-center gap-1 rounded-md bg-white text-[#072654] border border-gray-200/90 shadow-xs shrink-0 ${
+      compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+    }`}
+  >
+    <RazorpayMark className={compact ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} />
+    <span className="font-black italic tracking-tight leading-none">Razorpay</span>
+  </span>
+)
+
 export default function BookAppointment() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -1288,14 +1306,14 @@ export default function BookAppointment() {
                           }`}
                         >
                           <div className={`p-2 rounded-xl shrink-0 ${
-                            paymentChoice === 'online' && onlineGateway
+                            onlineGateway === 'razorpay'
+                              ? 'bg-white border border-gray-200/90 shadow-xs'
+                              : paymentChoice === 'online' && onlineGateway
                               ? 'bg-emerald-600 text-white'
                               : 'bg-gray-100 dark:bg-white/5 text-slate-500'
                           }`}>
                             {onlineGateway === 'razorpay' ? (
-                              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <path d="M14.5 3L8.2 14.3h4.3L10.3 21l7.5-11.3h-4.4L14.5 3z" fill="currentColor" />
-                              </svg>
+                              <RazorpayMark className="w-[18px] h-[18px]" />
                             ) : (
                               <CreditCard size={18} />
                             )}
@@ -1306,12 +1324,7 @@ export default function BookAppointment() {
                                 Pay Online Now
                               </span>
                               {onlineGateway === 'razorpay' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/20 text-[10px] font-extrabold tracking-tight text-sky-600 dark:text-sky-400">
-                                  <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#3395FF" />
-                                  </svg>
-                                  <span>Razorpay</span>
-                                </span>
+                                <RazorpayPill compact />
                               ) : onlineGateway ? (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
                                   {onlineGateway}
@@ -1395,16 +1408,12 @@ export default function BookAppointment() {
                             </>
                           ) : paymentChoice === 'online' && onlineGateway === 'razorpay' ? (
                             <>
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/15 border border-white/20 shrink-0">
-                                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                  <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#ffffff" />
-                                </svg>
-                              </span>
+                              <Lock size={15} className="opacity-90 shrink-0" />
                               <span>Pay ₹{feeAmount} &amp; Confirm Token</span>
-                              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/20 text-[10px] font-bold tracking-wide text-white/95">
-                                Razorpay
+                              <span className="hidden xs:inline-flex">
+                                <RazorpayPill />
                               </span>
-                              <ChevronRight size={17} className="opacity-90" />
+                              <ChevronRight size={17} className="opacity-90 shrink-0" />
                             </>
                           ) : (
                             <>
