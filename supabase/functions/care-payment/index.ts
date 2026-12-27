@@ -284,6 +284,13 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const body = await req.json()
+    const { action, appointmentId, subscriptionId, planId, gateway } = body
+
+    if (action === 'warmup') {
+      return jsonRes({ success: true, warm: true })
+    }
+
     const authHeader = req.headers.get('Authorization') ?? ''
     if (!authHeader) {
       return jsonRes({ success: false, verified: false, error: 'Authorization token is missing' }, 401)
@@ -306,7 +313,48 @@ Deno.serve(async (req: Request) => {
       }
     )
 
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
+    let clientIp = '127.0.0.1'
+    const realIp = req.headers.get('x-real-ip')
+    if (realIp) {
+      clientIp = realIp.trim()
+    } else {
+      const forwardedFor = req.headers.get('x-forwarded-for')
+      if (forwardedFor) clientIp = forwardedFor.split(',')[0].trim()
+    }
+
+    const isAppointmentOrder = action === 'create_care_payment_order' && Boolean(appointmentId)
+    const isAppointmentVerify = action === 'verify_care_payment' && Boolean(appointmentId)
+
+    const [
+      { data: { user }, error: userError },
+      { data: settingsRows },
+      aptResult,
+      rateLimitResult
+    ] = await Promise.all([
+      supabaseClient.auth.getUser(),
+      action === 'get_gateway_health'
+        ? Promise.resolve({ data: null })
+        : supabaseAdmin
+            .from('app_settings')
+            .select('key, value')
+            .in('key', ['care_payment_config', 'platform_config']),
+      (isAppointmentOrder || isAppointmentVerify)
+        ? supabaseAdmin
+            .from('care_appointments')
+            .select('*, care_doctors(*)')
+            .eq('id', appointmentId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      isAppointmentOrder
+        ? supabaseClient.rpc('check_db_rate_limit', {
+            p_action: 'create_care_payment_order',
+            p_max_requests: 15,
+            p_window_interval: '10 minutes',
+            p_ip_address: clientIp
+          })
+        : Promise.resolve({ error: null })
+    ])
+
     if (userError || !user) {
       return jsonRes({ success: false, verified: false, error: 'Unauthorized access. Please sign in to pay online.' }, 401)
     }
@@ -332,18 +380,6 @@ Deno.serve(async (req: Request) => {
       rzpKeySecret
     }
 
-    let clientIp = '127.0.0.1'
-    const realIp = req.headers.get('x-real-ip')
-    if (realIp) {
-      clientIp = realIp.trim()
-    } else {
-      const forwardedFor = req.headers.get('x-forwarded-for')
-      if (forwardedFor) clientIp = forwardedFor.split(',')[0].trim()
-    }
-
-    const body = await req.json()
-    const { action, appointmentId, subscriptionId, planId, gateway } = body
-
     // ── ACTION: get_gateway_health ────────────────────────────────────
     if (action === 'get_gateway_health') {
       const { data: isAdmin } = await supabaseClient.rpc('is_admin')
@@ -362,12 +398,6 @@ Deno.serve(async (req: Request) => {
         }
       })
     }
-
-    // Load platform & Care payment settings once
-    const { data: settingsRows } = await supabaseAdmin
-      .from('app_settings')
-      .select('key, value')
-      .in('key', ['care_payment_config', 'platform_config'])
 
     const carePaymentConfig = settingsRows?.find((s: any) => s.key === 'care_payment_config')?.value || {}
     const platformConfig = settingsRows?.find((s: any) => s.key === 'platform_config')?.value || {}
@@ -575,11 +605,7 @@ Deno.serve(async (req: Request) => {
       return jsonRes({ success: false, verified: false, error: 'appointmentId is required' }, 400)
     }
 
-    const { data: apt, error: aptError } = await supabaseAdmin
-      .from('care_appointments')
-      .select('*, care_doctors(*)')
-      .eq('id', appointmentId)
-      .maybeSingle()
+    const { data: apt, error: aptError } = aptResult
 
     if (aptError || !apt || !apt.care_doctors) {
       return jsonRes({ success: false, verified: false, error: 'Appointment or doctor record not found' }, 404)
@@ -604,12 +630,7 @@ Deno.serve(async (req: Request) => {
 
     // ── ACTION: create_care_payment_order ────────────────────────────
     if (action === 'create_care_payment_order') {
-      const { error: limitError } = await supabaseClient.rpc('check_db_rate_limit', {
-        p_action: 'create_care_payment_order',
-        p_max_requests: 15,
-        p_window_interval: '10 minutes',
-        p_ip_address: clientIp
-      })
+      const { error: limitError } = rateLimitResult
       if (limitError) {
         const msg = String(limitError.message || '')
         if (msg.toLowerCase().includes('rate limit')) {

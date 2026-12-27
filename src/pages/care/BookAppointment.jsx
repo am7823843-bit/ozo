@@ -33,6 +33,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { supabase } from '../../lib/supabase'
 import { loadCashfreeSdk } from '../../utils/loadCashfree'
+import { loadRazorpaySdk, preconnectRazorpay } from '../../utils/loadRazorpay'
 import {
   buildSessionsForDoctor,
   getWeekdayShortForDate,
@@ -105,7 +106,9 @@ export default function BookAppointment() {
   const [patientPhone, setPatientPhone] = useState(profile?.phone || user?.phone || user?.user_metadata?.phone || '')
   const [symptoms, setSymptoms] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [checkoutStage, setCheckoutStage] = useState('')
   const [confirmedBooking, setConfirmedBooking] = useState(null)
+  const edgeWarmupSentRef = useRef(false)
 
   // Payment Gateway Config & Selection (independent OzoSarthi care_payment_config)
   const [paymentConfig, setPaymentConfig] = useState({
@@ -285,17 +288,25 @@ export default function BookAppointment() {
     if (!patientPhone && resolvedPhone) setPatientPhone(resolvedPhone)
   }, [profile?.full_name, profile?.phone, user?.phone, user?.user_metadata?.full_name, user?.user_metadata?.phone])
 
-  const loadRazorpaySdk = () => {
-    return new Promise((resolve, reject) => {
-      if (window.Razorpay) return resolve(true)
-      const script = document.createElement('script')
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-      script.async = true
-      script.onload = () => resolve(true)
-      script.onerror = () => reject(new Error('Failed to load Razorpay SDK'))
-      document.body.appendChild(script)
-    })
-  }
+  // Preconnect and preload the active payment gateway SDK early so Step 4 opens instantly
+  useEffect(() => {
+    if (!onlineGateway) return
+    if (onlineGateway === 'razorpay') {
+      preconnectRazorpay()
+      loadRazorpaySdk().catch(() => {})
+    } else if (onlineGateway === 'cashfree') {
+      loadCashfreeSdk().catch(() => {})
+    }
+  }, [onlineGateway])
+
+  // Silently warm up care-payment Edge Function once the patient reaches Step 3 or 4
+  useEffect(() => {
+    if (!onlineGateway || currentStep < 3 || edgeWarmupSentRef.current) return
+    edgeWarmupSentRef.current = true
+    supabase.functions.invoke('care-payment', {
+      body: { action: 'warmup' }
+    }).catch(() => {})
+  }, [onlineGateway, currentStep])
 
   const validatePatientStep = () => {
     if (!patientName.trim()) {
@@ -379,6 +390,11 @@ export default function BookAppointment() {
     }
 
     setIsSubmitting(true)
+    setCheckoutStage('reserving')
+    const sdkPromise = useOnline
+      ? (onlineGateway === 'razorpay' ? loadRazorpaySdk() : loadCashfreeSdk())
+      : Promise.resolve(null)
+
     const bookingPayload = {
       doctor_id: doctor.id,
       patient_user_id: user?.id || null,
@@ -400,33 +416,39 @@ export default function BookAppointment() {
     const apt = await bookAppointment(bookingPayload)
     if (!apt) {
       setIsSubmitting(false)
+      setCheckoutStage('')
       return
     }
 
     if (!useOnline) {
       setIsSubmitting(false)
+      setCheckoutStage('')
       setConfirmedBooking(apt)
       return
     }
 
     // Online Payment Flow (server-side verified via care-payment Edge Function)
     try {
-      const { data: orderData, error: orderErr } = await supabase.functions.invoke('care-payment', {
-        body: {
-          action: 'create_care_payment_order',
-          appointmentId: apt.id,
-          gateway: onlineGateway
-        }
-      })
+      setCheckoutStage('order')
+      const [{ data: orderData, error: orderErr }] = await Promise.all([
+        supabase.functions.invoke('care-payment', {
+          body: {
+            action: 'create_care_payment_order',
+            appointmentId: apt.id,
+            gateway: onlineGateway
+          }
+        }),
+        sdkPromise
+      ])
 
       if (orderErr || !orderData?.success) {
-        await cancelAppointment(apt.id, bookingPayload.patient_phone)
+        await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
         throw new Error(orderErr?.message || orderData?.error || 'Could not initialize online payment')
       }
 
       if (onlineGateway === 'cashfree') {
-        await loadCashfreeSdk()
         if (!window.Cashfree) throw new Error('Cashfree SDK failed to load')
+        setCheckoutStage('opening')
 
         const cfMode = orderData.cf_mode || import.meta.env.VITE_CASHFREE_MODE || 'sandbox'
         const cashfree = window.Cashfree({ mode: cfMode })
@@ -436,12 +458,14 @@ export default function BookAppointment() {
         })
 
         if (result?.error || !result?.paymentDetails) {
-          await cancelAppointment(apt.id, bookingPayload.patient_phone)
+          await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
           toast.error('Payment cancelled. Booking was not confirmed.')
           setIsSubmitting(false)
+          setCheckoutStage('')
           return
         }
 
+        setCheckoutStage('verifying')
         const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
           body: {
             action: 'verify_care_payment',
@@ -452,16 +476,17 @@ export default function BookAppointment() {
         })
 
         if (vErr || !vData?.verified) {
-          await cancelAppointment(apt.id, bookingPayload.patient_phone)
+          await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
           throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
         }
 
         toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
         setConfirmedBooking(vData.appointment || { ...apt, payment_status: 'paid', payment_id: vData.payment_id })
         setIsSubmitting(false)
+        setCheckoutStage('')
       } else if (onlineGateway === 'razorpay') {
-        await loadRazorpaySdk()
         if (!window.Razorpay) throw new Error('Razorpay SDK failed to load')
+        setCheckoutStage('opening')
 
         const rzp = new window.Razorpay({
           key: orderData.key_id,
@@ -477,6 +502,7 @@ export default function BookAppointment() {
           },
           theme: { color: themeConfig?.primary || '#059669' },
           handler: async (resp) => {
+            setCheckoutStage('verifying')
             try {
               const { data: vData, error: vErr } = await supabase.functions.invoke('care-payment', {
                 body: {
@@ -489,34 +515,38 @@ export default function BookAppointment() {
                 }
               })
               if (vErr || !vData?.verified) {
-                await cancelAppointment(apt.id, bookingPayload.patient_phone)
+                await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
                 toast.error(vErr?.message || vData?.error || 'Payment verification failed')
                 setIsSubmitting(false)
+                setCheckoutStage('')
                 return
               }
               toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
               setConfirmedBooking(vData.appointment || { ...apt, payment_status: 'paid', payment_id: vData.payment_id })
             } catch (err) {
-              await cancelAppointment(apt.id, bookingPayload.patient_phone)
+              await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
               toast.error(err.message || 'Verification failed')
             } finally {
               setIsSubmitting(false)
+              setCheckoutStage('')
             }
           },
           modal: {
             ondismiss: async () => {
-              await cancelAppointment(apt.id, bookingPayload.patient_phone)
+              await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
               toast.error('Payment cancelled. Slot released.')
               setIsSubmitting(false)
+              setCheckoutStage('')
             }
           }
         })
         rzp.open()
       }
     } catch (err) {
-      await cancelAppointment(apt.id, bookingPayload.patient_phone)
+      await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
       toast.error(err.message || 'Online payment failed')
       setIsSubmitting(false)
+      setCheckoutStage('')
     }
   }
 
@@ -1404,7 +1434,17 @@ export default function BookAppointment() {
                           {isSubmitting ? (
                             <>
                               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                              <span>{paymentChoice === 'online' && onlineGateway ? 'Opening Secure Checkout...' : 'Generating Confirmed Token...'}</span>
+                              <span>
+                                {paymentChoice === 'online' && onlineGateway
+                                  ? (checkoutStage === 'reserving'
+                                      ? 'Reserving Queue Slot...'
+                                      : checkoutStage === 'order'
+                                      ? `Preparing ${onlineGateway === 'razorpay' ? 'Razorpay' : 'Secure'} Order...`
+                                      : checkoutStage === 'verifying'
+                                      ? 'Verifying Payment...'
+                                      : `Opening ${onlineGateway === 'razorpay' ? 'Razorpay' : 'Checkout'}...`)
+                                  : 'Generating Confirmed Token...'}
+                              </span>
                             </>
                           ) : paymentChoice === 'online' && onlineGateway === 'razorpay' ? (
                             <>

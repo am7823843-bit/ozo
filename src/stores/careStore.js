@@ -493,7 +493,8 @@ export const useCareStore = create((set, get) => ({
     }
   },
 
-  cancelAppointment: async (appointmentId, phoneOverride = null) => {
+  cancelAppointment: async (appointmentId, phoneOverride = null, options = {}) => {
+    const { silent = false } = options
     try {
       const { error: rpcErr } = await supabase.rpc('cancel_care_appointment', {
         p_appointment_id: appointmentId,
@@ -517,10 +518,14 @@ export const useCareStore = create((set, get) => ({
           a.id === appointmentId ? { ...a, status: 'cancelled' } : a
         )
       }))
-      toast.success('Appointment cancelled')
+      if (!silent) {
+        toast.success('Appointment cancelled')
+      }
       return true
     } catch (err) {
-      toast.error('Failed to cancel appointment')
+      if (!silent) {
+        toast.error('Failed to cancel appointment')
+      }
       return false
     }
   },
