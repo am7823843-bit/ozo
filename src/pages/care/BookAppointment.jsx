@@ -1105,8 +1105,8 @@ export default function BookAppointment() {
                         !onlineGateway
                           ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
                           : paymentChoice === 'online'
-                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20 cursor-pointer'
-                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 cursor-pointer'
+                          ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30 cursor-pointer'
+                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-slate-300 dark:hover:border-white/20 cursor-pointer'
                       }`}
                     >
                       <div className={`p-2 rounded-xl shrink-0 ${
@@ -1114,20 +1114,33 @@ export default function BookAppointment() {
                           ? 'bg-emerald-600 text-white'
                           : 'bg-slate-100 dark:bg-white/5 text-slate-500'
                       }`}>
-                        <CreditCard size={18} />
+                        {onlineGateway === 'razorpay' ? (
+                          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M14.5 3L8.2 14.3h4.3L10.3 21l7.5-11.3h-4.4L14.5 3z" fill="currentColor" />
+                          </svg>
+                        ) : (
+                          <CreditCard size={18} />
+                        )}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
                             Pay Online Now
                           </span>
-                          {onlineGateway && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
+                          {onlineGateway === 'razorpay' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/20 text-[10px] font-extrabold tracking-tight text-sky-600 dark:text-sky-400">
+                              <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#3395FF" />
+                              </svg>
+                              <span>Razorpay</span>
+                            </span>
+                          ) : onlineGateway ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
                               {onlineGateway}
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                           {onlineGateway
                             ? 'UPI, Cards, Netbanking • Instant verified receipt'
                             : 'OzoSarthi online payment is currently OFF'}
@@ -1141,8 +1154,8 @@ export default function BookAppointment() {
                         onClick={() => setPaymentChoice('pay_at_clinic')}
                         className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
                           paymentChoice === 'pay_at_clinic' || !onlineGateway
-                            ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
-                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300'
+                            ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-slate-300 dark:hover:border-white/20'
                         }`}
                       >
                         <div className={`p-2 rounded-xl shrink-0 ${
@@ -1163,10 +1176,13 @@ export default function BookAppointment() {
                       </button>
                     )}
                     {!allowPayAtClinic && onlineGateway && (
-                      <div className="p-3.5 rounded-2xl border border-sky-200 dark:border-sky-500/20 bg-sky-50/50 dark:bg-sky-500/5 flex items-center text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                        {mustPayOnlineForTeleconsult
-                          ? 'Online prepayment is required for Video Teleconsultation bookings.'
-                          : 'Admin has configured Online Prepayment only for consultations.'}
+                      <div className="p-3.5 rounded-2xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] flex items-center gap-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>
+                          {mustPayOnlineForTeleconsult
+                            ? 'Online prepayment is required for Video Teleconsultation bookings.'
+                            : 'Admin has configured Online Prepayment only for consultations.'}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1177,16 +1193,29 @@ export default function BookAppointment() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-4 px-6 rounded-2xl text-white font-display font-black text-sm shadow-xl transition-all transform active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full py-4 px-6 rounded-2xl text-white font-display font-black text-sm shadow-lg transition-all transform hover:brightness-105 active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
                     style={{
                       backgroundColor: themeConfig?.primary || '#059669',
-                      boxShadow: `0 8px 24px ${themeConfig?.primary_glow || 'rgba(5, 150, 105, 0.35)'}`
+                      boxShadow: `0 8px 20px ${themeConfig?.primary_glow || 'rgba(5, 150, 105, 0.28)'}`
                     }}
                   >
                     {isSubmitting ? (
                       <>
                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>{paymentChoice === 'online' && onlineGateway ? 'Processing Secure Payment...' : 'Generating Confirmed Token...'}</span>
+                        <span>{paymentChoice === 'online' && onlineGateway ? 'Opening Secure Checkout...' : 'Generating Confirmed Token...'}</span>
+                      </>
+                    ) : paymentChoice === 'online' && onlineGateway === 'razorpay' ? (
+                      <>
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/15 border border-white/20 shrink-0">
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#ffffff" />
+                          </svg>
+                        </span>
+                        <span>Pay ₹{feeAmount} &amp; Confirm Token</span>
+                        <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/20 text-[10px] font-bold tracking-wide text-white/95">
+                          Razorpay
+                        </span>
+                        <ChevronRight size={17} className="opacity-90" />
                       </>
                     ) : (
                       <>
@@ -1200,9 +1229,17 @@ export default function BookAppointment() {
                     )}
                   </button>
 
-                  <p className="text-center text-[11px] text-slate-400">
-                    By confirming, you agree to receive SMS queue notifications regarding your token status.
-                  </p>
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    {paymentChoice === 'online' && onlineGateway === 'razorpay' && (
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>256-bit SSL Encrypted • Secured by Razorpay (UPI, Cards, Netbanking)</span>
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-400">
+                      By confirming, you agree to receive SMS queue notifications regarding your token status.
+                    </p>
+                  </div>
                 </div>
               </form>
             </div>
