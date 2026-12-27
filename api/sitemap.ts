@@ -361,6 +361,8 @@ function setSitemapHeaders(res: VercelResponse, maxAge = 1800, sMaxAge = 3600) {
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex, follow');
   res.setHeader('Cache-Control', `public, max-age=${maxAge}, s-maxage=${sMaxAge}, stale-while-revalidate=86400`);
+  res.setHeader('CDN-Cache-Control', `public, max-age=${sMaxAge}, stale-while-revalidate=86400`);
+  res.setHeader('Vercel-CDN-Cache-Control', `public, max-age=${sMaxAge}, stale-while-revalidate=86400`);
 }
 
 /**
@@ -405,7 +407,15 @@ ${indexEntries.join('\n')}
     }
 
     try {
-      const activeCities = await getActiveCities();
+      const [activeCities, prodCountRes] = await Promise.all([
+        getActiveCities(),
+        Promise.resolve(
+          supabase
+            .from('products')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_available', true)
+        ).catch(() => ({ count: 0 })),
+      ]);
 
       // Deduplicate canonical city slugs to prevent duplicate sitemaps
       const uniqueCanonicalCities = Array.from(
@@ -425,21 +435,11 @@ ${indexEntries.join('\n')}
   </sitemap>`
       ];
 
-      // Query product count for each city to determine if chunking is required
+      const count = prodCountRes?.count || 0;
+      const totalChunks = Math.max(1, Math.ceil(count / CHUNK_SIZE));
+      const todayDate = formatDate(new Date());
+
       for (const citySlug of uniqueCanonicalCities) {
-        const dbSlug = toDbCitySlug(citySlug);
-        let count = 0;
-        try {
-          const { count: prodCount } = await supabase
-            .from('products')
-            .select('id', { count: 'exact', head: true })
-            .eq('is_available', true);
-          count = prodCount || 0;
-        } catch (_) {}
-
-        const totalChunks = Math.max(1, Math.ceil(count / CHUNK_SIZE));
-        const todayDate = formatDate(new Date());
-
         if (totalChunks > 1) {
           for (let i = 1; i <= totalChunks; i++) {
             indexEntries.push(`  <sitemap>

@@ -138,11 +138,19 @@
   "rewrites": [
     {
       "source": "/robots.txt",
-      "destination": "/api/robots"
+      "destination": "/api/site-meta?type=robots"
+    },
+    {
+      "source": "/api/robots",
+      "destination": "/api/site-meta?type=robots"
     },
     {
       "source": "/manifest.json",
-      "destination": "/api/manifest"
+      "destination": "/api/site-meta?type=manifest"
+    },
+    {
+      "source": "/api/manifest",
+      "destination": "/api/site-meta?type=manifest"
     },
     {
       "source": "/api/proxy/:path*",
@@ -157,11 +165,19 @@
       "destination": "/api/sitemap?type=static"
     },
     {
+      "source": "/api/sitemap-static",
+      "destination": "/api/sitemap?type=static"
+    },
+    {
       "source": "/sitemap-doctors.xml",
       "destination": "/api/sitemap?type=doctors"
     },
     {
       "source": "/sitemap-categories.xml",
+      "destination": "/api/sitemap?type=categories"
+    },
+    {
+      "source": "/api/sitemap-categories",
       "destination": "/api/sitemap?type=categories"
     },
     {
@@ -174,7 +190,11 @@
     },
     {
       "source": "/:key([a-zA-Z0-9]{32}).txt",
-      "destination": "/api/indexnow-key?key=:key"
+      "destination": "/api/site-meta?type=indexnow&key=:key"
+    },
+    {
+      "source": "/api/indexnow-key",
+      "destination": "/api/site-meta?type=indexnow"
     },
     {
       "source": "/product-images/:slug.png",
@@ -299,7 +319,7 @@
       "destination": "/api/render-seo?category=:slug"
     },
     {
-      "source": "/:city/category/:slug",
+      "source": "/:city((?!api$|assets$|images$|admin$|mart$|captain$|doctor$|doctor-portal$|pharmacy$|pharmacy-portal$|care$|services$|checkout$|orders$|profile$|settings$|cart$|auth$|login$|search$|appointments$|book$|wishlist$|notifications$|referral$|addresses$|payments$|complete-profile$|wp-admin$|wp-content$|wp-includes$|vendor$)[a-zA-Z0-9_-]+)/category/:slug([a-zA-Z0-9_-]+)",
       "has": [
         {
           "type": "header",
@@ -310,7 +330,7 @@
       "destination": "/api/render-seo?city=:city&category=:slug"
     },
     {
-      "source": "/product/:category/:product",
+      "source": "/product/:category([a-zA-Z0-9_-]+)/:product([a-zA-Z0-9_-]+)",
       "has": [
         {
           "type": "header",
@@ -321,7 +341,7 @@
       "destination": "/api/render-seo?category=:category&product=:product"
     },
     {
-      "source": "/:city/:category/:product",
+      "source": "/:city((?!api$|assets$|images$|admin$|mart$|captain$|doctor$|doctor-portal$|pharmacy$|pharmacy-portal$|care$|services$|checkout$|orders$|profile$|settings$|cart$|auth$|login$|search$|appointments$|book$|wishlist$|notifications$|referral$|addresses$|payments$|complete-profile$|wp-admin$|wp-content$|wp-includes$|vendor$)[a-zA-Z0-9_-]+)/:category([a-zA-Z0-9_-]+)/:product([a-zA-Z0-9_-]+)",
       "has": [
         {
           "type": "header",
@@ -332,7 +352,7 @@
       "destination": "/api/render-seo?city=:city&category=:category&product=:product"
     },
     {
-      "source": "/:city/:product",
+      "source": "/:city((?!api$|assets$|images$|admin$|mart$|captain$|doctor$|doctor-portal$|pharmacy$|pharmacy-portal$|care$|services$|checkout$|orders$|profile$|settings$|cart$|auth$|login$|search$|appointments$|book$|wishlist$|notifications$|referral$|addresses$|payments$|complete-profile$|wp-admin$|wp-content$|wp-includes$|vendor$)[a-zA-Z0-9_-]+)/:product([a-zA-Z0-9_-]+)",
       "has": [
         {
           "type": "header",
@@ -343,7 +363,7 @@
       "destination": "/api/render-seo?city=:city&product=:product"
     },
     {
-      "source": "/:city([a-zA-Z0-9_-]+)",
+      "source": "/:city((?!api$|assets$|images$|admin$|mart$|captain$|doctor$|doctor-portal$|pharmacy$|pharmacy-portal$|care$|services$|checkout$|orders$|profile$|settings$|cart$|auth$|login$|search$|appointments$|book$|wishlist$|notifications$|referral$|addresses$|payments$|complete-profile$|wp-admin$|wp-content$|wp-includes$|vendor$)[a-zA-Z0-9_-]+)",
       "has": [
         {
           "type": "header",

@@ -3,6 +3,12 @@ import { supabase, getActiveCities } from './_supabase.js';
 import { checkRateLimit, setRateLimitHeaders } from './_ratelimit.js';
 import { isSarthiRequest, SARTHI_ORIGIN, MART_ORIGIN, SARTHI_EMAIL } from './_brand.js';
 
+function setSeoCacheHeaders(res: VercelResponse, maxAge = 3600, cdnMaxAge = 86400) {
+  res.setHeader('Cache-Control', `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=3600`);
+  res.setHeader('CDN-Cache-Control', `public, max-age=${cdnMaxAge}, stale-while-revalidate=3600`);
+  res.setHeader('Vercel-CDN-Cache-Control', `public, max-age=${cdnMaxAge}, stale-while-revalidate=3600`);
+}
+
 function escapeHtml(str: any): string {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -839,7 +845,7 @@ async function renderSarthiHomepage(res: VercelResponse, activeCities: any[]) {
   });
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+  setSeoCacheHeaders(res, 3600, 86400);
   return res.status(200).send(html);
 }
 
@@ -943,7 +949,7 @@ async function renderSarthiDoctorPage(res: VercelResponse, doctorId: string, act
     });
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+    setSeoCacheHeaders(res, 3600, 86400);
     return res.status(200).send(html);
   } catch (err) {
     console.error('[SEO] Error rendering OzoSarthi doctor page:', err);
@@ -953,31 +959,25 @@ async function renderSarthiDoctorPage(res: VercelResponse, doctorId: string, act
 
 async function renderHomepage(res: VercelResponse, activeCities: any[]) {
   const currentCitySlug = activeCities[0]?.slug || '';
-  
-  let categories: any[] = [];
-  try {
-    const { data } = await supabase
+
+  const [catRes, prodRes] = await Promise.all([
+    supabase
       .from('categories')
       .select('slug, name, icon')
       .eq('is_active', true)
       .is('parent_id', null)
-      .order('display_order', { ascending: true });
-    if (data) categories = data;
-  } catch (err) {
-    console.error('Error fetching categories for homepage SEO:', err);
-  }
-
-  let products: any[] = [];
-  try {
-    const { data } = await supabase
+      .order('display_order', { ascending: true }),
+    supabase
       .from('products')
       .select('slug, name, price, ozo_price, unit, image_url')
       .eq('is_available', true)
-      .limit(24);
-    if (data) products = data;
-  } catch (err) {
-    console.error('Error fetching products for homepage SEO:', err);
-  }
+      .limit(24),
+  ]);
+
+  if (catRes.error) console.error('Error fetching categories for homepage SEO:', catRes.error);
+  if (prodRes.error) console.error('Error fetching products for homepage SEO:', prodRes.error);
+  const categories: any[] = catRes.data || [];
+  const products: any[] = prodRes.data || [];
 
   const activeCityNames = activeCities.map(c => c.name.split(',')[0].trim()).join(', ');
   const title = "OZO Mart | Jo Chahiye, Jab Chahiye | Online Grocery Delivery";
@@ -1142,8 +1142,8 @@ async function renderHomepage(res: VercelResponse, activeCities: any[]) {
     currentCitySlug
   });
 
-  res.setHeader('Content-Type', 'text/html');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=60');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  setSeoCacheHeaders(res, 3600, 86400);
   return res.status(200).send(html);
 }
 
@@ -1155,30 +1155,24 @@ async function renderCityPage(res: VercelResponse, city: any, activeCities: any[
   const canonicalCitySlug = city.slug === 'aurangabad-bihar' ? 'aurangabad' : city.slug;
   const canonicalUrl = `https://www.ozomart.store/${canonicalCitySlug}`;
 
-  let categories: any[] = [];
-  try {
-    const { data } = await supabase
+  const [catRes, prodRes] = await Promise.all([
+    supabase
       .from('categories')
       .select('slug, name, icon')
       .eq('is_active', true)
       .is('parent_id', null)
-      .order('display_order', { ascending: true });
-    if (data) categories = data;
-  } catch (err) {
-    console.error('Error fetching categories for city page SEO:', err);
-  }
-
-  let products: any[] = [];
-  try {
-    const { data } = await supabase
+      .order('display_order', { ascending: true }),
+    supabase
       .from('products')
       .select('slug, name, price, ozo_price, unit, image_url')
       .eq('is_available', true)
-      .limit(24);
-    if (data) products = data;
-  } catch (err) {
-    console.error('Error fetching products for city page SEO:', err);
-  }
+      .limit(24),
+  ]);
+
+  if (catRes.error) console.error('Error fetching categories for city page SEO:', catRes.error);
+  if (prodRes.error) console.error('Error fetching products for city page SEO:', prodRes.error);
+  const categories: any[] = catRes.data || [];
+  const products: any[] = prodRes.data || [];
 
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -1292,8 +1286,8 @@ async function renderCityPage(res: VercelResponse, city: any, activeCities: any[
     currentCitySlug: city.slug
   });
 
-  res.setHeader('Content-Type', 'text/html');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=60');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  setSeoCacheHeaders(res, 3600, 86400);
   return res.status(200).send(html);
 }
 
@@ -1388,8 +1382,8 @@ async function renderCategoryPage(res: VercelResponse, categorySlug: string, cit
     currentCitySlug
   });
 
-  res.setHeader('Content-Type', 'text/html');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=60');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  setSeoCacheHeaders(res, 3600, 86400);
   return res.status(200).send(html);
 }
 
@@ -1444,7 +1438,7 @@ async function renderSarthiServicesPage(res: VercelResponse, activeCities: any[]
   });
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=60');
+  setSeoCacheHeaders(res, 3600, 86400);
   return res.status(200).send(html);
 }
 
@@ -1574,8 +1568,29 @@ function renderStaticPage(res: VercelResponse, slug: string, activeCities: any[]
   });
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600');
+  setSeoCacheHeaders(res, 86400, 86400);
   return res.status(200).send(html);
+}
+
+const NON_SEO_SEGMENTS = new Set([
+  'api', 'assets', 'images', 'admin', 'mart', 'captain',
+  'doctor', 'doctor-portal', 'pharmacy', 'pharmacy-portal',
+  'checkout', 'orders', 'profile', 'settings', 'cart',
+  'auth', 'login', 'search', 'appointments', 'book',
+  'wishlist', 'notifications', 'referral', 'addresses',
+  'payments', 'complete-profile', 'wp-admin', 'wp-content',
+  'wp-includes', 'vendor', 'favicon.ico', 'robots.txt', 'manifest.json',
+]);
+
+function isNonSeoPath(city?: unknown, category?: unknown, product?: unknown): boolean {
+  const segments = [city, category, product]
+    .filter(Boolean)
+    .map(v => String(v).toLowerCase().trim());
+
+  return segments.some(seg =>
+    NON_SEO_SEGMENTS.has(seg) ||
+    /\.[a-z0-9]{1,6}$/i.test(seg)
+  );
 }
 
 function findMatchingCity(cityStr: string | null | undefined, activeCities: any[]) {
@@ -1604,6 +1619,15 @@ function findMatchingCity(cityStr: string | null | undefined, activeCities: any[
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const { city, product, homepage, category, care, doctorId, services } = req.query;
+
+  // Fast-exit before rate-limiting or DB queries for private routes & static/scanner extensions
+  if (isNonSeoPath(city, category, product)) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    setSeoCacheHeaders(res, 86400, 86400);
+    return res.status(404).send('Not Found');
+  }
+
   // Apply Inbound Rate Limiting (e.g., 60 requests per minute)
   const rateLimitResult = await checkRateLimit(req, 60, 60);
   setRateLimitHeaders(res, rateLimitResult);
@@ -1629,7 +1653,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `);
   }
 
-  const { city, product, homepage, category, care, doctorId, services } = req.query;
   const isSarthi = isSarthiRequest(req);
 
   const activeCities = await getActiveCities();
@@ -1678,23 +1701,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (city && !product) {
     let cityStr = String(city).toLowerCase();
 
-    // Check if cityStr is actually a category slug or product slug (e.g. /coffee or /dettol-skincare-...)
+    // If cityStr matches a known operating city directly, skip unnecessary category/product lookups
+    const firstWord = cityStr.split('-')[0];
+    const directCityMatch = activeCities.find(
+      c => c.slug === cityStr || c.slug === firstWord || c.slug.startsWith(firstWord)
+    );
+    if (directCityMatch) {
+      return renderCityPage(res, directCityMatch, activeCities);
+    }
+
+    // Otherwise check in parallel if cityStr is actually a category slug or product slug
     try {
-      const { data: catData } = await supabase
-        .from('categories')
-        .select('slug')
-        .eq('slug', cityStr)
-        .maybeSingle();
+      const [{ data: catData }, { data: prodData }] = await Promise.all([
+        supabase.from('categories').select('slug').eq('slug', cityStr).maybeSingle(),
+        supabase.from('products').select('slug').eq('slug', cityStr).maybeSingle(),
+      ]);
 
       if (catData) {
         return renderCategoryPage(res, catData.slug, activeCities[0]?.slug || null, activeCities);
       }
-
-      const { data: prodData } = await supabase
-        .from('products')
-        .select('slug')
-        .eq('slug', cityStr)
-        .maybeSingle();
 
       if (prodData) {
         req.query.product = prodData.slug;
@@ -1801,64 +1826,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const absoluteImageUrl = prod.image_url || 'https://www.ozomart.store/logo.png';
 
-    // Fetch related products
-    let relatedProducts = [];
-    if (prod.category_id) {
-      try {
-        const { data: relatedData } = await supabase
-          .from('products')
-          .select(`
-            id,
-            slug,
-            name,
-            price,
-            ozo_price,
-            image_url,
-            unit,
-            product_city_availability!left(
-              city_slug,
-              city_price,
-              city_mrp,
-              city_ozo_price,
-              is_available
-            )
-          `)
-          .eq('category_id', prod.category_id)
-          .eq('is_available', true)
-          .neq('id', prod.id)
-          .limit(6);
-
-        if (relatedData) {
-          relatedProducts = relatedData.map((rp: any) => {
-            const rPcaList = rp.product_city_availability;
-            const rPca = Array.isArray(rPcaList)
-              ? (rPcaList.find((p: any) => p.city_slug === cityStr) || null)
-              : (rPcaList || null);
-            const rpPrice = rPca?.city_ozo_price !== null && rPca?.city_ozo_price !== undefined && parseFloat(rPca.city_ozo_price) > 0
-              ? parseFloat(rPca.city_ozo_price)
-              : (rPca?.city_price !== null && rPca?.city_price !== undefined 
-                ? parseFloat(rPca.city_price) 
-                : parseFloat(rp.ozo_price || rp.price || 0));
-            return {
-              slug: rp.slug,
-              name: rp.name,
-              price: rpPrice,
-              image_url: rp.image_url,
-              unit: rp.unit
-            };
-          });
-        }
-      } catch (err) {
-        console.warn('Failed to fetch related products:', err);
-      }
-    }
-
-    // Fetch reviews from the database for dynamic aggregateRating and review schema markup
-    let dbReviews = [];
+    // Fetch related products & reviews in parallel to minimize function execution duration
+    let relatedProducts: any[] = [];
+    let dbReviews: any[] = [];
     let avgRating = 4.8;
     let reviewsCount = 1;
-    try {
-      const { data: reviewsData } = await supabase
+
+    const relatedPromise = prod.category_id
+      ? Promise.resolve(
+          supabase
+            .from('products')
+            .select(`
+              id,
+              slug,
+              name,
+              price,
+              ozo_price,
+              image_url,
+              unit,
+              product_city_availability!left(
+                city_slug,
+                city_price,
+                city_mrp,
+                city_ozo_price,
+                is_available
+              )
+            `)
+            .eq('category_id', prod.category_id)
+            .eq('is_available', true)
+            .neq('id', prod.id)
+            .limit(6)
+        ).catch(err => {
+          console.warn('Failed to fetch related products:', err);
+          return { data: null };
+        })
+      : Promise.resolve({ data: null });
+
+    const reviewsPromise = Promise.resolve(
+      supabase
         .from('reviews')
         .select(`
           rating,
@@ -1869,16 +1874,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           )
         `)
         .eq('product_id', prod.id)
-        .order('created_at', { ascending: false });
-
-      if (reviewsData && reviewsData.length > 0) {
-        dbReviews = reviewsData;
-        const totalRating = dbReviews.reduce((sum, r) => sum + (r.rating || 0), 0);
-        avgRating = totalRating / dbReviews.length;
-        reviewsCount = dbReviews.length;
-      }
-    } catch (err) {
+        .order('created_at', { ascending: false })
+    ).catch(err => {
       console.warn('Failed to fetch reviews:', err);
+      return { data: null };
+    });
+
+    const [relatedRes, reviewsRes] = await Promise.all([relatedPromise, reviewsPromise]);
+
+    if (relatedRes?.data) {
+      relatedProducts = relatedRes.data.map((rp: any) => {
+        const rPcaList = rp.product_city_availability;
+        const rPca = Array.isArray(rPcaList)
+          ? (rPcaList.find((p: any) => p.city_slug === cityStr) || null)
+          : (rPcaList || null);
+        const rpPrice = rPca?.city_ozo_price !== null && rPca?.city_ozo_price !== undefined && parseFloat(rPca.city_ozo_price) > 0
+          ? parseFloat(rPca.city_ozo_price)
+          : (rPca?.city_price !== null && rPca?.city_price !== undefined 
+            ? parseFloat(rPca.city_price) 
+            : parseFloat(rp.ozo_price || rp.price || 0));
+        return {
+          slug: rp.slug,
+          name: rp.name,
+          price: rpPrice,
+          image_url: rp.image_url,
+          unit: rp.unit
+        };
+      });
+    }
+
+    if (reviewsRes?.data && reviewsRes.data.length > 0) {
+      dbReviews = reviewsRes.data;
+      const totalRating = dbReviews.reduce((sum, r) => sum + (r.rating || 0), 0);
+      avgRating = totalRating / dbReviews.length;
+      reviewsCount = dbReviews.length;
     }
 
     const reviewsHTML = dbReviews.length > 0 ? dbReviews.slice(0, 5).map(r => {

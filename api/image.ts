@@ -117,6 +117,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // 3. Set aggressive cache headers for Vercel Edge CDN & Googlebot
       res.setHeader('Content-Type', finalContentType);
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Vercel-CDN-Cache-Control', 'public, max-age=31536000, immutable');
       return res.status(200).send(buffer);
     } catch (err) {
       console.error('[Image-Proxy] Error serving product image:', err);
