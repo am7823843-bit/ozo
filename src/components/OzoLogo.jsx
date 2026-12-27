@@ -35,17 +35,38 @@ export default function OzoLogo({
     splash: 'text-2xl xs:text-3xl sm:text-4xl md:text-5xl',
   };
 
+  // Care stethoscope badge size mapping
+  const careBadgeSizes = {
+    sm: { box: 'w-9 h-9 xs:w-10 xs:h-10 rounded-xl', icon: 'w-5 h-5' },
+    md: { box: 'w-11 h-11 rounded-xl', icon: 'w-6 h-6' },
+    lg: { box: 'w-16 h-16 rounded-2xl', icon: 'w-8 h-8' },
+    xl: { box: 'w-24 h-24 rounded-3xl', icon: 'w-11 h-11' },
+    splash: { box: 'w-24 h-24 sm:w-32 sm:h-32 rounded-3xl', icon: 'w-12 h-12 sm:w-16 sm:h-16' },
+  };
+
   const selectedImgSize = imgSizes[size] || size;
   const selectedTextSize = textSizes[size] || 'text-xl';
+  const selectedCareBadge = careBadgeSizes[size] || careBadgeSizes.md;
 
   const renderLogo = () => {
+    if (verticalMode === 'care') {
+      return (
+        <div
+          className={`${selectedCareBadge.box} bg-gradient-to-br from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/20 border border-emerald-400/30 flex items-center justify-center flex-shrink-0 ${imgClassName}`}
+          aria-label="OzoSarthi Logo"
+        >
+          <Stethoscope className={`${selectedCareBadge.icon} text-white`} />
+        </div>
+      );
+    }
+
     return (
       <div 
         className={`${selectedImgSize} flex items-center justify-center flex-shrink-0 ${imgClassName}`}
       >
         <img
           src="/images/logo_transparent.png"
-          alt={verticalMode === 'care' ? 'OzoSarthi Logo' : 'OZO Logo'}
+          alt="OZO Logo"
           className="w-full h-full object-contain flex-shrink-0"
           style={{
             filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
@@ -59,11 +80,11 @@ export default function OzoLogo({
     return (
       <div className={`flex flex-col ${centered ? 'items-center' : 'items-start'} leading-none`}>
         <span className={`${selectedTextSize} font-display font-black tracking-tighter notranslate flex items-baseline gap-0.5 ${textClassName}`} translate="no">
-          <span className="text-gradient">OZO</span>
+          <span className={verticalMode === 'care' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gradient'}>OZO</span>
           {verticalMode === 'care' ? (
             <span 
               style={{ fontFamily: "'Dancing Script', cursive" }} 
-              className="text-emerald-600 dark:text-emerald-400 font-bold text-[0.95em] tracking-wide normal-case translate-y-[-1px] select-none"
+              className="text-teal-600 dark:text-teal-300 font-bold text-[0.95em] tracking-wide normal-case translate-y-[-1px] select-none"
             >
               sarthi
             </span>

@@ -188,18 +188,12 @@ const Auth = () => {
             <div className="relative inline-block mb-4">
               {/* Glow effect behind logo */}
               <div className={`absolute inset-0 ${theme.logoGlow} rounded-full blur-2xl opacity-60 scale-75 animate-pulse-slow`} />
-              {isSarthi ? (
-                <div className="relative w-24 h-24 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xl shadow-emerald-500/20 border border-emerald-400/30 flex items-center justify-center mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300">
-                  <Stethoscope className="w-11 h-11 text-white" />
-                </div>
-              ) : (
-                <OzoLogo
-                  mode="logo"
-                  size="xl"
-                  verticalMode={theme.verticalMode}
-                  imgClassName="mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300"
-                />
-              )}
+              <OzoLogo
+                mode="logo"
+                size="xl"
+                verticalMode={theme.verticalMode}
+                imgClassName="relative mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300"
+              />
             </div>
             <h1 className="text-3xl sm:text-4.5xl font-black text-gray-900 dark:text-white tracking-tight text-center leading-tight">
               Welcome to{' '}
