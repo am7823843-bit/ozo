@@ -51,7 +51,7 @@ export default function BookAppointment() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const initialMode = searchParams.get('mode')
-  const { user } = useAuthStore()
+  const { user, profile } = useAuthStore()
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
   const { 
@@ -67,6 +67,7 @@ export default function BookAppointment() {
 
   const [doctor, setDoctor] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [currentStep, setCurrentStep] = useState(1)
 
   // Booking Form State
   const [consultationType, setConsultationType] = useState(
@@ -80,10 +81,10 @@ export default function BookAppointment() {
 
   const [selectedDate, setSelectedDate] = useState(today)
   const [selectedSlot, setSelectedSlot] = useState('')
-  const [patientName, setPatientName] = useState(user?.user_metadata?.full_name || '')
+  const [patientName, setPatientName] = useState(profile?.full_name || user?.user_metadata?.full_name || '')
   const [patientAge, setPatientAge] = useState('')
   const [patientGender, setPatientGender] = useState('Male')
-  const [patientPhone, setPatientPhone] = useState(user?.phone || user?.user_metadata?.phone || '')
+  const [patientPhone, setPatientPhone] = useState(profile?.phone || user?.phone || user?.user_metadata?.phone || '')
   const [symptoms, setSymptoms] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
@@ -258,6 +259,14 @@ export default function BookAppointment() {
     }
   }, [onlineGateway, allowPayAtClinic, paymentChoice])
 
+  // Sync signed-in user's name & phone if they finish hydrating after mount
+  useEffect(() => {
+    const resolvedName = profile?.full_name || user?.user_metadata?.full_name || ''
+    const resolvedPhone = profile?.phone || user?.phone || user?.user_metadata?.phone || ''
+    if (!patientName && resolvedName) setPatientName(resolvedName)
+    if (!patientPhone && resolvedPhone) setPatientPhone(resolvedPhone)
+  }, [profile?.full_name, profile?.phone, user?.phone, user?.user_metadata?.full_name, user?.user_metadata?.phone])
+
   const loadRazorpaySdk = () => {
     return new Promise((resolve, reject) => {
       if (window.Razorpay) return resolve(true)
@@ -270,38 +279,78 @@ export default function BookAppointment() {
     })
   }
 
-  const handleBooking = async (e) => {
-    e.preventDefault()
+  const validatePatientStep = () => {
     if (!patientName.trim()) {
       toast.error('Please enter patient full name')
-      return
+      return false
     }
-    if (!patientPhone.trim() || patientPhone.trim().length < 10) {
+    const digits = patientPhone.replace(/\D/g, '')
+    if (digits.length < 10) {
       toast.error('Please enter a valid 10-digit mobile number for SMS token')
-      return
+      return false
     }
+    return true
+  }
 
+  const validateScheduleStep = () => {
     if (!isSelectedDayOpen) {
       toast.error(`Doctor is not available on ${selectedWeekday}. Open days: ${doctorSchedule.activeDays.join(', ')}`)
+      return false
+    }
+    const chosenSession = sessionsList.find((s) => s.slotValue === selectedSlot)
+    if (!chosenSession) {
+      toast.error('Please select a consultation time slot.')
+      return false
+    }
+    const chosenStatus = getSessionStatus(chosenSession)
+    if (chosenStatus.full) {
+      toast.error('This OPD session is full for the selected date. Please pick another session or day.')
+      return false
+    }
+    if (chosenStatus.endedToday) {
+      toast.error('This OPD session has already ended for today. Please pick another session or tomorrow.')
+      return false
+    }
+    return true
+  }
+
+  const handleNextStep = () => {
+    if (currentStep === 1 && !validatePatientStep()) return
+    if (currentStep === 2 && !validateScheduleStep()) return
+    setCurrentStep((prev) => Math.min(4, prev + 1))
+  }
+
+  const handlePrevStep = () => {
+    setCurrentStep((prev) => Math.max(1, prev - 1))
+  }
+
+  const handleStepSelect = (targetStep) => {
+    if (targetStep === currentStep) return
+    if (targetStep < currentStep) {
+      setCurrentStep(targetStep)
+      return
+    }
+    if (currentStep <= 1 && targetStep > 1 && !validatePatientStep()) return
+    if (currentStep <= 2 && targetStep > 2 && !validateScheduleStep()) return
+    setCurrentStep(targetStep)
+  }
+
+  const handleBooking = async (e) => {
+    e.preventDefault()
+    if (currentStep < 4) {
+      handleNextStep()
+      return
+    }
+    if (!validatePatientStep()) {
+      setCurrentStep(1)
+      return
+    }
+    if (!validateScheduleStep()) {
+      setCurrentStep(2)
       return
     }
 
     const chosenSession = sessionsList.find((s) => s.slotValue === selectedSlot)
-    if (!chosenSession) {
-      toast.error('Please select an OPD consultation session.')
-      return
-    }
-
-    const chosenStatus = getSessionStatus(chosenSession)
-    if (chosenStatus.full) {
-      toast.error('This OPD session is full for the selected date. Please pick the other session or another day.')
-      return
-    }
-
-    if (chosenStatus.endedToday) {
-      toast.error('This OPD session has already ended for today. Please pick Evening Session or tomorrow.')
-      return
-    }
 
     const useOnline = (paymentChoice === 'online' || !allowPayAtClinic) && !!onlineGateway
 
@@ -543,9 +592,9 @@ export default function BookAppointment() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           
           {/* LEFT: DOCTOR SUMMARY & FEE BREAKDOWN (5 cols) */}
-          <div className="lg:col-span-5 space-y-5 sm:space-y-6">
+          <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
             {/* Doctor Card Recap */}
-            <div className="bg-white dark:bg-[#121820] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-white/10 shadow-sm space-y-4 sm:space-y-5">
+            <div className="bg-white dark:bg-[#141416] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-200/80 dark:border-white/[0.07] shadow-sm space-y-4 sm:space-y-5">
               <div className="flex items-center gap-4 pb-4 border-b border-slate-100 dark:border-white/5">
                 <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-emerald-500/30 p-0.5 bg-gradient-to-br from-emerald-500/10 to-teal-500/10 shrink-0">
                   {avatarSrc ? (
@@ -646,601 +695,744 @@ export default function BookAppointment() {
                       ₹{feeAmount}
                     </span>
                     <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-bold leading-none">
-                      Pay at Clinic Counter
+                      {paymentChoice === 'online' && onlineGateway
+                        ? (onlineGateway === 'razorpay' ? 'Online via Razorpay' : 'Online Prepayment')
+                        : 'Pay at Clinic Counter'}
                     </span>
                   </div>
                 </div>
               </div>
 
               {/* Trust & Guarantee Box */}
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
-                <span className="font-bold flex items-center gap-1.5">
-                  <ShieldCheck size={14} /> Zero Advance Policy
+              <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                <span className="font-bold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck size={14} />{' '}
+                  {paymentChoice === 'online' && onlineGateway
+                    ? 'Verified Online Checkout'
+                    : 'Zero Advance Policy'}
                 </span>
-                <p className="text-[11px] leading-relaxed">
-                  No payment needed right now. Generate your queue token instantly and pay after your consultation.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {paymentChoice === 'online' && onlineGateway
+                    ? 'Instant verified receipt & confirmed queue token. Full refund if cancelled before session starts.'
+                    : 'No payment needed right now. Generate your queue token instantly and pay after your consultation.'}
                 </p>
               </div>
             </div>
 
             {/* Intermediary Regulatory Notice */}
-            <div className="p-4 rounded-2xl bg-slate-100/70 dark:bg-[#121820] border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-500 leading-normal font-sans">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#141416] border border-gray-200/80 dark:border-white/[0.07] text-[11px] text-slate-500 leading-normal font-sans">
               <strong className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                 ⚖️ Technology Platform Notice
               </strong>
-              Ozo acts as a technological queue booking coordinator. Medical consultations and prescriptions are the sole professional responsibility of Dr. {doctor.full_name}.
+              OzoSarthi acts as a technological queue booking coordinator. Medical consultations and prescriptions are the sole professional responsibility of {doctorDisplayName}.
             </div>
           </div>
 
-          {/* RIGHT: COMPREHENSIVE BOOKING FORM (7 cols) */}
+          {/* RIGHT: STEP-BY-STEP BOOKING WIZARD (7 cols) */}
           <div className="lg:col-span-7">
-            <div className="bg-white dark:bg-[#121820] rounded-3xl p-6 sm:p-8 border border-slate-200/90 dark:border-white/10 shadow-sm space-y-6">
-              
-              <form onSubmit={handleBooking} className="space-y-6 text-xs font-sans">
-                
-                {/* 1. SELECT CONSULTATION TYPE */}
-                <div>
-                  <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block mb-2.5">
-                    1. Choose Consultation Mode
-                  </label>
-                  <div className={`grid grid-cols-1 ${inClinicAllowed ? 'sm:grid-cols-2' : ''} gap-3`}>
-                    {inClinicAllowed && (
+            <div className="bg-white dark:bg-[#141416] rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-gray-200/80 dark:border-white/[0.07] shadow-sm space-y-5">
+              {/* Stepper Header */}
+              <div className="space-y-3 pb-4 border-b border-gray-100 dark:border-white/5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    Step {currentStep} of 4
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {currentStep === 1 && 'Patient Details'}
+                    {currentStep === 2 && 'Visit Mode & Timing'}
+                    {currentStep === 3 && 'Medical Reports (Optional)'}
+                    {currentStep === 4 && 'Review & Payment'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { id: 1, label: 'Patient', icon: User },
+                    { id: 2, label: 'Timing', icon: Clock },
+                    { id: 3, label: 'Reports', icon: FileText },
+                    { id: 4, label: 'Payment', icon: CreditCard }
+                  ].map((step) => {
+                    const StepIcon = step.icon
+                    const isActive = currentStep === step.id
+                    const isCompleted = currentStep > step.id
+                    return (
                       <button
+                        key={step.id}
                         type="button"
-                        onClick={() => setConsultationType('clinic_visit')}
-                        className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                          consultationType === 'clinic_visit'
-                            ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm ring-2 ring-emerald-500/20'
-                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+                        onClick={() => handleStepSelect(step.id)}
+                        className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                            : isCompleted
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/15'
+                            : 'bg-gray-50 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
                         }`}
                       >
-                        <div className={`p-2.5 rounded-xl shrink-0 ${
-                          consultationType === 'clinic_visit'
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
+                        <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : isCompleted
+                            ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-gray-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                         }`}>
-                          <Building2 size={20} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-display font-black text-sm text-slate-900 dark:text-white">
-                              Clinic Visit
-                            </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                              ₹{doctor.consultation_fee || 500}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                            Meet doctor at {doctor.clinic_name || 'clinic'}.
-                          </p>
-                        </div>
+                          {isCompleted ? <Check size={11} /> : <StepIcon size={11} />}
+                        </span>
+                        <span className="hidden xs:inline text-[11px] font-display font-bold truncate">
+                          {step.label}
+                        </span>
                       </button>
-                    )}
+                    )
+                  })}
+                </div>
+              </div>
 
-                    <button
-                      type="button"
-                      disabled={!doctorSchedule.videoEnabled}
-                      onClick={() => doctorSchedule.videoEnabled && setConsultationType('teleconsult')}
-                      className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                        !doctorSchedule.videoEnabled
-                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
-                          : consultationType === 'teleconsult'
-                          ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-950/30 shadow-sm ring-2 ring-sky-500/20'
-                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                      }`}
-                    >
-                      <div className={`p-2.5 rounded-xl shrink-0 ${
-                        consultationType === 'teleconsult'
-                          ? 'bg-sky-600 text-white'
-                          : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
-                      }`}>
-                        <Video size={20} />
-                      </div>
+              <form onSubmit={handleBooking} className="space-y-5 text-xs font-sans">
+
+                {/* STEP 1: PATIENT INFORMATION (SIGNED-IN USER PREFILL) */}
+                {currentStep === 1 && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-display font-black text-sm text-slate-900 dark:text-white">
-                            Video Call
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                            ₹{doctor.teleconsult_fee || doctor.consultation_fee || 450}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                          {doctorSchedule.videoEnabled
-                            ? 'Online video consultation + digital prescription.'
-                            : 'Video calls currently off by doctor.'}
+                        <h2 className="text-sm font-display font-black text-slate-900 dark:text-white">
+                          Patient Details for Prescription &amp; Token
+                        </h2>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Confirm name, age &amp; mobile number for queue SMS updates.
                         </p>
                       </div>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. SELECT APPOINTMENT DATE */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5">
-                  <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block mb-2.5">
-                    2. Select Consultation Date
-                  </label>
-
-                  {/* Quick Date Pills */}
-                  <div className="grid grid-cols-3 gap-2.5 mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(today)}
-                      className={`py-2.5 px-3 rounded-xl border text-center transition-all ${
-                        selectedDate === today
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm font-bold'
-                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                      }`}
-                    >
-                      <span className="text-[11px] block font-display">Today</span>
-                      <span className="text-[10px] opacity-75">{new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(tomorrowDate)}
-                      className={`py-2.5 px-3 rounded-xl border text-center transition-all ${
-                        selectedDate === tomorrowDate
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm font-bold'
-                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                      }`}
-                    >
-                      <span className="text-[11px] block font-display">Tomorrow</span>
-                      <span className="text-[10px] opacity-75">{new Date(Date.now() + 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(dayAfterDate)}
-                      className={`py-2.5 px-3 rounded-xl border text-center transition-all ${
-                        selectedDate === dayAfterDate
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm font-bold'
-                          : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                      }`}
-                    >
-                      <span className="text-[11px] block font-display">Day After</span>
-                      <span className="text-[10px] opacity-75">{new Date(Date.now() + 172800000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                    </button>
-                  </div>
-
-                  <div className="relative">
-                    <input 
-                      type="date"
-                      value={selectedDate}
-                      min={today}
-                      onChange={(e) => setSelectedDate(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      required
-                    />
-                  </div>
-
-                  {!isSelectedDayOpen && (
-                    <div className="mt-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 font-semibold">
-                      Doctor OPD is closed on <strong>{selectedWeekday}</strong>. Available days: <span className="font-bold">{doctorSchedule.activeDays.join(', ')}</span>. Please pick another date.
+                      {user && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                          <CheckCircle2 size={12} /> Signed-in account synced
+                        </span>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                {/* 3. SELECT CONSULTATION SESSION (QUEUE TOKEN) */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                      {consultationType === 'teleconsult' ? '3. Select Video Call Time' : '3. Select Clinic Time'}
-                    </label>
-                    {isLoadingSlots ? (
-                      <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking availability...</span>
-                    ) : (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                        Next Token: #{queueStats.nextTokenNumber}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {consultationType === 'teleconsult'
-                      ? (doctorSchedule.videoSameAsClinic
-                          ? 'Video call follows the clinic hours below.'
-                          : 'Separate hours set by doctor for Video Calls.')
-                      : 'Choose Morning or Evening session to get your token.'}
-                  </p>
-
-                  {sessionsList.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 text-center">
-                      No sessions available for this option. Try switching visit type or date.
-                    </div>
-                  ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {sessionsList.map((session) => {
-                      const status = getSessionStatus(session)
-                      const isSelected = selectedSlot === session.slotValue
-                      const activeColor = consultationType === 'teleconsult'
-                        ? 'bg-sky-600 text-white border-transparent shadow-md ring-2 ring-sky-500/20 cursor-pointer'
-                        : 'bg-emerald-600 text-white border-transparent shadow-md ring-2 ring-emerald-500/20 cursor-pointer'
-
-                      return (
-                        <button
-                          key={session.key}
-                          type="button"
-                          disabled={status.disabled}
-                          onClick={() => setSelectedSlot(session.slotValue)}
-                          className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${
-                            status.disabled
-                              ? 'opacity-50 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed'
-                              : isSelected
-                              ? activeColor
-                              : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 hover:bg-emerald-50/20 cursor-pointer'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-display font-black">{session.title}</span>
-                            {status.endedToday ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500">
-                                Ended Today
-                              </span>
-                            ) : status.full ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">
-                                Full
-                              </span>
-                            ) : isSelected ? (
-                              <span className="text-[10px] font-bold flex items-center gap-0.5 text-white/90">
-                                <Check size={11} /> Selected
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                Open
-                              </span>
-                            )}
-                          </div>
-
-                          <div className={`text-xs font-bold flex items-center gap-1.5 ${
-                            isSelected && !status.disabled ? 'text-white/95' : 'text-slate-600 dark:text-slate-300'
-                          }`}>
-                            <Clock size={13} />
-                            <span>{session.timeRange}</span>
-                          </div>
-
-                          <div className={`text-[11px] font-semibold ${
-                            isSelected && !status.disabled ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'
-                          }`}>
-                            {status.bookedCount} booked
-                            {session.maxTokens > 0 ? ` • Max ${session.maxTokens}` : ' • Open'}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  )}
-                </div>
-
-                {/* 4. PATIENT INFORMATION */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3.5">
-                  <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                    4. Patient Details for Prescription & Token
-                  </label>
-
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                      Patient Full Name *
-                    </span>
-                    <input 
-                      type="text"
-                      placeholder="e.g. Ramesh Kumar"
-                      value={patientName}
-                      onChange={(e) => setPatientName(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      required
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
                     <div>
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                        Age (Years)
+                        Patient Full Name *
                       </span>
-                      <input 
-                        type="number"
-                        placeholder="Age (e.g. 32)"
-                        value={patientAge}
-                        onChange={(e) => setPatientAge(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      <input
+                        type="text"
+                        placeholder="e.g. Ramesh Kumar"
+                        value={patientName}
+                        onChange={(e) => setPatientName(e.target.value)}
+                        className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        required
                       />
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Age (Years)
+                        </span>
+                        <input
+                          type="number"
+                          placeholder="Age (e.g. 32)"
+                          value={patientAge}
+                          onChange={(e) => setPatientAge(e.target.value)}
+                          className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Gender
+                        </span>
+                        <select
+                          value={patientGender}
+                          onChange={(e) => setPatientGender(e.target.value)}
+                          className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                    </div>
+
                     <div>
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                        Gender
+                        Mobile Number (Token SMS will be sent here) *
                       </span>
-                      <select
-                        value={patientGender}
-                        onChange={(e) => setPatientGender(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                      </select>
+                      <input
+                        type="tel"
+                        placeholder="10-digit mobile number"
+                        value={patientPhone}
+                        onChange={(e) => setPatientPhone(e.target.value)}
+                        className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        required
+                      />
                     </div>
-                  </div>
 
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                      Mobile Number (Token SMS will be sent here) *
-                    </span>
-                    <input 
-                      type="tel"
-                      placeholder="10-digit mobile number"
-                      value={patientPhone}
-                      onChange={(e) => setPatientPhone(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                      Chief Symptoms / Reason for Visit
-                    </span>
-                    <textarea 
-                      rows={2}
-                      placeholder="Briefly describe symptoms (e.g. skin rash, seasonal flu, joint pain since 3 days)"
-                      value={symptoms}
-                      onChange={(e) => setSymptoms(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                {/* 5. UPLOAD REPORTS, IMAGES OR PDF */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                      5. Attach Medical Reports, Prescriptions or Photos (Optional)
-                    </label>
-                    <span className="text-[10px] text-slate-400">Max 5 files • Up to 10MB each</span>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Upload previous prescriptions, blood reports (PDF), or symptom photos. These will be visible to Dr. {doctor.full_name} during your consultation.
-                  </p>
-
-                  {/* Hidden file input */}
-                  <input 
-                    type="file" 
-                    ref={fileInputRef}
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
-
-                  {/* Upload Drag/Click Zone */}
-                  <div 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="p-5 border-2 border-dashed border-slate-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-2xl bg-slate-50/50 dark:bg-white/[0.02] flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:bg-emerald-50/30"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
-                      <UploadCloud size={20} />
-                    </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Click to upload PDF reports or photos
-                    </span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">
-                      Supports PDF, JPG, PNG, WEBP (Instant Doctor Co-View)
-                    </span>
-                    {isUploadingFiles && (
-                      <div className="mt-2 flex items-center gap-2 text-[11px] text-emerald-600 font-semibold">
-                        <div className="w-3.5 h-3.5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-                        <span>Uploading document to secure health vault...</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Uploaded Files Preview Grid */}
-                  {attachments.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Attached Documents ({attachments.length}/5):
+                    <div>
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                        Chief Symptoms / Reason for Visit (Optional)
                       </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {attachments.map((file, idx) => (
-                          <div 
-                            key={idx}
-                            className="p-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                {file.file_type?.includes('pdf') ? (
-                                  <FileText size={16} className="text-rose-500" />
-                                ) : (
-                                  <ImageIcon size={16} className="text-emerald-500" />
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block text-[11px]">
-                                  {file.name}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  {file.size_bytes ? `${(file.size_bytes / 1024 / 1024).toFixed(2)} MB` : 'Attached'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1 shrink-0">
-                              <a 
-                                href={file.url} 
-                                target="_blank" 
-                                rel="noreferrer"
-                                className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-                                title="Preview"
-                              >
-                                <Eye size={14} />
-                              </a>
-                              <button 
-                                type="button"
-                                onClick={() => handleRemoveAttachment(idx)}
-                                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-500 transition-colors"
-                                title="Remove"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                      <textarea
+                        rows={2}
+                        placeholder="Briefly describe symptoms (e.g. skin rash, seasonal flu, joint pain since 3 days)"
+                        value={symptoms}
+                        onChange={(e) => setSymptoms(e.target.value)}
+                        className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
                     </div>
-                  )}
-                </div>
 
-                {/* 6. PAYMENT METHOD SELECTION */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-3">
-                  <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
-                    6. Select Payment Method
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      disabled={!onlineGateway}
-                      onClick={() => setPaymentChoice('online')}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${
-                        !onlineGateway
-                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.02]'
-                          : paymentChoice === 'online'
-                          ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30 cursor-pointer'
-                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-slate-300 dark:hover:border-white/20 cursor-pointer'
-                      }`}
-                    >
-                      <div className={`p-2 rounded-xl shrink-0 ${
-                        paymentChoice === 'online' && onlineGateway
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-100 dark:bg-white/5 text-slate-500'
-                      }`}>
-                        {onlineGateway === 'razorpay' ? (
-                          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M14.5 3L8.2 14.3h4.3L10.3 21l7.5-11.3h-4.4L14.5 3z" fill="currentColor" />
-                          </svg>
-                        ) : (
-                          <CreditCard size={18} />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
-                            Pay Online Now
-                          </span>
-                          {onlineGateway === 'razorpay' ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/20 text-[10px] font-extrabold tracking-tight text-sky-600 dark:text-sky-400">
-                              <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#3395FF" />
-                              </svg>
-                              <span>Razorpay</span>
-                            </span>
-                          ) : onlineGateway ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
-                              {onlineGateway}
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                          {onlineGateway
-                            ? 'UPI, Cards, Netbanking • Instant verified receipt'
-                            : 'OzoSarthi online payment is currently OFF'}
-                        </p>
-                      </div>
-                    </button>
-
-                    {allowPayAtClinic && (
+                    <div className="pt-3 border-t border-gray-100 dark:border-white/5 flex justify-end">
                       <button
                         type="button"
-                        onClick={() => setPaymentChoice('pay_at_clinic')}
-                        className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                          paymentChoice === 'pay_at_clinic' || !onlineGateway
-                            ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30'
-                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-slate-300 dark:hover:border-white/20'
-                        }`}
+                        onClick={handleNextStep}
+                        className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                       >
-                        <div className={`p-2 rounded-xl shrink-0 ${
-                          paymentChoice === 'pay_at_clinic' || !onlineGateway
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-100 dark:bg-white/5 text-slate-500'
-                        }`}>
-                          <Wallet size={18} />
-                        </div>
-                        <div>
-                          <span className="font-display font-bold text-xs text-slate-900 dark:text-white block">
-                            Pay at Clinic / Direct
-                          </span>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            Pay directly to the doctor at clinic / visit
-                          </p>
-                        </div>
+                        <span>Continue to Date &amp; Timing</span>
+                        <ChevronRight size={16} />
                       </button>
-                    )}
-                    {!allowPayAtClinic && onlineGateway && (
-                      <div className="p-3.5 rounded-2xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] flex items-center gap-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                        <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>
-                          {mustPayOnlineForTeleconsult
-                            ? 'Online prepayment is required for Video Teleconsultation bookings.'
-                            : 'Admin has configured Online Prepayment only for consultations.'}
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 2: MODE, DATE & SESSION TIMING */}
+                {currentStep === 2 && (
+                  <div className="space-y-5">
+                    {/* Consultation Mode */}
+                    <div>
+                      <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block mb-2.5">
+                        Choose Consultation Mode
+                      </label>
+                      <div className={`grid grid-cols-1 ${inClinicAllowed ? 'sm:grid-cols-2' : ''} gap-3`}>
+                        {inClinicAllowed && (
+                          <button
+                            type="button"
+                            onClick={() => setConsultationType('clinic_visit')}
+                            className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                              consultationType === 'clinic_visit'
+                                ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30'
+                                : 'border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-gray-300 dark:hover:border-white/20'
+                            }`}
+                          >
+                            <div className={`p-2 rounded-xl shrink-0 ${
+                              consultationType === 'clinic_visit'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-gray-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
+                            }`}>
+                              <Building2 size={18} />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-display font-black text-xs text-slate-900 dark:text-white">
+                                  Clinic Visit
+                                </span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                  ₹{doctor.consultation_fee || 500}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                                Meet doctor at {doctor.clinic_name || 'clinic'}.
+                              </p>
+                            </div>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={!doctorSchedule.videoEnabled}
+                          onClick={() => doctorSchedule.videoEnabled && setConsultationType('teleconsult')}
+                          className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${
+                            !doctorSchedule.videoEnabled
+                              ? 'opacity-50 cursor-not-allowed border-gray-200/80 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]'
+                              : consultationType === 'teleconsult'
+                              ? 'border-sky-500/60 bg-sky-50/40 dark:bg-white/[0.04] ring-1 ring-sky-500/30 cursor-pointer'
+                              : 'border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-gray-300 dark:hover:border-white/20 cursor-pointer'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-xl shrink-0 ${
+                            consultationType === 'teleconsult'
+                              ? 'bg-sky-600 text-white'
+                              : 'bg-gray-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
+                          }`}>
+                            <Video size={18} />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-display font-black text-xs text-slate-900 dark:text-white">
+                                Video Call
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                ₹{doctor.teleconsult_fee || doctor.consultation_fee || 450}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                              {doctorSchedule.videoEnabled
+                                ? 'Online video consultation + digital prescription.'
+                                : 'Video calls currently off by doctor.'}
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Consultation Date */}
+                    <div className="pt-3 border-t border-gray-100 dark:border-white/5">
+                      <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block mb-2.5">
+                        Select Consultation Date
+                      </label>
+
+                      <div className="grid grid-cols-3 gap-2.5 mb-3">
+                        {[
+                          { val: today, label: 'Today', dateObj: new Date() },
+                          { val: tomorrowDate, label: 'Tomorrow', dateObj: new Date(Date.now() + 86400000) },
+                          { val: dayAfterDate, label: 'Day After', dateObj: new Date(Date.now() + 172800000) }
+                        ].map((d) => (
+                          <button
+                            key={d.val}
+                            type="button"
+                            onClick={() => setSelectedDate(d.val)}
+                            className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer ${
+                              selectedDate === d.val
+                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm font-bold'
+                                : 'border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-400 hover:border-gray-300'
+                            }`}
+                          >
+                            <span className="text-[11px] block font-display">{d.label}</span>
+                            <span className="text-[10px] opacity-75">{d.dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <input
+                        type="date"
+                        value={selectedDate}
+                        min={today}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="w-full bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        required
+                      />
+
+                      {!isSelectedDayOpen && (
+                        <div className="mt-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 font-semibold">
+                          Doctor OPD is closed on <strong>{selectedWeekday}</strong>. Available days: <span className="font-bold">{doctorSchedule.activeDays.join(', ')}</span>. Please pick another date.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Session Slot */}
+                    <div className="pt-3 border-t border-gray-100 dark:border-white/5 space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
+                          {consultationType === 'teleconsult' ? 'Select Video Call Time' : 'Select Clinic Time'}
+                        </label>
+                        {isLoadingSlots ? (
+                          <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Checking availability...</span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            Next Token: #{queueStats.nextTokenNumber}
+                          </span>
+                        )}
+                      </div>
+
+                      {sessionsList.length === 0 ? (
+                        <div className="p-4 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 text-center">
+                          No sessions available for this option. Try switching visit type or date.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {sessionsList.map((session) => {
+                            const status = getSessionStatus(session)
+                            const isSelected = selectedSlot === session.slotValue
+                            const activeColor = consultationType === 'teleconsult'
+                              ? 'bg-sky-600 text-white border-transparent shadow-sm ring-2 ring-sky-500/20 cursor-pointer'
+                              : 'bg-teal-600 text-white border-transparent shadow-sm ring-2 ring-teal-500/20 cursor-pointer'
+
+                            return (
+                              <button
+                                key={session.key}
+                                type="button"
+                                disabled={status.disabled}
+                                onClick={() => setSelectedSlot(session.slotValue)}
+                                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${
+                                  status.disabled
+                                    ? 'opacity-50 bg-gray-100 dark:bg-white/[0.02] border-gray-200/80 dark:border-white/5 text-slate-400 cursor-not-allowed'
+                                    : isSelected
+                                    ? activeColor
+                                    : 'border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-display font-black">{session.title}</span>
+                                  {status.endedToday ? (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500">
+                                      Ended Today
+                                    </span>
+                                  ) : status.full ? (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                                      Full
+                                    </span>
+                                  ) : isSelected ? (
+                                    <span className="text-[10px] font-bold flex items-center gap-0.5 text-white/90">
+                                      <Check size={11} /> Selected
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                      Open
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className={`text-xs font-bold flex items-center gap-1.5 ${
+                                  isSelected && !status.disabled ? 'text-white/95' : 'text-slate-600 dark:text-slate-300'
+                                }`}>
+                                  <Clock size={13} />
+                                  <span>{session.timeRange}</span>
+                                </div>
+
+                                <div className={`text-[11px] font-semibold ${
+                                  isSelected && !status.disabled ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'
+                                }`}>
+                                  {status.bookedCount} booked
+                                  {session.maxTokens > 0 ? ` • Max ${session.maxTokens}` : ' • Open'}
+                                </div>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-gray-100 dark:border-white/5 flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handlePrevStep}
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 font-display font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <ArrowLeft size={15} />
+                        <span>Back</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNextStep}
+                        className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                      >
+                        <span>Continue to Reports</span>
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 3: OPTIONAL MEDICAL REPORTS */}
+                {currentStep === 3 && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <h2 className="text-sm font-display font-black text-slate-900 dark:text-white">
+                          Attach Medical Reports or Photos (Optional)
+                        </h2>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Upload previous prescriptions, blood reports (PDF), or symptom photos for {doctorDisplayName}.
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-slate-400">Max 5 files • Up to 10MB</span>
+                    </div>
+
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-6 border-2 border-dashed border-gray-200/80 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-2xl bg-gray-50 dark:bg-white/[0.02] flex flex-col items-center justify-center text-center cursor-pointer transition-all"
+                    >
+                      <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2.5">
+                        <UploadCloud size={22} />
+                      </div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Click to upload PDF reports or photos
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        Supports PDF, JPG, PNG, WEBP (Instant Doctor Co-View)
+                      </span>
+                      {isUploadingFiles && (
+                        <div className="mt-2.5 flex items-center gap-2 text-[11px] text-emerald-600 font-semibold">
+                          <div className="w-3.5 h-3.5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                          <span>Uploading document to secure health vault...</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {attachments.length > 0 && (
+                      <div className="space-y-2 pt-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                          Attached Documents ({attachments.length}/5):
                         </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {attachments.map((file, idx) => (
+                            <div
+                              key={idx}
+                              className="p-2.5 rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-3 text-xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                  {file.file_type?.includes('pdf') ? (
+                                    <FileText size={16} className="text-rose-500" />
+                                  ) : (
+                                    <ImageIcon size={16} className="text-emerald-500" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block text-[11px]">
+                                    {file.name}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-mono">
+                                    {file.size_bytes ? `${(file.size_bytes / 1024 / 1024).toFixed(2)} MB` : 'Attached'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <a
+                                  href={file.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                                  title="Preview"
+                                >
+                                  <Eye size={14} />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAttachment(idx)}
+                                  className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-500 transition-colors"
+                                  title="Remove"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
-                  </div>
-                </div>
 
-                {/* 7. SUBMIT BUTTON */}
-                <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-3">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full py-4 px-6 rounded-2xl text-white font-display font-black text-sm shadow-lg transition-all transform hover:brightness-105 active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
-                    style={{
-                      backgroundColor: themeConfig?.primary || '#059669',
-                      boxShadow: `0 8px 20px ${themeConfig?.primary_glow || 'rgba(5, 150, 105, 0.28)'}`
-                    }}
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>{paymentChoice === 'online' && onlineGateway ? 'Opening Secure Checkout...' : 'Generating Confirmed Token...'}</span>
-                      </>
-                    ) : paymentChoice === 'online' && onlineGateway === 'razorpay' ? (
-                      <>
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/15 border border-white/20 shrink-0">
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#ffffff" />
-                          </svg>
-                        </span>
-                        <span>Pay ₹{feeAmount} &amp; Confirm Token</span>
-                        <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/20 text-[10px] font-bold tracking-wide text-white/95">
-                          Razorpay
-                        </span>
-                        <ChevronRight size={17} className="opacity-90" />
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {paymentChoice === 'online' && onlineGateway
-                            ? `Pay ₹${feeAmount} & Confirm Token`
-                            : `Confirm Appointment & Get Token (₹${feeAmount})`}
-                        </span>
-                        <ChevronRight size={18} />
-                      </>
-                    )}
-                  </button>
-
-                  <div className="flex flex-col items-center gap-1 text-center">
-                    {paymentChoice === 'online' && onlineGateway === 'razorpay' && (
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
-                        <span>256-bit SSL Encrypted • Secured by Razorpay (UPI, Cards, Netbanking)</span>
-                      </p>
-                    )}
-                    <p className="text-[11px] text-slate-400">
-                      By confirming, you agree to receive SMS queue notifications regarding your token status.
-                    </p>
+                    <div className="pt-3 border-t border-gray-100 dark:border-white/5 flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handlePrevStep}
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 font-display font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <ArrowLeft size={15} />
+                        <span>Back</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNextStep}
+                        className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                      >
+                        <span>{attachments.length > 0 ? 'Continue to Payment' : 'Skip & Continue to Payment'}</span>
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* STEP 4: REVIEW & PAYMENT */}
+                {currentStep === 4 && (
+                  <div className="space-y-4">
+                    {/* Compact Booking Review Strip */}
+                    <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/80 dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Patient</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{patientName}</span>
+                        <span className="text-[11px] text-slate-500">{patientPhone}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Schedule</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                          {new Date(selectedDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </span>
+                        <span className="text-[11px] text-slate-500 truncate block">
+                          {sessionsList.find((s) => s.slotValue === selectedSlot)?.timeRange || selectedSlot}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Mode &amp; Reports</span>
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
+                          {consultationType === 'teleconsult' ? 'Video Call' : 'Clinic Visit'}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {attachments.length > 0 ? `${attachments.length} file(s) attached` : 'No reports attached'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Payment Method Selection */}
+                    <div className="space-y-3">
+                      <label className="text-xs font-display font-bold text-slate-700 dark:text-slate-300 block">
+                        Select Payment Method
+                      </label>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          disabled={!onlineGateway}
+                          onClick={() => setPaymentChoice('online')}
+                          className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${
+                            !onlineGateway
+                              ? 'opacity-50 cursor-not-allowed border-gray-200/80 dark:border-white/5 bg-gray-50 dark:bg-white/[0.02]'
+                              : paymentChoice === 'online'
+                              ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30 cursor-pointer'
+                              : 'border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-gray-300 dark:hover:border-white/20 cursor-pointer'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-xl shrink-0 ${
+                            paymentChoice === 'online' && onlineGateway
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-gray-100 dark:bg-white/5 text-slate-500'
+                          }`}>
+                            {onlineGateway === 'razorpay' ? (
+                              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M14.5 3L8.2 14.3h4.3L10.3 21l7.5-11.3h-4.4L14.5 3z" fill="currentColor" />
+                              </svg>
+                            ) : (
+                              <CreditCard size={18} />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
+                                Pay Online Now
+                              </span>
+                              {onlineGateway === 'razorpay' ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/20 text-[10px] font-extrabold tracking-tight text-sky-600 dark:text-sky-400">
+                                  <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#3395FF" />
+                                  </svg>
+                                  <span>Razorpay</span>
+                                </span>
+                              ) : onlineGateway ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase">
+                                  {onlineGateway}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                              {onlineGateway
+                                ? 'UPI, Cards, Netbanking • Instant verified receipt'
+                                : 'OzoSarthi online payment is currently OFF'}
+                            </p>
+                          </div>
+                        </button>
+
+                        {allowPayAtClinic && (
+                          <button
+                            type="button"
+                            onClick={() => setPaymentChoice('pay_at_clinic')}
+                            className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                              paymentChoice === 'pay_at_clinic' || !onlineGateway
+                                ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-white/[0.04] ring-1 ring-emerald-500/30'
+                                : 'border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-gray-300 dark:hover:border-white/20'
+                            }`}
+                          >
+                            <div className={`p-2 rounded-xl shrink-0 ${
+                              paymentChoice === 'pay_at_clinic' || !onlineGateway
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-gray-100 dark:bg-white/5 text-slate-500'
+                            }`}>
+                              <Wallet size={18} />
+                            </div>
+                            <div>
+                              <span className="font-display font-bold text-xs text-slate-900 dark:text-white block">
+                                Pay at Clinic / Direct
+                              </span>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Pay directly to the doctor at clinic / visit
+                              </p>
+                            </div>
+                          </button>
+                        )}
+                        {!allowPayAtClinic && onlineGateway && (
+                          <div className="p-3.5 rounded-2xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] flex items-center gap-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>
+                              {mustPayOnlineForTeleconsult
+                                ? 'Online prepayment is required for Video Teleconsultation bookings.'
+                                : 'Admin has configured Online Prepayment only for consultations.'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Submit + Back Row */}
+                    <div className="pt-4 border-t border-gray-100 dark:border-white/5 space-y-3">
+                      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handlePrevStep}
+                          disabled={isSubmitting}
+                          className="px-5 py-3.5 rounded-2xl border border-gray-200/80 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 font-display font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-gray-100 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          <ArrowLeft size={15} />
+                          <span>Back</span>
+                        </button>
+
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="flex-1 py-3.5 px-6 rounded-2xl text-white font-display font-black text-sm shadow-lg transition-all transform hover:brightness-105 active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
+                          style={{
+                            backgroundColor: themeConfig?.primary || '#059669',
+                            boxShadow: `0 8px 20px ${themeConfig?.primary_glow || 'rgba(5, 150, 105, 0.28)'}`
+                          }}
+                        >
+                          {isSubmitting ? (
+                            <>
+                              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>{paymentChoice === 'online' && onlineGateway ? 'Opening Secure Checkout...' : 'Generating Confirmed Token...'}</span>
+                            </>
+                          ) : paymentChoice === 'online' && onlineGateway === 'razorpay' ? (
+                            <>
+                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/15 border border-white/20 shrink-0">
+                                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                  <path d="M15.2 2.5L7.5 14.8h4.6L9.6 21.5l8.9-12.3h-4.7l1.4-6.7z" fill="#ffffff" />
+                                </svg>
+                              </span>
+                              <span>Pay ₹{feeAmount} &amp; Confirm Token</span>
+                              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/20 text-[10px] font-bold tracking-wide text-white/95">
+                                Razorpay
+                              </span>
+                              <ChevronRight size={17} className="opacity-90" />
+                            </>
+                          ) : (
+                            <>
+                              <span>
+                                {paymentChoice === 'online' && onlineGateway
+                                  ? `Pay ₹${feeAmount} & Confirm Token`
+                                  : `Confirm Appointment & Get Token (₹${feeAmount})`}
+                              </span>
+                              <ChevronRight size={18} />
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col items-center gap-1 text-center">
+                        {paymentChoice === 'online' && onlineGateway === 'razorpay' && (
+                          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>256-bit SSL Encrypted • Secured by Razorpay (UPI, Cards, Netbanking)</span>
+                          </p>
+                        )}
+                        <p className="text-[11px] text-slate-400">
+                          By confirming, you agree to receive SMS queue notifications regarding your token status.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </form>
             </div>
           </div>
