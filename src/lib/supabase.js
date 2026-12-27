@@ -618,12 +618,21 @@ const customFetch = async (input, init) => {
     if (timeoutId) clearTimeout(timeoutId)
   }
 
+  const readJsonBody = async (res) => {
+    const clone = res.clone()
+    if (isProxyRequest && clone.headers.get('x-encrypted') === 'true' && CRYPTO_SECRET) {
+      const encryptedText = await clone.text()
+      const decryptedText = await decryptText(encryptedText, CRYPTO_SECRET)
+      return JSON.parse(decryptedText)
+    }
+    return await clone.json()
+  }
+
   // Auto-clear invalid/expired sessions or attempt single-flight retry on REST 401 JWT Expiry
   let isInvalidSession = false
   if ((response.status === 401 || response.status === 403) && url.includes('/auth/v1/user')) {
     try {
-      const clone = response.clone()
-      const body = await clone.json()
+      const body = await readJsonBody(response)
       if (isTerminalAuthError(null, body)) {
         isInvalidSession = true
       }
@@ -632,8 +641,7 @@ const customFetch = async (input, init) => {
     }
   } else if (response.status === 400 && url.includes('/auth/v1/token') && url.includes('refresh_token')) {
     try {
-      const clone = response.clone()
-      const body = await clone.json()
+      const body = await readJsonBody(response)
       if (isTerminalAuthError(null, body)) {
         isInvalidSession = true
       }
@@ -645,8 +653,7 @@ const customFetch = async (input, init) => {
     // MAX 1 RETRY CAP FOR REQUEST: If newInit._isRetry is already true, do NOT retry request again.
     if (!newInit._isRetry) {
       try {
-        const clone = response.clone()
-        const body = await clone.json()
+        const body = await readJsonBody(response)
         const errMsg = (body?.message || body?.msg || body?.error || '').toLowerCase()
         if (errMsg.includes('jwt expired') || errMsg.includes('jwt') || body?.code === 'PGRST301' || response.status === 401) {
           console.warn('[OZO Auth] REST API returned 401/JWT expired. Triggering cross-tab deduplicated session refresh...')
@@ -699,8 +706,7 @@ const customFetch = async (input, init) => {
       }
     } else if (response.status === 401) {
       try {
-        const clone = response.clone()
-        const body = await clone.json()
+        const body = await readJsonBody(response)
         if (isTerminalAuthError(null, body)) {
           isInvalidSession = true
         }
@@ -721,8 +727,7 @@ const customFetch = async (input, init) => {
   const sentAdminToken = newHeaders['x-admin-token'] || newHeaders['X-Admin-Token'];
   if (response.status === 400 && sentAdminToken) {
     try {
-      const clone = response.clone();
-      const body = await clone.json();
+      const body = await readJsonBody(response);
       const msg = (body?.message || body?.msg || '').toLowerCase();
       if (msg.includes('invalid admin session') || msg.includes('unauthorized: invalid admin session')) {
         console.warn('[OZO Auth] Admin session token was rejected by database. Clearing admin session.');
