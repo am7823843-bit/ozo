@@ -55,22 +55,26 @@ export default function DoctorProfilePage() {
         setSelectedConsultMode('video')
       }
       if (data?.id) {
-        supabase.rpc('track_care_doctor_event', {
-          p_doctor_id: data.id,
-          p_event: 'profile_view'
-        }).catch(() => {})
+        trackDoctorEvent(data.id, 'profile_view')
       }
       setIsLoading(false)
     }
     if (id) loadDoctor()
   }, [id])
 
+  const trackDoctorEvent = (doctorId, eventType) => {
+    if (!doctorId) return
+    // PostgrestFilterBuilder is a PromiseLike thenable without .catch(), so wrap with Promise.resolve
+    Promise.resolve(
+      supabase.rpc('track_care_doctor_event', {
+        p_doctor_id: doctorId,
+        p_event: eventType
+      })
+    ).catch(() => {})
+  }
+
   const trackClickEvent = (eventType) => {
-    if (!doctor?.id) return
-    supabase.rpc('track_care_doctor_event', {
-      p_doctor_id: doctor.id,
-      p_event: eventType
-    }).catch(() => {})
+    trackDoctorEvent(doctor?.id, eventType)
   }
 
   const handleShare = () => {
