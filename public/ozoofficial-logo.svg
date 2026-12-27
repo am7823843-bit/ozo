@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1416" />
+      <stop offset="55%" stop-color="#0f2320" />
+      <stop offset="100%" stop-color="#0a1615" />
+    </linearGradient>
+    <linearGradient id="emeraldAccent" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed 1:1 Square Background (safe for both circular UPI crops and square cards) -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#bgGrad)" />
+
+  <!-- Subtle outer emblem frame inside safe circular zone -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#emeraldAccent)" stroke-width="4" stroke-opacity="0.28" />
+
+  <!-- Minimal top accent mark + verified dot -->
+  <rect x="218" y="132" width="76" height="8" rx="4" fill="url(#emeraldAccent)" />
+
+  <!-- Bold OZO wordmark centered -->
+  <text
+    x="256"
+    y="272"
+    font-family="Montserrat, 'Liberation Sans', sans-serif"
+    font-size="136"
+    font-weight="900"
+    fill="#ffffff"
+    text-anchor="middle"
+    letter-spacing="4"
+  >OZO</text>
+
+  <!-- Clean OFFICIAL pill underneath -->
+  <rect x="148" y="302" width="216" height="44" rx="22" fill="#059669" fill-opacity="0.18" stroke="#10b981" stroke-width="2" stroke-opacity="0.55" />
+  <text
+    x="256"
+    y="332"
+    font-family="Montserrat, 'Liberation Sans', sans-serif"
+    font-size="24"
+    font-weight="800"
+    fill="#6ee7b7"
+    text-anchor="middle"
+    letter-spacing="6"
+  >OFFICIAL</text>
+</svg>
