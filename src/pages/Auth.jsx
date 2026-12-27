@@ -127,6 +127,9 @@ const Auth = () => {
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
     try {
+      try {
+        sessionStorage.setItem('ozo_post_auth_redirect', from)
+      } catch (_) {}
       const result = await signInWithGoogle({ usePopup: true })
       if (result?.success) {
         toast.success('Successfully logged in!')

@@ -2,11 +2,20 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { supabase, authHelpers } from '../lib/supabase'
+import { isSarthiHost } from '../config/brandConfig'
 import { Loader2 } from 'lucide-react'
 
 const AuthCallback = () => {
   const navigate = useNavigate()
   const hasHandled = useRef(false)
+  const isSarthi = isSarthiHost()
+
+  const isPopupWindow = () =>
+    typeof window !== 'undefined' && (
+      window.name === 'OzoGoogleAuthPopup' ||
+      new URLSearchParams(window.location.search).get('popup') === 'true' ||
+      (window.opener && !window.opener.closed)
+    )
 
   useEffect(() => {
     // Step 1: Register onAuthStateChange FIRST (before any async work)
@@ -114,13 +123,8 @@ const AuthCallback = () => {
         isInitialized: true,
       })
 
-      // 5. If opened in a popup window, notify opener and close window
-      const isPopup = typeof window !== 'undefined' && (
-        new URLSearchParams(window.location.search).get('popup') === 'true' ||
-        (window.opener && !window.opener.closed)
-      )
-
-      if (isPopup) {
+      // 5. If opened in a popup window, notify opener + BroadcastChannel and close window
+      if (isPopupWindow()) {
         try {
           if (window.opener && !window.opener.closed) {
             window.opener.postMessage({ 
@@ -128,6 +132,15 @@ const AuthCallback = () => {
               session,
               needsPhone: !enrichedProfile.phone
             }, '*')
+          }
+        } catch (_) {}
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            new BroadcastChannel('ozo_auth_sync_channel').postMessage({
+              type: 'OZO_AUTH_POPUP_SUCCESS',
+              session,
+              needsPhone: !enrichedProfile.phone
+            })
           }
         } catch (_) {}
         setTimeout(() => {
@@ -139,18 +152,23 @@ const AuthCallback = () => {
       }
 
       // Standard navigation for full-page redirect flow
+      let postAuthRedirect = '/'
+      try {
+        const stored = sessionStorage.getItem('ozo_post_auth_redirect')
+        if (stored) {
+          postAuthRedirect = stored
+          sessionStorage.removeItem('ozo_post_auth_redirect')
+        }
+      } catch (_) {}
+
       if (enrichedProfile.phone) {
-        navigate('/', { replace: true })
+        navigate(postAuthRedirect, { replace: true })
       } else {
         navigate('/complete-profile', { replace: true })
       }
     } catch (err) {
       console.error('[AuthCallback] Error handling auth success:', err)
-      const isPopup = typeof window !== 'undefined' && (
-        new URLSearchParams(window.location.search).get('popup') === 'true' ||
-        (window.opener && !window.opener.closed)
-      )
-      if (isPopup) {
+      if (isPopupWindow()) {
         try { window.close() } catch (_) {}
         return
       }
@@ -186,7 +204,7 @@ const AuthCallback = () => {
       `}</style>
 
       {/* Background Ambient Glows */}
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-ozo-red/10 dark:bg-ozo-red/5 rounded-full blur-[100px] pointer-events-none animate-pulse" />
+      <div className={`absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] ${isSarthi ? 'bg-teal-500/10 dark:bg-teal-500/5' : 'bg-ozo-red/10 dark:bg-ozo-red/5'} rounded-full blur-[100px] pointer-events-none animate-pulse`} />
       <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-[350px] h-[350px] bg-emerald-500/10 dark:bg-emerald-500/5 rounded-full blur-[100px] pointer-events-none animate-pulse [animation-delay:2s]" />
 
       {/* Loading Card */}
@@ -195,27 +213,27 @@ const AuthCallback = () => {
         {/* Animated Loader Container */}
         <div className="relative mb-8 flex items-center justify-center">
           {/* Pulsing Outer Glow ring */}
-          <div className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-ozo-red to-emerald-500 opacity-20 blur-xl animate-pulse scale-110" />
+          <div className={`absolute inset-0 rounded-3xl bg-gradient-to-tr ${isSarthi ? 'from-teal-500 to-emerald-500' : 'from-ozo-red to-emerald-500'} opacity-20 blur-xl animate-pulse scale-110`} />
           
           {/* Spinning Outer Ring */}
-          <div className="w-24 h-24 rounded-3xl border-2 border-dashed border-ozo-red/35 dark:border-ozo-red/20 animate-[spin_8s_linear_infinite]" />
+          <div className={`w-24 h-24 rounded-3xl border-2 border-dashed ${isSarthi ? 'border-teal-500/35 dark:border-teal-500/20' : 'border-ozo-red/35 dark:border-ozo-red/20'} animate-[spin_8s_linear_infinite]`} />
           
           {/* Spinning Inner Reverse Ring */}
           <div className="absolute w-20 h-20 rounded-[1.25rem] border border-dashed border-emerald-500/40 dark:border-emerald-500/25 animate-[spin_6s_linear_infinite_reverse]" />
           
           {/* Pulsing Core Brand Icon Card */}
-          <div className="absolute w-14 h-14 bg-gradient-to-tr from-ozo-red to-rose-600 rounded-2xl shadow-lg flex items-center justify-center text-white transform hover:rotate-12 transition-transform duration-300">
+          <div className={`absolute w-14 h-14 bg-gradient-to-tr ${isSarthi ? 'from-emerald-500 to-teal-600' : 'from-ozo-red to-rose-600'} rounded-2xl shadow-lg flex items-center justify-center text-white transform hover:rotate-12 transition-transform duration-300`}>
             <Loader2 className="w-7 h-7 animate-spin" style={{ animationDuration: '3s' }} />
           </div>
 
           {/* Glowing dots orbiting */}
-          <div className="absolute w-3 h-3 rounded-full bg-ozo-red blur-[1px] animate-orbit-red" style={{ transformOrigin: 'center 48px' }} />
+          <div className={`absolute w-3 h-3 rounded-full ${isSarthi ? 'bg-teal-500' : 'bg-ozo-red'} blur-[1px] animate-orbit-red`} style={{ transformOrigin: 'center 48px' }} />
           <div className="absolute w-2 h-2 rounded-full bg-emerald-500 blur-[1px] animate-orbit-green" style={{ transformOrigin: 'center 40px' }} />
         </div>
 
         {/* Loading Brand & Status */}
         <div className="space-y-3 w-full">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ozo-red/10 border border-ozo-red/20 text-ozo-red text-[10px] font-black uppercase tracking-widest animate-pulse">
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${isSarthi ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-ozo-red/10 border-ozo-red/20 text-ozo-red'} border text-[10px] font-black uppercase tracking-widest animate-pulse`}>
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             <span>Secure Authentication</span>
           </div>
@@ -231,7 +249,7 @@ const AuthCallback = () => {
 
         {/* Glowing Progress Track */}
         <div className="w-full bg-gray-100 dark:bg-white/5 h-1.5 rounded-full overflow-hidden mt-7 relative border border-gray-200/20 dark:border-white/5">
-          <div className="absolute top-0 bottom-0 w-[40%] bg-gradient-to-r from-ozo-red via-rose-500 to-emerald-500 rounded-full animate-progress-bar" />
+          <div className={`absolute top-0 bottom-0 w-[40%] bg-gradient-to-r ${isSarthi ? 'from-teal-500 via-emerald-500 to-teal-400' : 'from-ozo-red via-rose-500 to-emerald-500'} rounded-full animate-progress-bar`} />
         </div>
       </div>
     </div>

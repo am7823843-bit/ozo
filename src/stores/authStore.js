@@ -4,6 +4,7 @@ import { supabase, authHelpers, supabaseAdmin, isJwtExpired } from '../lib/supab
 import toast from 'react-hot-toast'
 import { useLocationStore } from './locationStore'
 import { oneSignalLogin, oneSignalLogout } from '../utils/onesignal'
+import { isSarthiHost } from '../config/brandConfig'
 
 // Module-level subscription handle — kept outside the store so it survives
 // store re-creation and can be cleaned up before re-registering.
@@ -623,11 +624,14 @@ export const useAuthStore = create(
                 `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no,resizable=yes,scrollbars=yes`
               )
               if (popup && !popup.closed) {
+                const sarthiPopup = isSarthiHost()
+                const spinnerBg = sarthiPopup ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 59, 48, 0.2)'
+                const spinnerTop = sarthiPopup ? '#10b981' : '#ff3b30'
                 popup.document.write(`
                   <!DOCTYPE html>
                   <html>
                     <head>
-                      <title>Connecting to Google...</title>
+                      <title>${sarthiPopup ? 'OzoSarthi - Connecting to Google...' : 'Connecting to Google...'}</title>
                       <meta name="viewport" content="width=device-width, initial-scale=1.0">
                       <style>
                         body {
@@ -644,8 +648,8 @@ export const useAuthStore = create(
                         .spinner {
                           width: 40px;
                           height: 40px;
-                          border: 3px solid rgba(255, 59, 48, 0.2);
-                          border-top-color: #ff3b30;
+                          border: 3px solid ${spinnerBg};
+                          border-top-color: ${spinnerTop};
                           border-radius: 50%;
                           animation: spin 0.8s linear infinite;
                           margin: 0 auto 16px;
@@ -676,7 +680,8 @@ export const useAuthStore = create(
           const { data, error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-              redirectTo: `${window.location.origin}/auth/callback${isPopupActive ? '?popup=true' : ''}`,
+              // Keep redirectTo clean without query params so exact-match Redirect URL allowlists in Supabase work seamlessly
+              redirectTo: `${window.location.origin}/auth/callback`,
               queryParams: {
                 prompt: 'select_account',
                 access_type: 'offline',
@@ -701,12 +706,52 @@ export const useAuthStore = create(
 
             return new Promise((resolve) => {
               let resolved = false
+              let bc = null
 
               const cleanup = () => {
                 window.removeEventListener('message', handleMessage)
+                try { bc?.close() } catch (_) {}
                 clearInterval(checkInterval)
                 clearTimeout(timeout)
                 set({ isLoading: false })
+              }
+
+              const completePopupAuth = async (session) => {
+                if (resolved) return
+                resolved = true
+                cleanup()
+                try {
+                  popup?.close()
+                } catch (_) {}
+
+                if (session?.access_token && session?.refresh_token) {
+                  try {
+                    await supabase.auth.setSession({
+                      access_token: session.access_token,
+                      refresh_token: session.refresh_token,
+                    })
+                  } catch (sErr) {
+                    console.warn('[OZO Auth] setSession failed:', sErr)
+                  }
+                } else if (session?.user) {
+                  set({
+                    user: session.user,
+                    isAuthenticated: true,
+                    isLoading: false
+                  })
+                }
+
+                await get().initializeAuth()
+
+                // Cross-tab broadcast
+                try {
+                  if (typeof BroadcastChannel !== 'undefined') {
+                    new BroadcastChannel('ozo_auth_sync_channel').postMessage({ type: 'AUTH_STATE_CHANGED' })
+                  }
+                  localStorage.setItem('ozo_auth_sync', Date.now().toString())
+                } catch (_) {}
+
+                resolve({ success: true, user: session?.user || get().user })
               }
 
               const handleMessage = async (event) => {
@@ -722,46 +767,23 @@ export const useAuthStore = create(
                 if (!isTrustedOrigin) return
 
                 if (event.data?.type === 'OZO_AUTH_SUCCESS') {
-                  if (resolved) return
-                  resolved = true
-                  cleanup()
-                  try {
-                    popup?.close()
-                  } catch (_) {}
-                  
-                  const session = event.data?.session
-                  if (session?.access_token && session?.refresh_token) {
-                    try {
-                      await supabase.auth.setSession({
-                        access_token: session.access_token,
-                        refresh_token: session.refresh_token,
-                      })
-                    } catch (sErr) {
-                      console.warn('[OZO Auth] setSession failed:', sErr)
-                    }
-                  } else if (session?.user) {
-                    set({
-                      user: session.user,
-                      isAuthenticated: true,
-                      isLoading: false
-                    })
-                  }
-
-                  await get().initializeAuth()
-
-                  // Cross-tab broadcast
-                  try {
-                    if (typeof BroadcastChannel !== 'undefined') {
-                      new BroadcastChannel('ozo_auth_sync_channel').postMessage({ type: 'AUTH_STATE_CHANGED' })
-                    }
-                    localStorage.setItem('ozo_auth_sync', Date.now().toString())
-                  } catch (_) {}
-
-                  resolve({ success: true, user: session?.user || get().user })
+                  await completePopupAuth(event.data?.session)
                 }
               }
 
               window.addEventListener('message', handleMessage)
+
+              // Also listen via BroadcastChannel in case browser COOP clears window.opener after Google OAuth
+              if (typeof BroadcastChannel !== 'undefined') {
+                try {
+                  bc = new BroadcastChannel('ozo_auth_sync_channel')
+                  bc.onmessage = async (evt) => {
+                    if (evt?.data?.type === 'OZO_AUTH_POPUP_SUCCESS') {
+                      await completePopupAuth(evt.data?.session)
+                    }
+                  }
+                } catch (_) {}
+              }
 
               // Watch for popup closing
               const checkInterval = setInterval(async () => {
