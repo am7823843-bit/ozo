@@ -9,7 +9,9 @@ const PrivacyPolicy = () => {
   const isSarthi = isSarthiHost()
   const lastUpdated = 'May 15, 2024'
   const contactConfig = useCartStore(state => state.contactConfig)
-  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const { carePhone, careEmail, grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const contactEmail = isSarthi ? careEmail : grievanceEmail
+  const contactPhone = isSarthi ? carePhone : grievancePhone
 
   const sections = [
     {
@@ -96,8 +98,8 @@ const PrivacyPolicy = () => {
                    <p className="text-ozo-gray dark:text-gray-400 font-medium mb-2">For privacy inquiries or grievances, contact our designated Grievance Officer under the Consumer Protection Rules and DPDP Act:</p>
                      <div className="text-sm font-semibold text-gray-800 dark:text-gray-300 space-y-1">
                        <p>👤 <span className="text-gray-500">Officer:</span> Aashutosh Kumar Mishra</p>
-                       <p>📧 <span className="text-gray-500">Email:</span> <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{grievanceEmail}</a></p>
-                       <p>📞 <span className="text-gray-500">Contact:</span> <a href={toTelHref(grievancePhone)} className="hover:underline">{grievancePhone}</a></p>
+                       <p>📧 <span className="text-gray-500">Email:</span> <a href={toMailComposeHref(contactEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{contactEmail}</a></p>
+                       <p>📞 <span className="text-gray-500">Contact:</span> <a href={toTelHref(contactPhone)} className="hover:underline">{contactPhone}</a></p>
                      </div>
                  </div>
                  <div>

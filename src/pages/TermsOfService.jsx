@@ -23,14 +23,16 @@ import {
 import SEO from '../components/SEO'
 import { useCartStore } from '../stores/cartStore'
 import { resolveContactInfo, toTelHref, toMailComposeHref } from '../config/contactDefaults'
-import { isSarthiHost } from '../config/brandConfig'
+import { isSarthiHost, SARTHI_EMAIL } from '../config/brandConfig'
 
 const TermsOfService = () => {
   const isSarthi = isSarthiHost()
   const lastUpdated = 'January 2025'
   const [activeSection, setActiveSection] = useState('info')
   const contactConfig = useCartStore(state => state.contactConfig)
-  const { grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const { carePhone, careEmail, grievancePhone, grievanceEmail } = resolveContactInfo(contactConfig)
+  const contactEmail = isSarthi ? careEmail : grievanceEmail
+  const contactPhone = isSarthi ? carePhone : grievancePhone
 
   const tocItems = [
     { id: 'info', label: 'Company Info', icon: Building },
@@ -302,7 +304,7 @@ const TermsOfService = () => {
                     <ul className="list-disc pl-6 space-y-2">
                       <li>You are responsible for maintaining confidentiality of your password, OTP, and account credentials.</li>
                       <li>All activity under your account is your responsibility.</li>
-                      <li>Notify us immediately at <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a> if you suspect unauthorized access.</li>
+                      <li>Notify us immediately at <a href={toMailComposeHref(isSarthi ? SARTHI_EMAIL : 'contact@ozomart.store')} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{isSarthi ? SARTHI_EMAIL : 'contact@ozomart.store'}</a> if you suspect unauthorized access.</li>
                     </ul>
                   </div>
                   <div>
@@ -901,7 +903,7 @@ const TermsOfService = () => {
                   <div>
                     <h3 className="text-xl font-bold text-gray-950 dark:text-white mb-2">13.1 Termination by You</h3>
                     <p>
-                      You may delete your account anytime via the app settings or by emailing <a href="https://mail.google.com/mail/?view=cm&fs=1&to=contact@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">contact@ozomart.store</a>. Any pending refunds will be processed as per policy.
+                      You may delete your account anytime via the app settings or by emailing <a href={toMailComposeHref(isSarthi ? SARTHI_EMAIL : 'contact@ozomart.store')} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{isSarthi ? SARTHI_EMAIL : 'contact@ozomart.store'}</a>. Any pending refunds will be processed as per policy.
                     </p>
                   </div>
                   <div>
@@ -946,8 +948,8 @@ const TermsOfService = () => {
                   <div>
                     <h3 className="text-xl font-bold text-gray-950 dark:text-white mb-2">14.1 Grievance Redressal</h3>
                     <ol className="list-decimal pl-6 space-y-2 text-sm">
-                      <li>Contact Customer Care: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a> or <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a></li>
-                      <li>If unresolved, escalate to Grievance Officer: <a href="https://mail.google.com/mail/?view=cm&fs=1&to=grievance@ozomart.store" target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">grievance@ozomart.store</a></li>
+                      <li>Contact Customer Care: <a href={toTelHref(contactPhone)} className="text-ozo-green hover:underline">{contactPhone}</a> or <a href={toMailComposeHref(contactEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{contactEmail}</a></li>
+                      <li>If unresolved, escalate to Grievance Officer: <a href={toMailComposeHref(isSarthi ? SARTHI_EMAIL : 'grievance@ozomart.store')} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{isSarthi ? SARTHI_EMAIL : 'grievance@ozomart.store'}</a></li>
                       <li>Grievance Officer will respond within <span className="font-bold text-gray-950 dark:text-white">48 hours</span> and resolve within <span className="font-bold text-gray-950 dark:text-white">30 days</span>.</li>
                     </ol>
                   </div>
@@ -1059,8 +1061,8 @@ const TermsOfService = () => {
                   <div className="p-6 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5">
                     <h4 className="font-bold text-gray-900 dark:text-white mb-4 uppercase tracking-wider text-xs">For Support</h4>
                     <ul className="space-y-2 text-sm font-semibold text-gray-800 dark:text-gray-300">
-                      <li>📧 Email: <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{grievanceEmail}</a></li>
-                      <li>📞 Phone: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a></li>
+                      <li>📧 Email: <a href={toMailComposeHref(contactEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-green hover:underline">{contactEmail}</a></li>
+                      <li>📞 Phone: <a href={toTelHref(contactPhone)} className="text-ozo-green hover:underline">{contactPhone}</a></li>
                       <li>🕒 Hours: 24 Hours, All Days</li>
                     </ul>
                   </div>
@@ -1068,9 +1070,9 @@ const TermsOfService = () => {
                   <div className="p-6 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5">
                     <h4 className="font-bold text-gray-900 dark:text-white mb-4 uppercase tracking-wider text-xs">For Grievances</h4>
                     <ul className="space-y-2 text-sm font-semibold text-gray-800 dark:text-gray-300">
-                      <li>📧 Email: <a href={toMailComposeHref(grievanceEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{grievanceEmail}</a></li>
+                      <li>📧 Email: <a href={toMailComposeHref(contactEmail)} target="_blank" rel="noopener noreferrer" className="text-ozo-red hover:underline">{contactEmail}</a></li>
                       <li>👤 Grievance Officer: <span className="font-bold text-gray-900 dark:text-white">Aashutosh Kumar Mishra</span></li>
-                      <li>📞 Phone: <a href={toTelHref(grievancePhone)} className="text-ozo-green hover:underline">{grievancePhone}</a></li>
+                      <li>📞 Phone: <a href={toTelHref(contactPhone)} className="text-ozo-green hover:underline">{contactPhone}</a></li>
                     </ul>
                   </div>
                 </div>

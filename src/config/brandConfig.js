@@ -6,7 +6,7 @@
 
 export const MART_ORIGIN = 'https://www.ozomart.store'
 export const SARTHI_ORIGIN = 'https://ozosarthi.online'
-export const SARTHI_EMAIL = 'care@ozosarthi.online'
+export const SARTHI_EMAIL = 'support@ozosarthi.online'
 export const MART_EMAIL = 'contact@ozomart.store'
 
 export const isLocalHost = (customHostname = null) => {

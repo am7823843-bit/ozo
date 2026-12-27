@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { Cookie, Settings2, Activity, FileText } from 'lucide-react'
 import SEO from '../components/SEO'
-import { isSarthiHost } from '../config/brandConfig'
+import { isSarthiHost, SARTHI_EMAIL } from '../config/brandConfig'
 
 const CookiePolicy = () => {
   const isSarthi = isSarthiHost()
@@ -88,7 +88,7 @@ const CookiePolicy = () => {
 
               <div className="mt-20 p-8 bg-gray-50 dark:bg-white/5 rounded-[2rem] border border-gray-100 dark:border-white/5">
                  <h3 className="text-xl font-black mb-4">Cookie Consent Questions?</h3>
-                 <p className="text-ozo-gray dark:text-gray-400 font-medium mb-6">If you have questions about how we use tracking technologies, email us at tech@ozomart.store.</p>
+                 <p className="text-ozo-gray dark:text-gray-400 font-medium mb-6">If you have questions about how we use tracking technologies, email us at {isSarthi ? SARTHI_EMAIL : 'tech@ozomart.store'}.</p>
                  <button className="text-ozo-red font-black uppercase tracking-widest text-xs hover:underline">Change Cookie Preferences</button>
               </div>
            </div>

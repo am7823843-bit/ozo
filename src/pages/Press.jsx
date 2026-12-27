@@ -25,6 +25,7 @@ import {
   Radio
 } from 'lucide-react'
 import SEO from '../components/SEO'
+import { isSarthiHost, SARTHI_EMAIL } from '../config/brandConfig'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 
@@ -595,10 +596,10 @@ const Press = () => {
                 </div>
               </div>
               <a
-                href="mailto:contact@ozomart.store?subject=Press%20Inquiry%20-%20OZO%20Mart"
+                href={`mailto:${isSarthiHost() ? SARTHI_EMAIL : 'contact@ozomart.store'}?subject=${encodeURIComponent(isSarthiHost() ? 'Press Inquiry - OzoSarthi' : 'Press Inquiry - OZO Mart')}`}
                 className="px-4 py-2 rounded-xl text-xs font-bold border border-gray-300 dark:border-white/10 text-gray-800 dark:text-gray-200 hover:border-ozo-red hover:text-ozo-red transition-colors self-stretch sm:self-auto text-center font-mono"
               >
-                contact@ozomart.store
+                {isSarthiHost() ? SARTHI_EMAIL : 'contact@ozomart.store'}
               </a>
             </div>
 

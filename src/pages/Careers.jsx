@@ -2,8 +2,10 @@ import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { Briefcase, MapPin, Clock, ArrowRight, Truck, Store } from 'lucide-react'
 import SEO from '../components/SEO'
+import { isSarthiHost, SARTHI_EMAIL } from '../config/brandConfig'
 
 const Careers = () => {
+  const isSarthi = isSarthiHost()
   const navigate = useNavigate()
   const jobs = [
     {
@@ -188,7 +190,7 @@ const Careers = () => {
               <h3 className="text-2xl font-black mb-2">Don't see your role?</h3>
               <p className="font-semibold text-white/80 mb-6">We are always looking for smart, ambitious minds to join our teams. Send your resume directly to our inbox.</p>
               <a 
-                href="https://mail.google.com/mail/?view=cm&fs=1&to=careers@ozomart.store"
+                href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(isSarthi ? SARTHI_EMAIL : 'careers@ozomart.store')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-block px-8 py-4 bg-white text-ozo-red font-black uppercase tracking-widest text-xs rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-transform"

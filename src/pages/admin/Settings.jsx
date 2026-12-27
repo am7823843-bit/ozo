@@ -2721,7 +2721,7 @@ const AdminSettings = () => {
                         type="email"
                         value={contactConfig.care_email || ''}
                         onChange={(e) => setContactConfig({ ...contactConfig, care_email: e.target.value })}
-                        placeholder="care@ozosarthi.online"
+                        placeholder="support@ozosarthi.online"
                         className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                       />
                     </div>
