@@ -5,6 +5,12 @@ import toast from 'react-hot-toast'
 import { useLocationStore } from './locationStore'
 import { oneSignalLogin, oneSignalLogout } from '../utils/onesignal'
 import { isSarthiHost } from '../config/brandConfig'
+import {
+  consumeUrlSsoHash,
+  pullSharedSsoSession,
+  pushSharedSsoSession,
+  clearSharedSsoSession,
+} from '../utils/crossDomainAuth'
 
 // Module-level subscription handle — kept outside the store so it survives
 // store re-creation and can be cleaned up before re-registering.
@@ -224,17 +230,53 @@ export const useAuthStore = create(
             }
           )
 
-          // Get current session — use a generous timeout so slow tab-reloads
-          // still get their token before isInitialized flips to true.
+          // 1. Check for encrypted cross-domain SSO handoff in URL hash (#ozo_sso=...)
           let session = null
           try {
-            const res = await Promise.race([
-              supabase.auth.getSession(),
-              new Promise((_, reject) => setTimeout(() => reject(new Error('Session fetch timeout')), 4000))
-            ])
-            session = res?.data?.session || null
-          } catch (sessErr) {
-            console.warn('[OZO Auth] Session pre-fetch timeout/error:', sessErr)
+            const hashTokens = await consumeUrlSsoHash()
+            if (hashTokens?.access_token && hashTokens?.refresh_token) {
+              const { data: ssoData } = await supabase.auth.setSession({
+                access_token: hashTokens.access_token,
+                refresh_token: hashTokens.refresh_token,
+              })
+              if (ssoData?.session) {
+                session = ssoData.session
+              }
+            }
+          } catch (ssoErr) {
+            console.warn('[OZO Auth] Cross-domain hash handoff warning:', ssoErr)
+          }
+
+          // 2. Get current local session — use a generous timeout so slow tab-reloads
+          // still get their token before isInitialized flips to true.
+          if (!session) {
+            try {
+              const res = await Promise.race([
+                supabase.auth.getSession(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Session fetch timeout')), 4000))
+              ])
+              session = res?.data?.session || null
+            } catch (sessErr) {
+              console.warn('[OZO Auth] Session pre-fetch timeout/error:', sessErr)
+            }
+          }
+
+          // 3. If still unauthenticated locally, try shared cross-domain SSO cookie (/__sso)
+          if (!session && typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth/callback')) {
+            try {
+              const sharedTokens = await pullSharedSsoSession()
+              if (sharedTokens?.access_token && sharedTokens?.refresh_token) {
+                const { data: restored } = await supabase.auth.setSession({
+                  access_token: sharedTokens.access_token,
+                  refresh_token: sharedTokens.refresh_token,
+                })
+                if (restored?.session) {
+                  session = restored.session
+                }
+              }
+            } catch (pullErr) {
+              console.warn('[OZO Auth] Shared SSO restore warning:', pullErr)
+            }
           }
 
           // If session token is expired, try a refresh before giving up
@@ -253,6 +295,9 @@ export const useAuthStore = create(
             if (typeof window !== 'undefined' && session.access_token) {
               window.__ozo_access_token = session.access_token
             }
+
+            // Keep shared cross-domain SSO cookie up to date
+            pushSharedSsoSession(session)
 
             // Sync user to OneSignal push notification service
             oneSignalLogin(session.user.id)
@@ -329,6 +374,9 @@ export const useAuthStore = create(
               }
 
               if (event === 'SIGNED_IN' && session?.user) {
+                // Keep shared cross-domain SSO cookie synced with latest session
+                pushSharedSsoSession(session)
+
                 // Sync user to OneSignal push notification service
                 oneSignalLogin(session.user.id)
 
@@ -434,6 +482,9 @@ export const useAuthStore = create(
                 if (typeof window !== 'undefined' && session.access_token) {
                   window.__ozo_access_token = session.access_token
                 }
+
+                // Keep shared cross-domain SSO cookie updated with rotated refresh token
+                pushSharedSsoSession(session)
 
                 set({
                   user: session.user,
@@ -864,7 +915,10 @@ export const useAuthStore = create(
           localStorage.removeItem('ozo-admin-token')
           sessionStorage.removeItem('ozo-admin-token')
 
-          // 3. Trigger the remote sign out asynchronously in the background so it doesn't block the UI
+          // 3. Clear shared cross-domain SSO cookie and trigger remote sign out in background
+          if (reason !== 'session_expired') {
+            clearSharedSsoSession()
+          }
           supabase.auth.signOut().catch((apiError) => {
             console.warn('Supabase remote sign out failed in background:', apiError)
           })

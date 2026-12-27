@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { supabase, authHelpers } from '../lib/supabase'
 import { isSarthiHost } from '../config/brandConfig'
+import { pushSharedSsoSession } from '../utils/crossDomainAuth'
 import { Loader2 } from 'lucide-react'
 
 const AuthCallback = () => {
@@ -114,7 +115,8 @@ const AuthCallback = () => {
 
       const isAdmin = store.checkAdmin(enrichedProfile)
 
-      // 4. Update authStore state synchronously
+      // 4. Update authStore state synchronously and sync shared cross-domain SSO cookie
+      pushSharedSsoSession(session)
       useAuthStore.setState({
         user: session.user,
         profile: enrichedProfile,

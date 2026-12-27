@@ -29,6 +29,7 @@ import {
 import { useAuthStore } from '../stores/authStore'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { getCrossDomainRedirectUrl, getCareHomePath } from '../config/brandConfig'
+import { navigateCrossDomainWithSession } from '../utils/crossDomainAuth'
 import { useCartStore } from '../stores/cartStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useNavigate, Link } from 'react-router-dom'
@@ -329,7 +330,7 @@ const Profile = () => {
                   const nextMode = isCare ? 'mart' : 'care'
                   const externalUrl = getCrossDomainRedirectUrl(nextMode)
                   if (externalUrl) {
-                    window.location.href = externalUrl
+                    navigateCrossDomainWithSession(externalUrl)
                     return
                   }
                   setMode(nextMode)

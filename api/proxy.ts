@@ -111,7 +111,91 @@ async function decryptText(hex: string, secret: string): Promise<string> {
   return new TextDecoder().decode(decrypted);
 }
 
+function parseCookieValue(cookieHeader: string, name: string): string {
+  if (!cookieHeader) return '';
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim();
+  }
+  return '';
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const url = new URL(req.url || '', 'http://localhost');
+  url.searchParams.delete('path');
+  const cleanPath = url.pathname.replace(/^\/api\/proxy/, '');
+
+  if (cleanPath === '/__sso') {
+    const origin = String(req.headers.origin || '');
+    const isAllowed =
+      ALLOWED_ORIGINS.includes(origin) ||
+      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+
+    if (!isAllowed || !origin) {
+      return res.status(403).json({ error: 'Origin not allowed' });
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Cache-Control', 'no-store');
+
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+
+    const reqProto = String(req.headers['x-forwarded-proto'] || 'https');
+    const isHttps = reqProto === 'https';
+    const cookieAttrs = `HttpOnly; Path=/; SameSite=None${isHttps ? '; Secure' : ''}`;
+
+    if (req.method === 'DELETE') {
+      res.setHeader('Set-Cookie', `ozo_sso=; ${cookieAttrs}; Max-Age=0`);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (!CRYPTO_SECRET) {
+      return res.status(200).json({ session: null });
+    }
+
+    if (req.method === 'POST') {
+      try {
+        const raw = await getRawBody(req);
+        const body = JSON.parse(raw || '{}');
+        if (!body?.access_token || !body?.refresh_token) {
+          return res.status(400).json({ error: 'Missing session tokens' });
+        }
+        const encrypted = await encryptText(
+          JSON.stringify({ at: body.access_token, rt: body.refresh_token, ts: Date.now() }),
+          CRYPTO_SECRET
+        );
+        res.setHeader('Set-Cookie', `ozo_sso=${encrypted}; ${cookieAttrs}; Max-Age=2592000`);
+        return res.status(200).json({ ok: true });
+      } catch {
+        return res.status(400).json({ error: 'Invalid SSO payload' });
+      }
+    }
+
+    if (req.method === 'GET') {
+      try {
+        const rawCookie = parseCookieValue(String(req.headers.cookie || ''), 'ozo_sso');
+        if (rawCookie) {
+          const parsed = JSON.parse(await decryptText(rawCookie, CRYPTO_SECRET));
+          if (parsed?.at && parsed?.rt) {
+            return res.status(200).json({
+              session: { access_token: parsed.at, refresh_token: parsed.rt },
+            });
+          }
+        }
+      } catch {}
+      return res.status(200).json({ session: null });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
   const corsHeaders = {
     "Access-Control-Allow-Origin": resolveAllowedCorsOrigin(req),
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH",
@@ -142,12 +226,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const VAULT_SUPABASE_URL = process.env.VITE_CARE_VAULT_SUPABASE_URL || "https://kxcfxuzphhppeifelizw.supabase.co";
 
   try {
-    const url = new URL(req.url || '', 'http://localhost');
-    // Remove Vercel rewrite parameter 'path' to prevent PostgREST parsing errors
-    url.searchParams.delete('path');
-    
-    // Remove the '/api/proxy' prefix to extract the raw Supabase path
-    const cleanPath = url.pathname.replace(/^\/api\/proxy/, '');
 
     if (!cleanPath || cleanPath === "/" || cleanPath === "/favicon.ico") {
       return res.status(200).send("OZO Proxy Active ✅");

@@ -14,6 +14,7 @@ import { useProductStore } from '../stores/productStore'
 import { useLocationStore } from '../stores/locationStore'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { isSarthiHost, isMartHost, isLocalHost, MART_ORIGIN, SARTHI_ORIGIN } from '../config/brandConfig'
+import { navigateCrossDomainWithSession } from '../utils/crossDomainAuth'
 import { CARE_MEDICINES_ENABLED } from '../config/careConfig'
 
 const MainLayout = () => {
@@ -47,9 +48,9 @@ const MainLayout = () => {
     const path = location.pathname
     if (isMartHost()) {
       if (path === '/care' || path.startsWith('/care/') || path === '/doctors' || path.startsWith('/doctors/')) {
-        window.location.replace(`${SARTHI_ORIGIN}${path === '/care' || path === '/doctors' ? '/' : path}${location.search}`)
+        navigateCrossDomainWithSession(`${SARTHI_ORIGIN}${path === '/care' || path === '/doctors' ? '/' : path}${location.search}`, { replace: true })
       } else if (path === '/services' || path.startsWith('/services/')) {
-        window.location.replace(`${SARTHI_ORIGIN}${path}${location.search}`)
+        navigateCrossDomainWithSession(`${SARTHI_ORIGIN}${path}${location.search}`, { replace: true })
       }
     } else if (isSarthiHost()) {
       if (
@@ -61,7 +62,7 @@ const MainLayout = () => {
         path === '/cart' ||
         path === '/checkout'
       ) {
-        window.location.replace(`${MART_ORIGIN}${path}${location.search}`)
+        navigateCrossDomainWithSession(`${MART_ORIGIN}${path}${location.search}`, { replace: true })
       }
     }
   }, [location.pathname, location.search])

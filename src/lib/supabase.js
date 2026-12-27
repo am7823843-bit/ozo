@@ -74,7 +74,7 @@ function hexToBuf(hex) {
   return bytes.buffer
 }
 
-async function encryptText(text, secret) {
+export async function encryptText(text, secret) {
   const encoder = new TextEncoder()
   const keyData = encoder.encode(secret)
   const hash = await crypto.subtle.digest("SHA-256", keyData)
@@ -97,7 +97,7 @@ async function encryptText(text, secret) {
   return bufToHex(combined.buffer)
 }
 
-async function decryptText(hex, secret) {
+export async function decryptText(hex, secret) {
   const buf = hexToBuf(hex)
   const bytes = new Uint8Array(buf)
   const iv = bytes.slice(0, 12)

@@ -6,6 +6,7 @@ import OzoLogo from './OzoLogo'
 import { useServiceModeStore } from '../stores/serviceModeStore'
 import { useCartStore } from '../stores/cartStore'
 import { isSarthiHost, getCareHomePath, getCrossDomainRedirectUrl } from '../config/brandConfig'
+import { navigateCrossDomainWithSession } from '../utils/crossDomainAuth'
 
 export default function VerticalDropdownHeader({ fullWidth = false, showLogo = true }) {
   const { currentMode, setMode } = useServiceModeStore()
@@ -49,7 +50,7 @@ export default function VerticalDropdownHeader({ fullWidth = false, showLogo = t
     if (mode === 'services' && !isServicesEnabled) return
     const externalUrl = getCrossDomainRedirectUrl(mode)
     if (externalUrl) {
-      window.location.href = externalUrl
+      navigateCrossDomainWithSession(externalUrl)
       return
     }
     setMode(mode)
