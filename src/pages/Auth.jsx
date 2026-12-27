@@ -6,13 +6,84 @@ import {
   Truck,
   Shield,
   Gift,
-  ShoppingCart,
+  Stethoscope,
+  Clock,
+  Video,
+  ShieldCheck,
   Loader2,
   Home,
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import toast from 'react-hot-toast'
 import OzoLogo from '../components/OzoLogo'
+import { isSarthiHost } from '../config/brandConfig'
+
+const AUTH_BRAND_THEMES = {
+  sarthi: {
+    brandName: 'OzoSarthi',
+    verticalMode: 'care',
+    homePath: '/',
+    orbPrimary: 'bg-emerald-500/10',
+    orbSecondary: 'bg-teal-500/10',
+    logoGlow: 'bg-emerald-500/20',
+    accentBorderHover: 'hover:border-emerald-500/40 dark:hover:border-emerald-500/40',
+    accentTextHover: 'hover:text-emerald-600 dark:hover:text-emerald-400',
+    accentText: 'text-emerald-600 dark:text-emerald-400',
+    accentLinkHover: 'hover:text-emerald-700 dark:hover:text-white',
+    buttonShadow: 'hover:shadow-emerald-500/15',
+    brandFirstClass: 'text-emerald-600 dark:text-emerald-400 drop-shadow-sm',
+    brandScript: 'sarthi',
+    brandScriptClass: 'text-teal-600 dark:text-teal-300',
+    taglinePrefix: 'Book NMC-verified doctors & live OPD tokens with ',
+    taglineHighlight: '₹0 advance',
+    actionPrompt: 'Sign in with your Google account to book care & track tokens',
+    heroGradient: 'from-emerald-600 via-teal-600 to-emerald-800',
+    heroOrbSecondary: 'bg-teal-400/20',
+    heroTitlePrefix: 'Trusted healthcare, simplified for ',
+    heroTitleHighlight: 'you.',
+    heroHighlightClass: 'text-emerald-200 drop-shadow-[0_2px_10px_rgba(167,243,208,0.25)]',
+    heroSubtitle:
+      'Consult NMC-verified specialists, skip clinic waiting lines with live OPD tokens, and keep all digital prescriptions safely in one place.',
+    features: [
+      { icon: Stethoscope, text: 'NMC-verified specialist doctors' },
+      { icon: Clock, text: 'Live OPD queue tokens with ₹0 advance' },
+      { icon: Video, text: 'Private HD video teleconsultations' },
+      { icon: ShieldCheck, text: 'Digital prescriptions & health records' },
+    ],
+  },
+  mart: {
+    brandName: 'OZO',
+    verticalMode: 'mart',
+    homePath: '/',
+    orbPrimary: 'bg-ozo-red/5',
+    orbSecondary: 'bg-amber-500/5',
+    logoGlow: 'bg-ozo-red/20',
+    accentBorderHover: 'hover:border-ozo-red/35 dark:hover:border-ozo-red/35',
+    accentTextHover: 'hover:text-ozo-red dark:hover:text-ozo-red-light',
+    accentText: 'text-ozo-red dark:text-ozo-red-light',
+    accentLinkHover: 'hover:text-ozo-red-dark dark:hover:text-white',
+    buttonShadow: 'hover:shadow-ozo dark:hover:shadow-ozo/20',
+    brandFirstClass: 'text-gradient drop-shadow-sm',
+    brandScript: 'mart',
+    brandScriptClass: 'text-yellow-600 dark:text-yellow-400',
+    taglinePrefix: 'Get fresh produce delivered to your door in ',
+    taglineHighlight: '30 minutes',
+    actionPrompt: 'Sign in with your Google account to start shopping',
+    heroGradient: 'from-[#FF3B30] via-ozo-red to-ozo-red-dark',
+    heroOrbSecondary: 'bg-red-400/20',
+    heroTitlePrefix: 'Fresh produce, delivered in ',
+    heroTitleHighlight: 'minutes.',
+    heroHighlightClass: 'text-yellow-350 drop-shadow-[0_2px_10px_rgba(253,224,71,0.2)]',
+    heroSubtitle:
+      'Experience the future of fresh delivery. Get fresh fruits, vegetables, and Mithila specialties delivered lightning-fast.',
+    features: [
+      { icon: ShoppingBag, text: 'Wide range of daily essentials' },
+      { icon: Truck, text: 'Superfast 30-minute delivery' },
+      { icon: Shield, text: '100% secure payments' },
+      { icon: Gift, text: 'Exclusive cashback & offers' },
+    ],
+  },
+}
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false)
@@ -36,6 +107,12 @@ const Auth = () => {
     return '/'
   }
   const from = getRedirectPath()
+  const isSarthi =
+    isSarthiHost() ||
+    from.startsWith('/care') ||
+    from.startsWith('/doctors') ||
+    from.startsWith('/services')
+  const theme = isSarthi ? AUTH_BRAND_THEMES.sarthi : AUTH_BRAND_THEMES.mart
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -53,7 +130,7 @@ const Auth = () => {
       const result = await signInWithGoogle({ usePopup: true })
       if (result?.success) {
         toast.success('Successfully logged in!')
-        navigate('/', { replace: true })
+        navigate(from, { replace: true })
       }
     } catch (error) {
       console.error('Google Auth error:', error)
@@ -62,13 +139,6 @@ const Auth = () => {
       setIsLoading(false)
     }
   }
-
-  const features = [
-    { icon: ShoppingBag, text: 'Wide range of daily essentials' },
-    { icon: Truck, text: 'Superfast 30-minute delivery' },
-    { icon: Shield, text: '100% secure payments' },
-    { icon: Gift, text: 'Exclusive cashback & offers' },
-  ]
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -92,16 +162,16 @@ const Auth = () => {
         className="w-full lg:w-1/2 min-h-screen flex flex-col justify-between py-6 px-4 sm:px-8 bg-white dark:bg-[#060608] relative overflow-hidden"
       >
         {/* Glow orbs */}
-        <div className="absolute top-[-10%] right-[-10%] w-72 h-72 bg-ozo-red/5 rounded-full filter blur-3xl opacity-75 pointer-events-none" />
-        <div className="absolute bottom-[-10%] left-[-10%] w-72 h-72 bg-amber-500/5 rounded-full filter blur-3xl opacity-75 pointer-events-none" />
+        <div className={`absolute top-[-10%] right-[-10%] w-72 h-72 ${theme.orbPrimary} rounded-full filter blur-3xl opacity-75 pointer-events-none`} />
+        <div className={`absolute bottom-[-10%] left-[-10%] w-72 h-72 ${theme.orbSecondary} rounded-full filter blur-3xl opacity-75 pointer-events-none`} />
 
         {/* Floating Home Button */}
         <div className="w-full flex justify-start z-50">
           <Link
-            to="/"
-            className="flex items-center gap-2 px-4.5 py-2.5 bg-white/70 dark:bg-black/30 backdrop-blur-md hover:bg-white dark:hover:bg-black/50 border border-gray-200/50 dark:border-white/10 hover:border-ozo-red/35 dark:hover:border-ozo-red/35 text-gray-800 dark:text-gray-200 hover:text-ozo-red dark:hover:text-ozo-red-light rounded-full transition-all duration-300 font-bold text-xs uppercase tracking-wider shadow-sm group"
+            to={theme.homePath}
+            className={`flex items-center gap-2 px-4.5 py-2.5 bg-white/70 dark:bg-black/30 backdrop-blur-md hover:bg-white dark:hover:bg-black/50 border border-gray-200/50 dark:border-white/10 ${theme.accentBorderHover} text-gray-800 dark:text-gray-200 ${theme.accentTextHover} rounded-full transition-all duration-300 font-bold text-xs uppercase tracking-wider shadow-sm group`}
           >
-            <Home size={15} className="group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 text-ozo-red dark:text-ozo-red-light" />
+            <Home size={15} className={`group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 ${theme.accentText}`} />
             <span>Home</span>
           </Link>
         </div>
@@ -117,23 +187,35 @@ const Auth = () => {
           >
             <div className="relative inline-block mb-4">
               {/* Glow effect behind logo */}
-              <div className="absolute inset-0 bg-ozo-red/20 rounded-full blur-2xl opacity-60 scale-75 animate-pulse-slow" />
-              <OzoLogo mode="logo" size="xl" imgClassName="mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300" />
+              <div className={`absolute inset-0 ${theme.logoGlow} rounded-full blur-2xl opacity-60 scale-75 animate-pulse-slow`} />
+              {isSarthi ? (
+                <div className="relative w-24 h-24 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xl shadow-emerald-500/20 border border-emerald-400/30 flex items-center justify-center mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300">
+                  <Stethoscope className="w-11 h-11 text-white" />
+                </div>
+              ) : (
+                <OzoLogo
+                  mode="logo"
+                  size="xl"
+                  verticalMode={theme.verticalMode}
+                  imgClassName="mx-auto transform hover:scale-105 hover:rotate-3 transition-transform duration-300"
+                />
+              )}
             </div>
             <h1 className="text-3xl sm:text-4.5xl font-black text-gray-900 dark:text-white tracking-tight text-center leading-tight">
               Welcome to{' '}
               <span className="inline-flex items-baseline gap-0.5 notranslate" translate="no">
-                <span className="text-gradient drop-shadow-sm">OZO</span>
-                <span 
-                  style={{ fontFamily: "'Dancing Script', cursive" }} 
-                  className="text-yellow-600 dark:text-yellow-400 font-extrabold text-[1em] tracking-wide normal-case translate-y-[-1px] select-none filter drop-shadow-md"
+                <span className={theme.brandFirstClass}>OZO</span>
+                <span
+                  style={{ fontFamily: "'Dancing Script', cursive" }}
+                  className={`${theme.brandScriptClass} font-extrabold text-[1em] tracking-wide normal-case translate-y-[-1px] select-none filter drop-shadow-md`}
                 >
-                  mart
+                  {theme.brandScript}
                 </span>
               </span>
             </h1>
             <p className="text-ozo-gray dark:text-gray-400 mt-3 text-sm sm:text-base font-semibold text-center leading-relaxed">
-              Get fresh produce delivered to your door in <span className="text-ozo-red dark:text-ozo-red-light font-black">30 minutes</span>
+              {theme.taglinePrefix}
+              <span className={`${theme.accentText} font-black`}>{theme.taglineHighlight}</span>
             </p>
           </motion.div>
 
@@ -146,12 +228,12 @@ const Auth = () => {
           >
             <motion.div variants={itemVariants} className="text-center">
               <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">
-                Sign in with your Google account to start shopping
+                {theme.actionPrompt}
               </p>
             </motion.div>
 
             {/* Google Sign In Button */}
-            <motion.div 
+            <motion.div
               variants={itemVariants}
               whileHover={{ scale: 1.015 }}
               whileTap={{ scale: 0.985 }}
@@ -160,11 +242,11 @@ const Auth = () => {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isLoading}
-                className="w-full flex items-center justify-center gap-3 px-3.5 py-3.5 sm:px-6 sm:py-4 border border-gray-200/80 dark:border-white/10 rounded-2xl bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 hover:border-ozo-red/35 dark:hover:border-ozo-red/35 transition-all duration-300 font-bold text-gray-700 dark:text-gray-200 shadow-sm hover:shadow-ozo dark:hover:shadow-ozo/20 disabled:opacity-60 disabled:cursor-not-allowed group"
+                className={`w-full flex items-center justify-center gap-3 px-3.5 py-3.5 sm:px-6 sm:py-4 border border-gray-200/80 dark:border-white/10 rounded-2xl bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 ${theme.accentBorderHover} transition-all duration-300 font-bold text-gray-700 dark:text-gray-200 shadow-sm ${theme.buttonShadow} disabled:opacity-60 disabled:cursor-not-allowed group`}
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-5 h-5 animate-spin text-ozo-red" />
+                    <Loader2 className={`w-5 h-5 animate-spin ${theme.accentText}`} />
                     Connecting...
                   </>
                 ) : (
@@ -196,14 +278,14 @@ const Auth = () => {
             {/* Footer terms */}
             <motion.div variants={itemVariants} className="text-center pt-2">
               <p className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 leading-relaxed px-4">
-                By logging in, you agree to <span className="notranslate" translate="no">OZO</span>'s{' '}
-                <a href="/terms" className="text-ozo-red dark:text-ozo-red-light font-black hover:text-ozo-red-dark dark:hover:text-white transition-colors duration-200">
+                By logging in, you agree to <span className="notranslate" translate="no">{theme.brandName}</span>&apos;s{' '}
+                <Link to="/terms" className={`${theme.accentText} font-black ${theme.accentLinkHover} transition-colors duration-200`}>
                   Terms of Service
-                </a>{' '}
+                </Link>{' '}
                 and{' '}
-                <a href="/privacy" className="text-ozo-red dark:text-ozo-red-light font-black hover:text-ozo-red-dark dark:hover:text-white transition-colors duration-200">
+                <Link to="/privacy" className={`${theme.accentText} font-black ${theme.accentLinkHover} transition-colors duration-200`}>
                   Privacy Policy
-                </a>.
+                </Link>.
               </p>
             </motion.div>
           </motion.div>
@@ -218,27 +300,28 @@ const Auth = () => {
         <motion.div
           initial={{ opacity: 0, x: 50 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex-1 w-full bg-gradient-to-br from-[#FF3B30] via-ozo-red to-ozo-red-dark text-white p-12 flex items-center justify-center relative overflow-hidden"
+          className={`flex-1 w-full bg-gradient-to-br ${theme.heroGradient} text-white p-12 flex items-center justify-center relative overflow-hidden`}
         >
           {/* Animated ambient particles / blurred lights */}
           <div className="absolute top-[10%] right-[10%] w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none animate-float" style={{ animationDuration: '6s' }} />
-          <div className="absolute bottom-[10%] left-[-10%] w-[450px] h-[450px] bg-red-400/20 rounded-full blur-3xl pointer-events-none animate-float" style={{ animationDuration: '8s', animationDelay: '2s' }} />
+          <div className={`absolute bottom-[10%] left-[-10%] w-[450px] h-[450px] ${theme.heroOrbSecondary} rounded-full blur-3xl pointer-events-none animate-float`} style={{ animationDuration: '8s', animationDelay: '2s' }} />
           <div className="absolute top-1/2 left-1/3 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none animate-pulse-slow" />
-          
+
           {/* Decorative Grid Line Mask */}
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:30px_30px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
 
           <div className="max-w-md relative z-10">
             <h2 className="text-4xl font-black mb-6 leading-tight tracking-tight drop-shadow-md">
-              Fresh produce, delivered in <span className="text-yellow-350 drop-shadow-[0_2px_10px_rgba(253,224,71,0.2)]">minutes.</span>
+              {theme.heroTitlePrefix}
+              <span className={theme.heroHighlightClass}>{theme.heroTitleHighlight}</span>
             </h2>
             <p className="text-lg mb-10 text-white/90 font-semibold leading-relaxed">
-              Experience the future of fresh delivery. Get fresh fruits, vegetables, and Mithila specialties delivered lightning-fast.
+              {theme.heroSubtitle}
             </p>
 
             {/* Features List */}
             <div className="space-y-5">
-              {features.map((feature, index) => {
+              {theme.features.map((feature, index) => {
                 const Icon = feature.icon
                 return (
                   <motion.div

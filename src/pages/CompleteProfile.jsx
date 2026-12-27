@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Phone, Loader2, LogOut, CheckCircle } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { supabase, authHelpers } from '../lib/supabase'
+import { isSarthiHost } from '../config/brandConfig'
 import toast from 'react-hot-toast'
 
 const CompleteProfile = () => {
@@ -15,6 +16,11 @@ const CompleteProfile = () => {
   const location = useLocation()
 
   const from = location.state?.from?.pathname || '/'
+  const isSarthi =
+    isSarthiHost() ||
+    from.startsWith('/care') ||
+    from.startsWith('/doctors') ||
+    from.startsWith('/services')
 
   // Auto-redirect if DB or store confirms valid phone number exists
   useEffect(() => {
@@ -104,14 +110,18 @@ const CompleteProfile = () => {
       >
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-red-50 dark:bg-ozo-red/10 text-ozo-red rounded-2xl mb-4">
+          <div className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 ${isSarthi ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-50 dark:bg-ozo-red/10 text-ozo-red'}`}>
             <Phone className="w-8 h-8" />
           </div>
           <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
-            Complete Your <span className="text-gradient">Profile.</span>
+            Complete Your{' '}
+            <span className={isSarthi ? 'text-emerald-600 dark:text-emerald-400' : 'text-gradient'}>Profile.</span>
           </h2>
           <p className="text-sm text-ozo-gray dark:text-gray-400 mt-2">
-            Just one last step, <span className="font-bold text-gray-900 dark:text-white">{profile?.full_name || 'User'}</span>! We need your phone number to coordinate delivery.
+            Just one last step, <span className="font-bold text-gray-900 dark:text-white">{profile?.full_name || 'User'}</span>!{' '}
+            {isSarthi
+              ? 'We need your phone number for OPD queue tokens & consultation updates.'
+              : 'We need your phone number to coordinate delivery.'}
           </p>
         </div>
 
@@ -134,7 +144,9 @@ const CompleteProfile = () => {
                 className={`w-full pl-14 pr-4 py-4 rounded-2xl border ${
                   error
                     ? 'border-red-500 focus:ring-red-500'
-                    : 'border-gray-200 dark:border-white/10 focus:ring-ozo-red'
+                    : isSarthi
+                      ? 'border-gray-200 dark:border-white/10 focus:ring-emerald-500'
+                      : 'border-gray-200 dark:border-white/10 focus:ring-ozo-red'
                 } bg-white dark:bg-white/5 text-gray-900 dark:text-white font-semibold text-lg focus:outline-none focus:ring-2 focus:border-transparent transition-all`}
                 autoFocus
               />
@@ -150,11 +162,11 @@ const CompleteProfile = () => {
           <div className="bg-gray-50 dark:bg-white/5 rounded-2xl p-4 space-y-3">
             <div className="flex gap-2 text-xs text-gray-600 dark:text-gray-400 font-medium">
               <CheckCircle className="w-4 h-4 text-ozo-green shrink-0" />
-              <span>Used by riders to reach your location</span>
+              <span>{isSarthi ? 'Used to issue instant OPD queue tokens & booking alerts' : 'Used by riders to reach your location'}</span>
             </div>
             <div className="flex gap-2 text-xs text-gray-600 dark:text-gray-400 font-medium">
               <CheckCircle className="w-4 h-4 text-ozo-green shrink-0" />
-              <span>Receive delivery updates via SMS & WhatsApp</span>
+              <span>{isSarthi ? 'Receive prescription & appointment updates via SMS & WhatsApp' : 'Receive delivery updates via SMS & WhatsApp'}</span>
             </div>
           </div>
 
@@ -162,7 +174,11 @@ const CompleteProfile = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full btn btn-primary py-4 flex items-center justify-center gap-2 rounded-2xl text-lg"
+            className={`w-full py-4 flex items-center justify-center gap-2 rounded-2xl text-lg font-bold transition-all ${
+              isSarthi
+                ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm disabled:opacity-60'
+                : 'btn btn-primary'
+            }`}
           >
             {isLoading ? (
               <>
