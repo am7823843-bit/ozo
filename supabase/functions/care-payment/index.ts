@@ -104,6 +104,20 @@ interface GatewayEnv {
   rzpKeySecret?: string
 }
 
+function formatGatewayError(gatewayName: string, rawText: string): string {
+  try {
+    const parsed = JSON.parse(rawText)
+    const msg = parsed?.error?.description || parsed?.message || parsed?.error || ''
+    if (String(msg).toLowerCase().includes('transactions are not enabled')) {
+      return `${gatewayName} live transactions are not enabled on the merchant account yet. Please activate PG in ${gatewayName} Dashboard or switch gateway in Admin.`
+    }
+    if (msg) return `${gatewayName}: ${msg}`
+  } catch {
+    // Non-JSON upstream error
+  }
+  return `${gatewayName} error: ${rawText}`
+}
+
 async function createGatewayOrder(params: {
   gateway: string
   orderId: string
@@ -139,7 +153,7 @@ async function createGatewayOrder(params: {
     if (!cfRes.ok) {
       const errText = await cfRes.text()
       console.error('[CarePayment] Cashfree create order error:', cfRes.status, 'mode:', env.cfMode, errText)
-      return { ok: false, status: 400, error: `Cashfree error: ${errText}` }
+      return { ok: false, status: 400, error: formatGatewayError('Cashfree', errText) }
     }
     const cfOrder = await cfRes.json()
     return {
@@ -177,7 +191,7 @@ async function createGatewayOrder(params: {
     if (!rzpRes.ok) {
       const errText = await rzpRes.text()
       console.error('[CarePayment] Razorpay create order error:', rzpRes.status, errText)
-      return { ok: false, status: 400, error: `Razorpay error: ${errText}` }
+      return { ok: false, status: 400, error: formatGatewayError('Razorpay', errText) }
     }
     const rzpOrder = await rzpRes.json()
     return {
@@ -232,7 +246,7 @@ async function verifyGatewayOrder(params: {
     if (!cfStatusRes.ok) {
       const errText = await cfStatusRes.text()
       console.error('[CarePayment] Cashfree verify order error:', cfStatusRes.status, 'mode:', env.cfMode, errText)
-      return { ok: false, status: 400, error: `Cashfree verify error: ${errText}` }
+      return { ok: false, status: 400, error: formatGatewayError('Cashfree', errText) }
     }
 
     const cfOrderData = await cfStatusRes.json()
