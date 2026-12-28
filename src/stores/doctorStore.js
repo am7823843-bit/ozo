@@ -2,19 +2,9 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { getTodayISTDate } from '../utils/doctorSchedule'
 import { normalizeReceptionConfig, hasActiveReceptionSubscription } from '../utils/receptionSubscription'
+import { loadCashfreeSdk } from '../utils/loadCashfree'
+import { loadRazorpaySdk } from '../utils/loadRazorpay'
 import toast from 'react-hot-toast'
-
-function loadPaymentScript(src, globalKey) {
-  return new Promise((resolve, reject) => {
-    if (window[globalKey]) return resolve(true)
-    const script = document.createElement('script')
-    script.src = src
-    script.async = true
-    script.onload = () => resolve(true)
-    script.onerror = () => reject(new Error(`Failed to load ${globalKey} SDK`))
-    document.body.appendChild(script)
-  })
-}
 
 async function notifyPatientPush({ userId, title, message, url = '/care/my-appointments' }) {
   if (!userId) return
@@ -597,7 +587,7 @@ export const useDoctorStore = create((set, get) => ({
       }
 
       if (orderData.gateway === 'cashfree') {
-        await loadPaymentScript('https://sdk.cashfree.com/js/v3/cashfree.js', 'Cashfree')
+        await loadCashfreeSdk()
         const cashfree = window.Cashfree({ mode: orderData.cf_mode || 'sandbox' })
         const cfResult = await cashfree.checkout({
           paymentSessionId: orderData.payment_session_id,
@@ -632,7 +622,7 @@ export const useDoctorStore = create((set, get) => ({
       }
 
       if (orderData.gateway === 'razorpay') {
-        await loadPaymentScript('https://checkout.razorpay.com/v1/checkout.js', 'Razorpay')
+        await loadRazorpaySdk()
         return await new Promise((resolve) => {
           const rzp = new window.Razorpay({
             key: orderData.key_id,

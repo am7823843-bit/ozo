@@ -6,6 +6,9 @@
 let razorpayLoadPromise = null
 let preconnected = false
 
+const RAZORPAY_SDK_URL = 'https://checkout.razorpay.com/v1/checkout.js'
+const SDK_LOAD_TIMEOUT_MS = 12000
+
 export const preconnectRazorpay = () => {
   if (typeof document === 'undefined' || preconnected) return
   preconnected = true
@@ -20,7 +23,6 @@ export const preconnectRazorpay = () => {
     const link = document.createElement('link')
     link.rel = 'preconnect'
     link.href = href
-    link.crossOrigin = 'anonymous'
     document.head.appendChild(link)
   })
 }
@@ -35,25 +37,71 @@ export const loadRazorpaySdk = () => {
   razorpayLoadPromise = new Promise((resolve, reject) => {
     const existing = document.querySelector('script[src*="checkout.razorpay.com"]')
     if (existing) {
-      if (window.Razorpay) return resolve(window.Razorpay)
-      existing.addEventListener('load', () => resolve(window.Razorpay))
-      existing.addEventListener('error', () => {
-        razorpayLoadPromise = null
-        reject(new Error('Failed to load Razorpay SDK'))
-      })
-      return
+      if (existing.dataset.rzpStatus === 'error' || existing.dataset.rzpStatus !== 'loading') {
+        existing.remove()
+      } else {
+        const timeoutId = setTimeout(() => {
+          razorpayLoadPromise = null
+          existing.dataset.rzpStatus = 'error'
+          existing.remove()
+          reject(new Error('Razorpay SDK load timed out. Please try again.'))
+        }, SDK_LOAD_TIMEOUT_MS)
+
+        existing.addEventListener('load', () => {
+          clearTimeout(timeoutId)
+          if (window.Razorpay) {
+            resolve(window.Razorpay)
+          } else {
+            razorpayLoadPromise = null
+            existing.remove()
+            reject(new Error('Razorpay SDK loaded without Razorpay global'))
+          }
+        }, { once: true })
+
+        existing.addEventListener('error', () => {
+          clearTimeout(timeoutId)
+          razorpayLoadPromise = null
+          existing.dataset.rzpStatus = 'error'
+          existing.remove()
+          reject(new Error('Failed to load Razorpay SDK'))
+        }, { once: true })
+        return
+      }
     }
 
     const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.src = RAZORPAY_SDK_URL
     script.async = true
-    script.onload = () => {
-      resolve(window.Razorpay)
-    }
-    script.onerror = () => {
+    script.dataset.rzpStatus = 'loading'
+
+    const timeoutId = setTimeout(() => {
       razorpayLoadPromise = null
+      script.dataset.rzpStatus = 'error'
+      script.remove()
+      reject(new Error('Razorpay SDK load timed out. Please check your connection and try again.'))
+    }, SDK_LOAD_TIMEOUT_MS)
+
+    script.onload = () => {
+      clearTimeout(timeoutId)
+      if (window.Razorpay) {
+        script.dataset.rzpStatus = 'loaded'
+        resolve(window.Razorpay)
+      } else {
+        razorpayLoadPromise = null
+        script.dataset.rzpStatus = 'error'
+        script.remove()
+        reject(new Error('Razorpay SDK initialized unsuccessfully'))
+      }
+    }
+
+    script.onerror = () => {
+      clearTimeout(timeoutId)
+      razorpayLoadPromise = null
+      script.dataset.rzpStatus = 'error'
+      script.remove()
       reject(new Error('Failed to load Razorpay SDK'))
     }
+
     document.head.appendChild(script)
   })
 

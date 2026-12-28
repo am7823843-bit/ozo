@@ -50,6 +50,27 @@ async function verifyRazorpaySignature(
   }
 }
 
+function sanitizePhone(phone?: string | null): string {
+  const digits = String(phone || '').replace(/\D/g, '')
+  if (digits.length >= 10) return digits.slice(-10)
+  return '9999999999'
+}
+
+const ALLOWED_RETURN_ORIGINS = new Set([
+  'https://www.ozosarthi.online',
+  'https://ozosarthi.online',
+  'https://www.ozomart.store',
+  'https://ozomart.store',
+])
+
+function resolveReturnOrigin(req: Request, fallback = 'https://www.ozosarthi.online'): string {
+  const origin = (req.headers.get('origin') || '').trim().replace(/\/+$/, '')
+  if (ALLOWED_RETURN_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+    return origin
+  }
+  return fallback
+}
+
 function resolveExpectedDoctorFee(apt: any, doc: any): number {
   const mode = apt.consultation_type || apt.consultation_mode || 'clinic_visit'
   if (mode === 'teleconsult') {
@@ -108,8 +129,8 @@ async function createGatewayOrder(params: {
         order_currency: 'INR',
         customer_details: {
           customer_id: customer.id,
-          customer_phone: customer.phone || '9999999999',
-          customer_name: customer.name || 'OzoCare User',
+          customer_phone: sanitizePhone(customer.phone),
+          customer_name: (customer.name || 'OzoCare User').slice(0, 100),
           customer_email: customer.email || 'care@ozomart.store'
         },
         order_meta: { return_url: returnUrl }
@@ -117,6 +138,7 @@ async function createGatewayOrder(params: {
     })
     if (!cfRes.ok) {
       const errText = await cfRes.text()
+      console.error('[CarePayment] Cashfree create order error:', cfRes.status, 'mode:', env.cfMode, errText)
       return { ok: false, status: 400, error: `Cashfree error: ${errText}` }
     }
     const cfOrder = await cfRes.json()
@@ -154,6 +176,7 @@ async function createGatewayOrder(params: {
     })
     if (!rzpRes.ok) {
       const errText = await rzpRes.text()
+      console.error('[CarePayment] Razorpay create order error:', rzpRes.status, errText)
       return { ok: false, status: 400, error: `Razorpay error: ${errText}` }
     }
     const rzpOrder = await rzpRes.json()
@@ -208,6 +231,7 @@ async function verifyGatewayOrder(params: {
     })
     if (!cfStatusRes.ok) {
       const errText = await cfStatusRes.text()
+      console.error('[CarePayment] Cashfree verify order error:', cfStatusRes.status, 'mode:', env.cfMode, errText)
       return { ok: false, status: 400, error: `Cashfree verify error: ${errText}` }
     }
 
@@ -323,12 +347,15 @@ Deno.serve(async (req: Request) => {
     }
 
     const isAppointmentOrder = action === 'create_care_payment_order' && Boolean(appointmentId)
+    const isAppointmentAndOrder = action === 'create_appointment_and_order'
     const isAppointmentVerify = action === 'verify_care_payment' && Boolean(appointmentId)
+    const appointmentPayload = body.appointmentPayload || {}
 
     const [
       { data: { user }, error: userError },
       { data: settingsRows },
       aptResult,
+      docForComboResult,
       rateLimitResult
     ] = await Promise.all([
       supabaseClient.auth.getUser(),
@@ -345,7 +372,14 @@ Deno.serve(async (req: Request) => {
             .eq('id', appointmentId)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
-      isAppointmentOrder
+      (isAppointmentAndOrder && appointmentPayload?.doctor_id)
+        ? supabaseAdmin
+            .from('care_doctors')
+            .select('*')
+            .eq('id', appointmentPayload.doctor_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      (isAppointmentOrder || isAppointmentAndOrder)
         ? supabaseClient.rpc('check_db_rate_limit', {
             p_action: 'create_care_payment_order',
             p_max_requests: 15,
@@ -361,9 +395,17 @@ Deno.serve(async (req: Request) => {
 
     const cfAppId = Deno.env.get('CASHFREE_APP_ID')
     const cfSecretKey = Deno.env.get('CASHFREE_SECRET_KEY')
-    const cfMode = Deno.env.get('CASHFREE_MODE') || 'sandbox'
+    const rawCfMode = (Deno.env.get('CASHFREE_MODE') || '').trim().toLowerCase()
+    const looksProdKey = Boolean(cfSecretKey?.startsWith('cfsk_ma_prod_'))
+    const looksTestKey = Boolean(cfAppId?.toUpperCase().startsWith('TEST') || cfSecretKey?.startsWith('cfsk_ma_test_'))
+    const cfMode = looksProdKey
+      ? 'production'
+      : looksTestKey
+        ? 'sandbox'
+        : (rawCfMode === 'production' ? 'production' : 'sandbox')
     const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID')
     const rzpKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET')
+    const returnOrigin = resolveReturnOrigin(req, 'https://www.ozosarthi.online')
 
     const env: GatewayEnv = {
       cfAppId,
@@ -480,7 +522,7 @@ Deno.serve(async (req: Request) => {
           name: doctor.full_name || 'OzoCare Doctor',
           email: doctor.email || user.email || 'care@ozomart.store'
         },
-        returnUrl: `https://ozomart.store/doctor?sub_cf_order=${newCfOrderId}&sub_id=${subRow.id}`,
+        returnUrl: `${resolveReturnOrigin(req, 'https://ozomart.store')}/doctor?sub_cf_order=${newCfOrderId}&sub_id=${subRow.id}&order_id={order_id}`,
         notes: {
           type: 'reception_desk_subscription',
           subscription_id: subRow.id,
@@ -600,6 +642,122 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    // ── ACTION: create_appointment_and_order (Single-Trip Fast Checkout) ──
+    if (action === 'create_appointment_and_order') {
+      const { error: limitError } = rateLimitResult
+      if (limitError) {
+        const msg = String(limitError.message || '')
+        if (msg.toLowerCase().includes('rate limit')) {
+          return jsonRes({ success: false, error: 'Too many payment attempts. Please wait a couple of minutes and try again.' }, 429)
+        }
+        console.warn('[CarePayment] Order rate limit warning:', msg)
+      }
+
+      if (!carePaymentConfig.online_payment_enabled) {
+        return jsonRes({ success: false, error: 'OzoCare online payments are currently turned OFF in Care Payouts settings' }, 400)
+      }
+
+      const resolvedGateway = gateway || (carePaymentConfig.cashfree_enabled ? 'cashfree' : (carePaymentConfig.razorpay_enabled ? 'razorpay' : ''))
+      if (!resolvedGateway) {
+        return jsonRes({ success: false, error: 'No online payment gateway is enabled for OzoCare' }, 400)
+      }
+      if (resolvedGateway === 'cashfree' && !carePaymentConfig.cashfree_enabled) {
+        return jsonRes({ success: false, error: 'Cashfree gateway is disabled for OzoCare' }, 400)
+      }
+      if (resolvedGateway === 'razorpay' && !carePaymentConfig.razorpay_enabled) {
+        return jsonRes({ success: false, error: 'Razorpay gateway is disabled for OzoCare' }, 400)
+      }
+
+      const { data: doc, error: docErr } = docForComboResult
+      if (docErr || !doc) {
+        return jsonRes({ success: false, error: 'Doctor record not found' }, 404)
+      }
+
+      const expectedAmount = Math.round(
+        resolveExpectedDoctorFee({ consultation_type: appointmentPayload.consultation_type }, doc) * 100
+      ) / 100
+      if (expectedAmount <= 0) {
+        return jsonRes({ success: false, error: 'Consultation fee must be greater than zero for online payment' }, 400)
+      }
+
+      const appointmentNumber = `CARE-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 90)}`
+      const meetingRoomId = `care-room-${appointmentNumber.toLowerCase()}`
+      const rpcPayload = {
+        ...appointmentPayload,
+        patient_user_id: user.id,
+        slot_time: appointmentPayload.time_slot || appointmentPayload.slot_time,
+        time_slot: appointmentPayload.time_slot || appointmentPayload.slot_time,
+        consultation_mode: appointmentPayload.consultation_type || appointmentPayload.consultation_mode || 'clinic_visit',
+        consultation_type: appointmentPayload.consultation_type || appointmentPayload.consultation_mode || 'clinic_visit',
+        fee_amount: expectedAmount,
+        consultation_fee: expectedAmount,
+        symptoms_description: appointmentPayload.symptoms || appointmentPayload.symptoms_description || 'General Health Consultation',
+        symptoms: appointmentPayload.symptoms || appointmentPayload.symptoms_description || 'General Health Consultation',
+        payment_method: resolvedGateway,
+        appointment_number: appointmentNumber,
+        meeting_room_id: meetingRoomId,
+        attachments: appointmentPayload.attachments || []
+      }
+
+      const { data: apt, error: rpcErr } = await supabaseClient.rpc('create_care_appointment', {
+        p_payload: rpcPayload
+      })
+
+      if (rpcErr || !apt) {
+        console.error('[CarePayment] create_care_appointment RPC error:', rpcErr?.message)
+        return jsonRes({ success: false, error: rpcErr?.message || 'Could not reserve appointment slot' }, 400)
+      }
+
+      const newCfOrderId = `CARE_CF_${apt.id.substring(0, 8)}_${Date.now()}`
+      const orderRes = await createGatewayOrder({
+        gateway: resolvedGateway,
+        orderId: newCfOrderId,
+        amount: expectedAmount,
+        receipt: apt.appointment_number || `CARE-${apt.id.substring(0, 8)}`,
+        customer: {
+          id: user.id,
+          phone: apt.patient_phone || appointmentPayload.patient_phone || '9999999999',
+          name: apt.patient_name || appointmentPayload.patient_name || 'OzoCare Patient',
+          email: user.email || 'care@ozomart.store'
+        },
+        returnUrl: `${returnOrigin}/care/my-appointments?cf_order_id=${newCfOrderId}&order_id={order_id}`,
+        notes: {
+          appointment_id: apt.id,
+          doctor_id: apt.doctor_id
+        },
+        env
+      })
+
+      if (!orderRes.ok) {
+        await supabaseAdmin
+          .from('care_appointments')
+          .update({ status: 'cancelled' })
+          .eq('id', apt.id)
+        return jsonRes({ success: false, error: orderRes.error }, orderRes.status || 400)
+      }
+
+      await supabaseAdmin
+        .from('care_appointments')
+        .update({
+          payment_method: resolvedGateway,
+          payment_gateway: resolvedGateway,
+          payment_order_id: orderRes.paymentOrderId,
+          patient_user_id: user.id
+        })
+        .eq('id', apt.id)
+
+      return jsonRes({
+        success: true,
+        appointment: {
+          ...apt,
+          payment_method: resolvedGateway,
+          payment_gateway: resolvedGateway,
+          payment_order_id: orderRes.paymentOrderId
+        },
+        ...(orderRes.clientPayload || {})
+      })
+    }
+
     // ── APPOINTMENT ACTIONS REQUIRE appointmentId ─────────────────────
     if (!appointmentId) {
       return jsonRes({ success: false, verified: false, error: 'appointmentId is required' }, 400)
@@ -667,7 +825,7 @@ Deno.serve(async (req: Request) => {
           name: apt.patient_name || 'OzoCare Patient',
           email: user.email || 'care@ozomart.store'
         },
-        returnUrl: `https://ozomart.store/care/my-appointments?cf_order_id=${newCfOrderId}`,
+        returnUrl: `${returnOrigin}/care/my-appointments?cf_order_id=${newCfOrderId}&order_id={order_id}`,
         notes: {
           appointment_id: apt.id,
           doctor_id: apt.doctor_id

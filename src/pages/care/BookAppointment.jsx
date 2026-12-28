@@ -32,7 +32,7 @@ import SEO from '../../components/SEO'
 import { useAuthStore } from '../../stores/authStore'
 import { useLocationStore } from '../../stores/locationStore'
 import { supabase } from '../../lib/supabase'
-import { loadCashfreeSdk } from '../../utils/loadCashfree'
+import { loadCashfreeSdk, preconnectCashfree } from '../../utils/loadCashfree'
 import { loadRazorpaySdk, preconnectRazorpay } from '../../utils/loadRazorpay'
 import {
   buildSessionsForDoctor,
@@ -295,18 +295,30 @@ export default function BookAppointment() {
       preconnectRazorpay()
       loadRazorpaySdk().catch(() => {})
     } else if (onlineGateway === 'cashfree') {
+      preconnectCashfree()
       loadCashfreeSdk().catch(() => {})
     }
   }, [onlineGateway])
 
-  // Silently warm up care-payment Edge Function once the patient reaches Step 3 or 4
+  // Silently warm up care-payment Edge Function once the patient reaches Step 2+
   useEffect(() => {
-    if (!onlineGateway || currentStep < 3 || edgeWarmupSentRef.current) return
+    if (!onlineGateway || currentStep < 2 || edgeWarmupSentRef.current) return
     edgeWarmupSentRef.current = true
     supabase.functions.invoke('care-payment', {
       body: { action: 'warmup' }
     }).catch(() => {})
   }, [onlineGateway, currentStep])
+
+  const extractInvokeError = async (err, data, fallback) => {
+    if (data?.error) return data.error
+    try {
+      if (err?.context && typeof err.context.json === 'function') {
+        const parsed = await err.context.json()
+        if (parsed?.error) return parsed.error
+      }
+    } catch {}
+    return err?.message || fallback
+  }
 
   const validatePatientStep = () => {
     if (!patientName.trim()) {
@@ -390,10 +402,7 @@ export default function BookAppointment() {
     }
 
     setIsSubmitting(true)
-    setCheckoutStage('reserving')
-    const sdkPromise = useOnline
-      ? (onlineGateway === 'razorpay' ? loadRazorpaySdk() : loadCashfreeSdk())
-      : Promise.resolve(null)
+    setCheckoutStage(useOnline ? 'order' : 'reserving')
 
     const bookingPayload = {
       doctor_id: doctor.id,
@@ -413,38 +422,39 @@ export default function BookAppointment() {
       payment_method: useOnline ? onlineGateway : 'pay_at_clinic'
     }
 
-    const apt = await bookAppointment(bookingPayload)
-    if (!apt) {
-      setIsSubmitting(false)
-      setCheckoutStage('')
-      return
-    }
-
     if (!useOnline) {
+      const apt = await bookAppointment(bookingPayload)
       setIsSubmitting(false)
       setCheckoutStage('')
-      setConfirmedBooking(apt)
+      if (apt) setConfirmedBooking(apt)
       return
     }
 
-    // Online Payment Flow (server-side verified via care-payment Edge Function)
+    // Online Payment Flow (single-trip slot reservation + gateway order via care-payment Edge Function)
+    let createdApt = null
     try {
-      setCheckoutStage('order')
+      const sdkPromise = onlineGateway === 'razorpay' ? loadRazorpaySdk() : loadCashfreeSdk()
       const [{ data: orderData, error: orderErr }] = await Promise.all([
         supabase.functions.invoke('care-payment', {
           body: {
-            action: 'create_care_payment_order',
-            appointmentId: apt.id,
-            gateway: onlineGateway
+            action: 'create_appointment_and_order',
+            gateway: onlineGateway,
+            appointmentPayload: bookingPayload
           }
         }),
         sdkPromise
       ])
 
-      if (orderErr || !orderData?.success) {
-        await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
-        throw new Error(orderErr?.message || orderData?.error || 'Could not initialize online payment')
+      if (orderErr || !orderData?.success || !orderData?.appointment) {
+        const errMsg = await extractInvokeError(orderErr, orderData, 'Could not initialize online payment')
+        if (orderData?.appointment?.id) {
+          await cancelAppointment(orderData.appointment.id, bookingPayload.patient_phone, { silent: true })
+        }
+        throw new Error(errMsg)
       }
+
+      const apt = orderData.appointment
+      createdApt = apt
 
       if (onlineGateway === 'cashfree') {
         if (!window.Cashfree) throw new Error('Cashfree SDK failed to load')
@@ -476,8 +486,9 @@ export default function BookAppointment() {
         })
 
         if (vErr || !vData?.verified) {
+          const errMsg = await extractInvokeError(vErr, vData, 'Payment verification failed')
           await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
-          throw new Error(vErr?.message || vData?.error || 'Payment verification failed')
+          throw new Error(errMsg)
         }
 
         toast.success(`Payment verified & Token #${apt.token_number} confirmed!`)
@@ -515,8 +526,9 @@ export default function BookAppointment() {
                 }
               })
               if (vErr || !vData?.verified) {
+                const errMsg = await extractInvokeError(vErr, vData, 'Payment verification failed')
                 await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
-                toast.error(vErr?.message || vData?.error || 'Payment verification failed')
+                toast.error(errMsg)
                 setIsSubmitting(false)
                 setCheckoutStage('')
                 return
@@ -543,7 +555,9 @@ export default function BookAppointment() {
         rzp.open()
       }
     } catch (err) {
-      await cancelAppointment(apt.id, bookingPayload.patient_phone, { silent: true })
+      if (createdApt?.id) {
+        await cancelAppointment(createdApt.id, bookingPayload.patient_phone, { silent: true })
+      }
       toast.error(err.message || 'Online payment failed')
       setIsSubmitting(false)
       setCheckoutStage('')
