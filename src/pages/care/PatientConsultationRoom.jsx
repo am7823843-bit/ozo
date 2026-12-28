@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useWebRTC } from '../../hooks/useWebRTC'
 import { supabase } from '../../lib/supabase'
 import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
+import { isOnlinePaymentPending } from '../../utils/careAppointmentUtils'
 import SEO from '../../components/SEO'
 import toast from 'react-hot-toast'
 
@@ -90,6 +91,9 @@ export default function PatientConsultationRoom() {
   }, [appointment?.id])
 
   const roomId = appointment?.meeting_room_id || `care-room-${appointment?.appointment_number?.toLowerCase() || appointment?.id}`
+  const paymentPending = isOnlinePaymentPending(appointment)
+  const isCancelledApt = ['cancelled', 'canceled'].includes(String(appointment?.status || '').toLowerCase())
+  const canEnterRoom = Boolean(appointment) && !paymentPending && !isCancelledApt
 
   const {
     localStream,
@@ -103,7 +107,7 @@ export default function PatientConsultationRoom() {
     toggleVideo,
     endCall
   } = useWebRTC({
-    roomId: appointment ? roomId : null,
+    roomId: canEnterRoom ? roomId : null,
     isInitiator: false, // Patient receives the offer and responds with answer
     userName: appointment?.patient_name || 'Patient'
   })
@@ -139,6 +143,36 @@ export default function PatientConsultationRoom() {
         <Link to="/care/my-appointments" className="mt-4 px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold">
           Back to My Appointments
         </Link>
+      </div>
+    )
+  }
+
+  if (paymentPending || isCancelledApt) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-white font-sans text-center">
+        <AlertCircle className="w-12 h-12 text-amber-400 mb-3" />
+        <h2 className="text-lg font-bold">
+          {isCancelledApt ? 'Appointment Cancelled' : 'Payment Required to Join Video'}
+        </h2>
+        <p className="text-xs text-slate-400 mt-1.5 max-w-sm leading-relaxed">
+          {isCancelledApt
+            ? 'This consultation has been cancelled and the video room is closed.'
+            : 'Online payment for this consultation is still pending. Complete payment first to unlock your confirmed token and video room.'}
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <Link
+            to={`/care/appointments/${appointment.id}`}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold transition-colors"
+          >
+            View Appointment Details
+          </Link>
+          <Link
+            to="/care/my-appointments"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold transition-colors"
+          >
+            Back to My Appointments
+          </Link>
+        </div>
       </div>
     )
   }

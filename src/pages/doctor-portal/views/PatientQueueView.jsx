@@ -20,6 +20,7 @@ import {
 import { getTodayISTDate } from '../../../utils/doctorSchedule'
 import { getRecordingPlaybackUrl } from '../../../utils/careVault'
 import { formatINR, roundMoney, calcCommissionSplit } from '../../../utils/careFormatters'
+import { isOnlinePaymentPending } from '../../../utils/careAppointmentUtils'
 import toast from 'react-hot-toast'
 
 export default function PatientQueueView({
@@ -251,6 +252,7 @@ export default function PatientQueueView({
             const linkedRx = Array.isArray(apt.care_prescriptions) ? apt.care_prescriptions[0] : null
             const isOnlinePaid = apt.payment_status === 'paid'
             const isCollectedCash = apt.payment_status === 'collected_at_clinic'
+            const paymentPending = isOnlinePaymentPending(apt)
 
             return (
               <div
@@ -351,7 +353,13 @@ export default function PatientQueueView({
                     </button>
                   )}
 
-                  {isTeleconsult && (apt.status === 'booked' || apt.status === 'in_consultation') && (
+                  {paymentPending && (apt.status === 'booked' || apt.status === 'in_consultation') && (
+                    <span className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/25 text-xs font-bold">
+                      Awaiting Patient Payment
+                    </span>
+                  )}
+
+                  {isTeleconsult && !paymentPending && (apt.status === 'booked' || apt.status === 'in_consultation') && (
                     <button
                       type="button"
                       onClick={() => onStartTeleconsult(apt)}
@@ -361,7 +369,7 @@ export default function PatientQueueView({
                     </button>
                   )}
 
-                  {!isTeleconsult && apt.status === 'booked' && (
+                  {!isTeleconsult && !paymentPending && apt.status === 'booked' && (
                     <button
                       type="button"
                       onClick={() => onUpdateStatus(apt.id, 'in_consultation')}
@@ -371,7 +379,7 @@ export default function PatientQueueView({
                     </button>
                   )}
 
-                  {(apt.status === 'in_consultation' || (!isTeleconsult && apt.status === 'booked')) && (
+                  {!paymentPending && (apt.status === 'in_consultation' || (!isTeleconsult && apt.status === 'booked')) && (
                     <button
                       type="button"
                       onClick={() => onOpenRxModal(apt)}

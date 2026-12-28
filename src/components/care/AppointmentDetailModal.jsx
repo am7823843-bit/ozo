@@ -11,7 +11,7 @@ import { CARE_MEDICINES_ENABLED } from '../../config/careConfig'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import toast from 'react-hot-toast'
-import { isAppointmentOver } from '../../utils/careAppointmentUtils'
+import { isAppointmentOver, canJoinAppointmentVideo } from '../../utils/careAppointmentUtils'
 
 const ISSUE_CATEGORIES = [
   { id: 'doctor_unavailable', label: "Doctor didn't join video consultation" },
@@ -47,6 +47,7 @@ export default function AppointmentDetailModal({
   const attachments = Array.isArray(appointment.attachments) ? appointment.attachments : []
   const isVideoConsult = appointment.consultation_type === 'teleconsult' || appointment.consultation_mode === 'teleconsult'
   const isOver = isAppointmentOver(appointment)
+  const canJoinVideo = canJoinAppointmentVideo(appointment)
 
   const handleCreateSupportTicket = async (e) => {
     e.preventDefault()
@@ -296,7 +297,7 @@ Details: ${issueDetails.trim()}`
               )}
 
               {/* Live Video Action (If eligible) */}
-              {isVideoConsult && (appointment.status === 'booked' || appointment.status === 'in_consultation') && !isOver && (
+              {canJoinVideo && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-600/10 to-teal-600/10 border border-emerald-500/30 flex items-center justify-between gap-3">
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white block text-xs">Video Teleconsultation Room Ready</span>

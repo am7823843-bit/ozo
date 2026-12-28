@@ -45,6 +45,7 @@ import {
   isInClinicAllowedForDoctor,
   shouldShowPublicClinicAddress
 } from '../../utils/receptionSubscription'
+import { canJoinAppointmentVideo } from '../../utils/careAppointmentUtils'
 import toast from 'react-hot-toast'
 
 const RazorpayMark = ({ className = 'w-4 h-4' }) => (
@@ -1556,7 +1557,7 @@ export default function BookAppointment() {
             </div>
 
             <div className="mt-6 flex flex-col gap-2 font-display">
-              {confirmedBooking.consultation_type === 'teleconsult' && (
+              {canJoinAppointmentVideo(confirmedBooking) && (
                 <button
                   onClick={() => navigate(`/care/room/${confirmedBooking.id}`)}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2"

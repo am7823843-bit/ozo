@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/authStore'
 import toast from 'react-hot-toast'
 import {
   isAppointmentOver,
+  isOnlinePaymentPending,
+  canJoinAppointmentVideo,
   formatDoctorName,
   formatPaymentLabel
 } from '../../utils/careAppointmentUtils'
@@ -80,6 +82,14 @@ export default function MyAppointments() {
 
     switch (status) {
       case 'booked':
+        if (apt && isOnlinePaymentPending(apt)) {
+          return (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+              <Clock className="w-3 h-3 shrink-0" />
+              <span>Payment Pending</span>
+            </span>
+          )
+        }
         return (
           <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
             <Clock className="w-3 h-3 shrink-0" />
@@ -213,7 +223,8 @@ export default function MyAppointments() {
               const rx = Array.isArray(apt.care_prescriptions) ? apt.care_prescriptions[0] : apt.care_prescriptions
               const isVideoConsult = apt.consultation_type === 'teleconsult' || apt.consultation_mode === 'teleconsult'
               const isPaidOnline = String(apt.payment_status || '').toLowerCase() === 'paid' || String(apt.payment_status || '').toLowerCase() === 'captured'
-              const canJoinVideo = isVideoConsult && (apt.status === 'booked' || apt.status === 'in_consultation') && !isAppointmentOver(apt)
+              const paymentPending = isOnlinePaymentPending(apt)
+              const canJoinVideo = canJoinAppointmentVideo(apt)
 
               return (
                 <div 
@@ -302,7 +313,13 @@ export default function MyAppointments() {
                     </div>
 
                     {/* Action Buttons Row */}
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                      {paymentPending && apt.status !== 'cancelled' && !isAppointmentOver(apt) ? (
+                        <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          Complete online payment to confirm token &amp; unlock video call
+                        </span>
+                      ) : <span />}
+                      <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                       {canJoinVideo && (
                         <Link
                           to={`/care/room/${apt.id}`}
@@ -332,6 +349,7 @@ export default function MyAppointments() {
                         <span>View Details</span>
                         <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                       </button>
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -41,6 +41,7 @@ import WriteRxModal from './components/WriteRxModal'
 import { parseScheduleFromDoctor, serializeScheduleForDb, getTodayISTDate } from '../../utils/doctorSchedule'
 import { isInClinicAllowedForDoctor } from '../../utils/receptionSubscription'
 import { formatINR, roundMoney, calcCommissionSplit } from '../../utils/careFormatters'
+import { isOnlinePaymentPending } from '../../utils/careAppointmentUtils'
 import toast from 'react-hot-toast'
 
 export default function DoctorDashboard() {
@@ -252,7 +253,7 @@ export default function DoctorDashboard() {
     let totalRev = 0
 
     appointments.forEach((apt) => {
-      if (apt.status === 'booked' || apt.status === 'in_consultation') {
+      if ((apt.status === 'booked' || apt.status === 'in_consultation') && !isOnlinePaymentPending(apt)) {
         activeCount += 1
       }
       if (apt.status === 'completed') {
@@ -426,6 +427,10 @@ export default function DoctorDashboard() {
   }
 
   const handleStartTeleconsult = (apt) => {
+    if (isOnlinePaymentPending(apt)) {
+      toast.error('Patient payment is still pending. Video call unlocks once payment is completed.')
+      return
+    }
     if (apt.status === 'booked') {
       updateAppointmentStatus(apt.id, 'in_consultation')
     }

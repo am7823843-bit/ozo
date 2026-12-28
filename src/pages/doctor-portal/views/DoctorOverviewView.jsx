@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { buildSessionsForDoctor, getTodayISTDate } from '../../../utils/doctorSchedule'
 import { formatINR, calcCommissionSplit } from '../../../utils/careFormatters'
+import { isOnlinePaymentPending } from '../../../utils/careAppointmentUtils'
 
 export default function DoctorOverviewView({
   doctor,
@@ -31,9 +32,9 @@ export default function DoctorOverviewView({
 }) {
   const todayStr = getTodayISTDate()
   const scheduleSummary = buildSessionsForDoctor(doctor, allowClinic ? 'clinic_visit' : 'teleconsult')
-  const activeQueue = appointments.filter(a => a.status === 'booked' || a.status === 'in_consultation')
-  const bookedQueue = appointments.filter(a => a.status === 'booked')
-  const inConsultation = appointments.filter(a => a.status === 'in_consultation')
+  const activeQueue = appointments.filter(a => (a.status === 'booked' || a.status === 'in_consultation') && !isOnlinePaymentPending(a))
+  const bookedQueue = appointments.filter(a => a.status === 'booked' && !isOnlinePaymentPending(a))
+  const inConsultation = appointments.filter(a => a.status === 'in_consultation' && !isOnlinePaymentPending(a))
   const completedAll = appointments.filter(a => a.status === 'completed')
   const completedToday = completedAll.filter(a => {
     const d = (a.appointment_date || a.created_at || '').slice(0, 10)

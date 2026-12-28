@@ -19,6 +19,8 @@ import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
 import {
   isAppointmentOver,
+  isOnlinePaymentPending,
+  canJoinAppointmentVideo,
   formatDoctorName,
   formatPaymentLabel
 } from '../../utils/careAppointmentUtils'
@@ -289,6 +291,14 @@ Details: ${issueDetails.trim()}`
 
     switch (status) {
       case 'booked':
+        if (apt && isOnlinePaymentPending(apt)) {
+          return (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+              <Clock className="w-3 h-3 shrink-0" />
+              <span>Payment Pending</span>
+            </span>
+          )
+        }
         return (
           <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
             <Clock className="w-3 h-3 shrink-0" />
@@ -368,7 +378,8 @@ Details: ${issueDetails.trim()}`
   const attachments = Array.isArray(appointment.attachments) ? appointment.attachments : []
   const isVideoConsult = appointment.consultation_type === 'teleconsult' || appointment.consultation_mode === 'teleconsult'
   const isOver = isAppointmentOver(appointment)
-  const canJoinVideo = isVideoConsult && (appointment.status === 'booked' || appointment.status === 'in_consultation') && !isOver
+  const paymentPending = isOnlinePaymentPending(appointment)
+  const canJoinVideo = canJoinAppointmentVideo(appointment)
   const canCancel = appointment.status === 'booked' && !isOver
   const isPaidOnline = ['paid', 'captured'].includes(String(appointment.payment_status || '').toLowerCase())
 
@@ -489,6 +500,25 @@ Details: ${issueDetails.trim()}`
                   <Video size={14} className="animate-pulse" />
                   <span>Join Video Call</span>
                 </Link>
+              </div>
+            )}
+
+            {paymentPending && appointment.status !== 'cancelled' && !isOver && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle size={16} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                    Online payment is pending. Your token and video consultation room remain locked until payment is completed.
+                  </p>
+                </div>
+                {doctor?.id && (
+                  <Link
+                    to={`/care/book-appointment/${doctor.id}?mode=${isVideoConsult ? 'video' : 'opd'}`}
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs text-center shrink-0 transition-colors"
+                  >
+                    Book &amp; Pay Again
+                  </Link>
+                )}
               </div>
             )}
           </div>

@@ -183,12 +183,57 @@ export function isAppointmentOver(appointment) {
 }
 
 /**
+ * Returns true when an online-payment appointment (Cashfree / Razorpay) has not
+ * yet been paid/verified. Pay-at-clinic appointments return false.
+ */
+export function isOnlinePaymentPending(appointment) {
+  if (!appointment) return false
+  const payStatus = String(appointment.payment_status || '').toLowerCase().trim()
+  const payMethod = String(appointment.payment_method || '').toLowerCase().trim()
+  if (
+    payStatus === 'paid' ||
+    payStatus === 'captured' ||
+    payStatus === 'collected_at_clinic' ||
+    payStatus === 'pay_at_clinic'
+  ) {
+    return false
+  }
+  if (payStatus === 'pending' || payStatus === 'failed') {
+    return true
+  }
+  if (payMethod === 'cashfree' || payMethod === 'razorpay') {
+    return true
+  }
+  return false
+}
+
+/**
+ * Returns true only if the appointment is an active video teleconsultation
+ * whose online payment (when applicable) is settled and whose slot has not ended.
+ */
+export function canJoinAppointmentVideo(appointment) {
+  if (!appointment) return false
+  const isVideo =
+    appointment.consultation_type === 'teleconsult' ||
+    appointment.consultation_mode === 'teleconsult'
+  if (!isVideo) return false
+  const status = String(appointment.status || '').toLowerCase().trim()
+  if (status !== 'booked' && status !== 'in_consultation') return false
+  if (isOnlinePaymentPending(appointment)) return false
+  return !isAppointmentOver(appointment)
+}
+
+/**
  * Checks if an appointment is currently active (upcoming or in consultation, not over).
+ * Excludes online-payment appointments whose payment is still pending.
  */
 export function isAppointmentActive(appointment) {
   if (!appointment) return false
   const status = (appointment.status || '').toLowerCase().trim()
   if (status !== 'booked' && status !== 'in_consultation') {
+    return false
+  }
+  if (isOnlinePaymentPending(appointment)) {
     return false
   }
   return !isAppointmentOver(appointment)
