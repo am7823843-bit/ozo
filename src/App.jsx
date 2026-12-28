@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { syncFcmTokenWithDatabase, onMessageListener } from './firebase'
