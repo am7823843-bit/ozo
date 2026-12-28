@@ -227,12 +227,14 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
   return children ? children : <Outlet />
 }
 
-// Public Only Route (redirect if logged in)
+// Public Only Route (defers to Auth.jsx for ?redirect= and /complete-profile when logged in)
 const PublicOnlyRoute = ({ children }) => {
-  const { user } = useAuthStore()
+  const { user, profile } = useAuthStore()
+  const location = useLocation()
 
-  if (user) {
-    return <Navigate to="/" replace />
+  if (user && profile?.phone) {
+    const redirectParam = new URLSearchParams(location.search).get('redirect')
+    return <Navigate to={redirectParam || '/'} replace />
   }
 
   return children ? children : <Outlet />
@@ -312,8 +314,21 @@ const ServicesRouteGuard = ({ children }) => {
   return children
 }
 
-// Root index route switches cleanly between OZO Mart and OzoSarthi based on hostname
-const RootIndexRoute = () => (isSarthiHost() ? <CareHome /> : <Home />)
+// Root index route switches cleanly between OZO Mart and OzoSarthi based on hostname,
+// and captures OAuth callback tokens/codes if Supabase falls back to Site URL '/'.
+const RootIndexRoute = () => {
+  const location = useLocation()
+  const hasOAuthParams =
+    location.search.includes('code=') ||
+    location.search.includes('error_description=') ||
+    location.hash.includes('access_token=') ||
+    location.hash.includes('refresh_token=')
+
+  if (hasOAuthParams) {
+    return <AuthCallback />
+  }
+  return isSarthiHost() ? <CareHome /> : <Home />
+}
 
 // Normal OZO Page Loader for React.Suspense
 const OzoPageLoader = () => (

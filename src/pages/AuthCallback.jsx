@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { supabase, authHelpers } from '../lib/supabase'
-import { isSarthiHost } from '../config/brandConfig'
+import { isSarthiHost, isMartHost, SARTHI_ORIGIN } from '../config/brandConfig'
 import { pushSharedSsoSession } from '../utils/crossDomainAuth'
 import { Loader2 } from 'lucide-react'
 
@@ -11,14 +11,39 @@ const AuthCallback = () => {
   const hasHandled = useRef(false)
   const isSarthi = isSarthiHost()
 
-  const isPopupWindow = () =>
-    typeof window !== 'undefined' && (
+  const isPopupWindow = () => {
+    if (typeof window === 'undefined') return false
+    if (
       window.name === 'OzoGoogleAuthPopup' ||
       new URLSearchParams(window.location.search).get('popup') === 'true' ||
       (window.opener && !window.opener.closed)
-    )
+    ) {
+      return true
+    }
+    try {
+      const pendingTs = Number(localStorage.getItem('ozo_auth_popup_pending') || 0)
+      if (pendingTs && Date.now() - pendingTs < 5 * 60 * 1000 && window.outerWidth <= 720) {
+        return true
+      }
+    } catch (_) {}
+    return false
+  }
 
   useEffect(() => {
+    // Safety net: if Supabase fell back to Site URL (ozomart.store/) with an OAuth PKCE code
+    // triggered from ozosarthi.online (so ozomart.store has no local pending OAuth verifier),
+    // hand the intact callback back to ozosarthi.online/auth/callback before losing ?code=.
+    if (typeof window !== 'undefined' && isMartHost() && window.location.search.includes('code=')) {
+      let hasLocalOAuthPending = false
+      try {
+        const localTs = Number(localStorage.getItem('ozo_auth_local_oauth_pending') || 0)
+        hasLocalOAuthPending = Boolean(localTs && Date.now() - localTs < 10 * 60 * 1000)
+      } catch (_) {}
+      if (!hasLocalOAuthPending) {
+        window.location.replace(`${SARTHI_ORIGIN}/auth/callback${window.location.search}${window.location.hash}`)
+        return
+      }
+    }
     // Step 1: Register onAuthStateChange FIRST (before any async work)
     // so we never miss the SIGNED_IN event from the PKCE code exchange.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -116,7 +141,13 @@ const AuthCallback = () => {
       const isAdmin = store.checkAdmin(enrichedProfile)
 
       // 4. Update authStore state synchronously and sync shared cross-domain SSO cookie
-      pushSharedSsoSession(session)
+      try {
+        localStorage.removeItem('ozo_auth_local_oauth_pending')
+      } catch (_) {}
+      await Promise.race([
+        pushSharedSsoSession(session),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ])
       useAuthStore.setState({
         user: session.user,
         profile: enrichedProfile,
@@ -126,7 +157,12 @@ const AuthCallback = () => {
       })
 
       // 5. If opened in a popup window, notify opener + BroadcastChannel and close window
-      if (isPopupWindow()) {
+      const inPopup = isPopupWindow()
+      try {
+        localStorage.removeItem('ozo_auth_popup_pending')
+      } catch (_) {}
+
+      if (inPopup) {
         try {
           if (window.opener && !window.opener.closed) {
             window.opener.postMessage({ 
@@ -150,6 +186,10 @@ const AuthCallback = () => {
             window.close()
           } catch (_) {}
         }, 250)
+        // Fallback if Chromium COOP prevented script window.close()
+        setTimeout(() => {
+          navigate(enrichedProfile.phone ? '/' : '/complete-profile', { replace: true })
+        }, 900)
         return
       }
 

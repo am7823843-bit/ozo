@@ -728,6 +728,15 @@ export const useAuthStore = create(
 
           const isPopupActive = popup && !popup.closed
 
+          try {
+            localStorage.setItem('ozo_auth_local_oauth_pending', String(Date.now()))
+            if (isPopupActive) {
+              localStorage.setItem('ozo_auth_popup_pending', String(Date.now()))
+            } else {
+              localStorage.removeItem('ozo_auth_popup_pending')
+            }
+          } catch (_) {}
+
           const { data, error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
@@ -742,6 +751,10 @@ export const useAuthStore = create(
           })
 
           if (error) {
+            try {
+              localStorage.removeItem('ozo_auth_local_oauth_pending')
+              localStorage.removeItem('ozo_auth_popup_pending')
+            } catch (_) {}
             if (popup && !popup.closed) popup.close()
             throw error
           }
@@ -761,9 +774,14 @@ export const useAuthStore = create(
 
               const cleanup = () => {
                 window.removeEventListener('message', handleMessage)
+                window.removeEventListener('storage', handleStorageSync)
                 try { bc?.close() } catch (_) {}
                 clearInterval(checkInterval)
                 clearTimeout(timeout)
+                try {
+                  localStorage.removeItem('ozo_auth_local_oauth_pending')
+                  localStorage.removeItem('ozo_auth_popup_pending')
+                } catch (_) {}
                 set({ isLoading: false })
               }
 
@@ -824,6 +842,19 @@ export const useAuthStore = create(
 
               window.addEventListener('message', handleMessage)
 
+              // Also listen for localStorage updates in case COOP resets window.opener/name
+              const handleStorageSync = async (e) => {
+                if (e.key === 'ozo-auth-token' || e.key === 'ozo_auth_sync') {
+                  try {
+                    const { data: { session } } = await supabase.auth.getSession()
+                    if (session?.user) {
+                      await completePopupAuth(session)
+                    }
+                  } catch (_) {}
+                }
+              }
+              window.addEventListener('storage', handleStorageSync)
+
               // Also listen via BroadcastChannel in case browser COOP clears window.opener after Google OAuth
               if (typeof BroadcastChannel !== 'undefined') {
                 try {
@@ -836,7 +867,7 @@ export const useAuthStore = create(
                 } catch (_) {}
               }
 
-              // Watch for popup closing
+              // Watch for popup closing or shared SSO fallback
               const checkInterval = setInterval(async () => {
                 if (!popup || popup.closed) {
                   if (resolved) return
@@ -848,11 +879,28 @@ export const useAuthStore = create(
                     cleanup()
                     await get().initializeAuth()
                     resolve({ success: true, user: session.user })
-                  } else {
-                    resolved = true
-                    cleanup()
-                    resolve({ success: false, error: 'Sign in cancelled' })
+                    return
                   }
+                  // Fallback: check shared cross-domain SSO cookie if Supabase fell back to sibling domain
+                  try {
+                    const sharedTokens = await pullSharedSsoSession()
+                    if (sharedTokens?.access_token && sharedTokens?.refresh_token) {
+                      const { data: restored } = await supabase.auth.setSession({
+                        access_token: sharedTokens.access_token,
+                        refresh_token: sharedTokens.refresh_token,
+                      })
+                      if (restored?.session?.user) {
+                        resolved = true
+                        cleanup()
+                        await get().initializeAuth()
+                        resolve({ success: true, user: restored.session.user })
+                        return
+                      }
+                    }
+                  } catch (_) {}
+                  resolved = true
+                  cleanup()
+                  resolve({ success: false, error: 'Sign in cancelled' })
                 }
               }, 600)
 
