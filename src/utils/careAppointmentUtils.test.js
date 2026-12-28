@@ -66,3 +66,4 @@ describe('careAppointmentUtils payment gating', () => {
     })).toBe(false)
   })
 })
+
